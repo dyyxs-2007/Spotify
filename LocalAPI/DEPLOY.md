@@ -1,22 +1,51 @@
-# 远程公网免费部署指南（Zeabur / Render）
+# 远程公网免费部署指南（Vercel 免费托管 + 国内直连自定义域名）
 
-本目录已预置 `Dockerfile` 与仓库根目录的 `render.yaml`，推送到你的 GitHub 仓库后即可一键部署，让真机在 5G / 家中 / 任何网络下都能直接访问（无需开 Mac、无需代理）。
+本目录已适配 **Vercel Serverless**（`api/index.js` + `vercel.json` + Node.js `22.x`），**完全免费、不需要任何外币信用卡**，绑定一个便宜的自定义域名后即可在国内 5G / 家庭 Wi-Fi 直连使用（Mac 关机也能随时听）。
 
-## 方式 A：Zeabur（推荐，免休眠体验更流畅）
+---
 
-1. 先把当前改动推送到你的 GitHub 仓库（`origin`: `dyyxs-2007/Spotify`）。
-2. 登录 [Zeabur](https://zeabur.com/)（直接用 GitHub 账号登录）。
-3. 点击 **Create Project** → 选择离国内近的区域（如香港 / 新加坡 / 东京）→ **Add Service** → **Git** → 选择 `Spotify` 仓库。
-4. 在服务配置中设置 **Root Directory** 为 `LocalAPI`（Zeabur 会自动识别 `Dockerfile` 并构建）。
-5. 部署完成后，在 **Networking** 页面点击 **Generate Domain** 生成一个 `https://xxx.zeabur.app` 公网域名。
-6. 在 App 内打开 **设置 → 当前音乐数据源 → 点默认网易云 API 右侧的编辑按钮**，粘贴该域名即可（也可以把域名发给我，直接写入真机默认地址）。
+## 第 1 步：把代码推送到你的 GitHub 仓库
 
-## 方式 B：Render（完全免费，支持 `render.yaml` Blueprint 一键导入）
+在终端执行（或者在 Xcode / Git 客户端里提交并 Push）：
 
-1. 将当前改动推送到你的 GitHub 仓库。
-2. 登录 [Render](https://render.com/)（用 GitHub 登录）。
-3. 点击 **New +** → **Blueprint** → 选择 `Spotify` 仓库，Render 会自动读取根目录的 `render.yaml` 创建 `spotify-ncm-api` 服务（免费版新加坡节点）。
-4. 等待约 2 分钟构建完成，复制顶部的 `https://spotify-ncm-api-xxxx.onrender.com` 地址。
-5. 填入 App 设置页的 API 地址即可使用。
+```bash
+cd /Users/dyyxs/项目/Spotify
+git add LocalAPI Spotify .gitignore render.yaml
+git commit -m "feat: add local & Vercel serverless Netease API + UI polish"
+git push origin main
+```
 
-> 提示：Render 免费实例在 15 分钟无请求后会自动休眠，下次打开 App 首次加载可能需要等待 10~20 秒唤醒，唤醒后即恢复正常速度。
+---
+
+## 第 2 步：免费部署到 Vercel（免信用卡）
+
+1. 打开 [vercel.com](https://vercel.com/)，点击 **Continue with GitHub** 直接登录（不会要求绑卡）。
+2. 点击 **Add New... → Project**，在列表中找到你的 `Spotify` 仓库，点击 **Import**。
+3. **关键设置（只需改这一项）**：
+   - 找到 **Root Directory** → 点击 **Edit** → 选择 **`LocalAPI`** → Continue。
+   - **Framework Preset** 保持 `Other`，其余全部默认。
+4. 点击 **Deploy**，等待约 30–60 秒部署完成。
+   - （可选）在项目 **Settings → Functions → Function Region** 里选离国内更近的区域（如 **Singapore (`sin1`)** 或 **Tokyo (`hnd1`)**），重新部署一次延迟更低。
+5. 部署成功后，打开浏览器测试 `https://你的项目.vercel.app/toplist`（如果本机开着代理应能看到 JSON 返回）。
+
+---
+
+## 第 3 步：绑定一个便宜域名实现国内真机 5G 直连（无需备案）
+
+因为 `*.vercel.app` 默认域名在国内直连会超时，绑一个自己的域名即可绕开：
+
+1. **买一个首年 ¥8–¥15 的域名**（阿里云万网 / 腾讯云 DNSPod / 西部数码均支持微信、支付宝、银联，推荐 `.top` / `.xyz` / `.site`，不用 ICP 备案）。
+2. 在 Vercel 项目页进入 **Settings → Domains**，输入一个二级域名（例如：`api.你的域名.top`），点击 **Add**。
+3. 打开你买域名的控制台 → **DNS 解析管理**，添加一条 **CNAME** 记录：
+   - **主机记录（Host）**：`api`
+   - **记录类型（Type）**：`CNAME`
+   - **记录值（Value）**：**`cname-china.vercel-dns.com`**（Vercel 官方国内优化接入点，不要填默认的 `cname.vercel-dns.com`）
+4. 等 1–5 分钟 DNS 生效后，Vercel 会自动签发免费 HTTPS 证书，状态变为 **Valid Configuration**。
+5. 在手机关闭 Wi-Fi（纯 5G 直连）用 Safari 打开 `https://api.你的域名.top/`，看到 `{"code":200,"status":"ok","service":"spotify-ncm-api"}` 即大功告成！
+
+---
+
+## 第 4 步：填进 Spotify App（或设为真机永久默认）
+
+- **立即生效**：打开手机上的 Spotify App → **设置 → 当前音乐数据源 → 点「默认网易云 API」右侧的铅笔图标** → 输入 `https://api.你的域名.top` → **保存并切换**。
+- **写进代码当真机永久默认**：把你的 `https://api.你的域名.top` 发给我，我直接帮你更新到 `SPNeteaseSession.m` 里。
