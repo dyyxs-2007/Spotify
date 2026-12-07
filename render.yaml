@@ -1,0 +1,12 @@
+services:
+  - type: web
+    name: spotify-ncm-api
+    runtime: docker
+    rootDir: LocalAPI
+    dockerfilePath: ./Dockerfile
+    plan: free
+    region: singapore
+    healthCheckPath: /toplist
+    envVars:
+      - key: ENABLE_RANDOM_CN_IP
+        value: "true"

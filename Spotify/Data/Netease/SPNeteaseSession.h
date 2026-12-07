@@ -3,7 +3,8 @@
 //  Spotify
 //
 //  网易云音乐 API 会话与 Base URL 配置：
-//  - 默认 Base URL: https://msapi.awup.cn
+//  - 默认 Base URL: http://127.0.0.1:3000（本机自启 NeteaseCloudMusicApiEnhanced）
+//  - 在线备用 Base URL: https://netease-cloud-music-api-beta-lyart.vercel.app
 //  - 管理已登录用户 Cookie/UID（Keychain 持久化）与免登游客 Cookie（/register/anonimous）
 //
 
@@ -14,6 +15,7 @@
 NS_ASSUME_NONNULL_BEGIN
 
 FOUNDATION_EXPORT NSString * const SPNeteaseDefaultBaseURL;
+FOUNDATION_EXPORT NSString * const SPNeteaseFallbackBaseURL;
 
 @interface SPNeteaseSession : NSObject
 

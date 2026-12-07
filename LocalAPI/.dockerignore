@@ -1,0 +1,6 @@
+node_modules
+logs
+manage.sh
+DEPLOY.md
+*.log
+.DS_Store

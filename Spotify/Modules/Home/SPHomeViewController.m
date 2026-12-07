@@ -27,6 +27,117 @@
 #import "SPToast.h"
 
 static NSString * const SPHomeGlobalFooterKind = @"SPHomeGlobalFooter";
+static const CGFloat SPHomeRefreshTriggerHeight = 56.0;
+
+@interface SPHomeRefreshHeaderView : UIView
+@property (nonatomic, strong) UIView *spinnerContainer;
+@property (nonatomic, strong) CAShapeLayer *trackLayer;
+@property (nonatomic, strong) CAShapeLayer *arcLayer;
+@property (nonatomic, assign, getter=isSpinning) BOOL spinning;
+- (void)updatePullProgress:(CGFloat)progress;
+- (void)startSpinning;
+- (void)stopSpinning;
+- (void)refreshThemeColors;
+@end
+
+@implementation SPHomeRefreshHeaderView
+
+- (instancetype)initWithFrame:(CGRect)frame {
+    if (self = [super initWithFrame:frame]) {
+        self.backgroundColor = UIColor.clearColor;
+        self.userInteractionEnabled = NO;
+        self.clipsToBounds = YES;
+
+        _spinnerContainer = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 24, 24)];
+        _spinnerContainer.alpha = 0.0;
+        [self addSubview:_spinnerContainer];
+
+        UIBezierPath *circlePath = [UIBezierPath bezierPathWithArcCenter:CGPointMake(12, 12)
+                                                                  radius:10.0
+                                                              startAngle:-M_PI_2
+                                                                endAngle:M_PI_2 * 3.0
+                                                               clockwise:YES];
+        _trackLayer = [CAShapeLayer layer];
+        _trackLayer.path = circlePath.CGPath;
+        _trackLayer.fillColor = UIColor.clearColor.CGColor;
+        _trackLayer.lineWidth = 2.4;
+        [_spinnerContainer.layer addSublayer:_trackLayer];
+
+        _arcLayer = [CAShapeLayer layer];
+        _arcLayer.path = circlePath.CGPath;
+        _arcLayer.fillColor = UIColor.clearColor.CGColor;
+        _arcLayer.lineWidth = 2.4;
+        _arcLayer.lineCap = kCALineCapRound;
+        _arcLayer.strokeStart = 0.0;
+        _arcLayer.strokeEnd = 0.0;
+        [_spinnerContainer.layer addSublayer:_arcLayer];
+
+        [self refreshThemeColors];
+    }
+    return self;
+}
+
+- (void)layoutSubviews {
+    [super layoutSubviews];
+    self.spinnerContainer.center = CGPointMake(CGRectGetMidX(self.bounds), CGRectGetMidY(self.bounds));
+}
+
+- (void)refreshThemeColors {
+    UITraitCollection *tc = [SPTheme resolvedTraitCollectionForView:self];
+    self.trackLayer.strokeColor = [[SPTheme.separatorColor resolvedColorWithTraitCollection:tc] colorWithAlphaComponent:0.55].CGColor;
+    self.arcLayer.strokeColor = [SPTheme.accentColor resolvedColorWithTraitCollection:tc].CGColor;
+}
+
+- (void)traitCollectionDidChange:(UITraitCollection *)previousTraitCollection {
+    [super traitCollectionDidChange:previousTraitCollection];
+    if ([self.traitCollection hasDifferentColorAppearanceComparedToTraitCollection:previousTraitCollection]) {
+        [self refreshThemeColors];
+    }
+}
+
+- (void)updatePullProgress:(CGFloat)progress {
+    if (self.isSpinning) return;
+    CGFloat p = MIN(MAX(progress, 0.0), 1.0);
+    self.spinnerContainer.alpha = p;
+    CGFloat scale = 0.72 + 0.28 * p;
+    self.spinnerContainer.transform = CGAffineTransformMakeScale(scale, scale);
+    [CATransaction begin];
+    [CATransaction setDisableActions:YES];
+    self.arcLayer.strokeEnd = p > 0.01 ? (0.12 + 0.68 * p) : 0.0;
+    [CATransaction commit];
+}
+
+- (void)startSpinning {
+    if (self.isSpinning) return;
+    self.spinning = YES;
+    self.spinnerContainer.alpha = 1.0;
+    self.spinnerContainer.transform = CGAffineTransformIdentity;
+    [CATransaction begin];
+    [CATransaction setDisableActions:YES];
+    self.arcLayer.strokeEnd = 0.72;
+    [CATransaction commit];
+
+    CABasicAnimation *spin = [CABasicAnimation animationWithKeyPath:@"transform.rotation.z"];
+    spin.fromValue = @(0.0);
+    spin.toValue = @(M_PI * 2.0);
+    spin.duration = 0.85;
+    spin.repeatCount = HUGE_VALF;
+    spin.removedOnCompletion = NO;
+    [self.spinnerContainer.layer addAnimation:spin forKey:@"sp.home.refresh.spin"];
+}
+
+- (void)stopSpinning {
+    self.spinning = NO;
+    [self.spinnerContainer.layer removeAnimationForKey:@"sp.home.refresh.spin"];
+    self.spinnerContainer.alpha = 0.0;
+    self.spinnerContainer.transform = CGAffineTransformIdentity;
+    [CATransaction begin];
+    [CATransaction setDisableActions:YES];
+    self.arcLayer.strokeEnd = 0.0;
+    [CATransaction commit];
+}
+
+@end
 
 @interface SPHomeLoadMoreFooterView : UICollectionReusableView
 @property (nonatomic, strong) UIActivityIndicatorView *spinner;
@@ -91,7 +202,10 @@ static NSString * const SPHomeGlobalFooterKind = @"SPHomeGlobalFooter";
 @property (nonatomic, strong) UICollectionView *collectionView;
 @property (nonatomic, weak, nullable) SPHomeLoadMoreFooterView *footerView;
 @property (nonatomic, strong, nullable) SPSkeletonView *skeletonView;
-@property (nonatomic, strong) UIRefreshControl *refreshControl;
+@property (nonatomic, strong) SPHomeRefreshHeaderView *refreshHeader;
+@property (nonatomic, assign) BOOL isPullRefreshing;
+@property (nonatomic, assign) BOOL didTriggerPullHaptic;
+@property (nonatomic, assign) CFAbsoluteTime pullRefreshStartTime;
 @property (nonatomic, strong) NSMutableDictionary<NSNumber *, NSArray<SPHomeSection *> *> *sectionsByCategory;
 @property (nonatomic, strong) NSMutableDictionary<NSNumber *, NSNumber *> *nextPageByCategory;
 @property (nonatomic, strong) NSMutableDictionary<NSNumber *, NSNumber *> *hasMoreByCategory;
@@ -134,6 +248,7 @@ static NSString * const SPHomeGlobalFooterKind = @"SPHomeGlobalFooter";
 }
 
 - (void)musicSourceDidChange {
+    [self endPullRefreshAnimated:NO];
     self.categoryRequestToken += 1;
     self.selectedChipIndex = 0;
     [self updateChipStyles];
@@ -216,6 +331,7 @@ static NSString * const SPHomeGlobalFooterKind = @"SPHomeGlobalFooter";
     _collectionView = [[UICollectionView alloc] initWithFrame:CGRectZero collectionViewLayout:[self createLayout]];
     _collectionView.backgroundColor = UIColor.clearColor;
     _collectionView.showsVerticalScrollIndicator = NO;
+    _collectionView.alwaysBounceVertical = YES;
     _collectionView.dataSource = self;
     _collectionView.delegate = self;
     [_collectionView registerClass:SPHomeShortcutCell.class forCellWithReuseIdentifier:[SPHomeShortcutCell reuseId]];
@@ -228,10 +344,9 @@ static NSString * const SPHomeGlobalFooterKind = @"SPHomeGlobalFooter";
                withReuseIdentifier:[SPHomeLoadMoreFooterView reuseId]];
     [self.view addSubview:_collectionView];
 
-    _refreshControl = [UIRefreshControl new];
-    _refreshControl.tintColor = SPTheme.accentColor;
-    [_refreshControl addTarget:self action:@selector(refreshData) forControlEvents:UIControlEventValueChanged];
-    _collectionView.refreshControl = _refreshControl;
+    _refreshHeader = [[SPHomeRefreshHeaderView alloc] initWithFrame:CGRectZero];
+    _refreshHeader.layer.zPosition = 50.0;
+    [_collectionView addSubview:_refreshHeader];
 
     [_ambientGradient mas_makeConstraints:^(MASConstraintMaker *make) {
         make.top.left.right.equalTo(self.view);
@@ -350,6 +465,86 @@ static NSString * const SPHomeGlobalFooterKind = @"SPHomeGlobalFooter";
     }];
 }
 
+- (void)viewDidLayoutSubviews {
+    [super viewDidLayoutSubviews];
+    [self updateRefreshHeaderLayout];
+}
+
+- (void)updateRefreshHeaderLayout {
+    CGFloat width = CGRectGetWidth(self.collectionView.bounds);
+    CGFloat revealed = MAX(0.0, -self.collectionView.contentOffset.y);
+    // 严格置于负 Y 区间 [-revealed, 0]，内容区从 y>=8 开始，永不被卡片覆盖
+    self.refreshHeader.frame = CGRectMake(0, -revealed, width, revealed);
+    if (!self.isPullRefreshing) {
+        CGFloat progress = (revealed - 12.0) / (SPHomeRefreshTriggerHeight - 12.0);
+        [self.refreshHeader updatePullProgress:progress];
+        if (revealed >= SPHomeRefreshTriggerHeight && self.collectionView.isDragging && !self.didTriggerPullHaptic) {
+            self.didTriggerPullHaptic = YES;
+            [SPHaptics light];
+        } else if (revealed < 16.0) {
+            self.didTriggerPullHaptic = NO;
+        }
+    }
+}
+
+- (void)beginPullRefresh {
+    if (self.isPullRefreshing) return;
+    self.isPullRefreshing = YES;
+    self.pullRefreshStartTime = CFAbsoluteTimeGetCurrent();
+    [self.refreshHeader startSpinning];
+
+    UIEdgeInsets inset = self.collectionView.contentInset;
+    inset.top = SPHomeRefreshTriggerHeight;
+    [UIView animateWithDuration:0.25
+                          delay:0
+                        options:UIViewAnimationOptionCurveEaseOut | UIViewAnimationOptionAllowUserInteraction
+                     animations:^{
+        self.collectionView.contentInset = inset;
+        [self updateRefreshHeaderLayout];
+    } completion:nil];
+
+    [self refreshData];
+}
+
+- (void)endPullRefreshAnimated:(BOOL)animated {
+    if (!self.isPullRefreshing) return;
+    NSTimeInterval elapsed = CFAbsoluteTimeGetCurrent() - self.pullRefreshStartTime;
+    NSTimeInterval delay = (animated && elapsed < 0.36) ? (0.36 - elapsed) : 0.0;
+
+    __weak typeof(self) weakSelf = self;
+    void (^collapse)(void) = ^{
+        __strong typeof(weakSelf) strongSelf = weakSelf;
+        if (!strongSelf || !strongSelf.isPullRefreshing) return;
+        strongSelf.isPullRefreshing = NO;
+        strongSelf.didTriggerPullHaptic = NO;
+        UIEdgeInsets inset = strongSelf.collectionView.contentInset;
+        inset.top = 0.0;
+        if (animated) {
+            [UIView animateWithDuration:0.26
+                                  delay:0
+                                options:UIViewAnimationOptionCurveEaseOut | UIViewAnimationOptionAllowUserInteraction
+                             animations:^{
+                strongSelf.collectionView.contentInset = inset;
+                [strongSelf updateRefreshHeaderLayout];
+            } completion:^(BOOL finished) {
+                if (!strongSelf.isPullRefreshing) {
+                    [strongSelf.refreshHeader stopSpinning];
+                }
+            }];
+        } else {
+            strongSelf.collectionView.contentInset = inset;
+            [strongSelf.refreshHeader stopSpinning];
+            [strongSelf updateRefreshHeaderLayout];
+        }
+    };
+
+    if (delay > 0.01) {
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(delay * NSEC_PER_SEC)), dispatch_get_main_queue(), collapse);
+    } else {
+        collapse();
+    }
+}
+
 - (void)loadData {
     [self loadDataForCurrentCategoryForceRefresh:NO];
 }
@@ -377,7 +572,7 @@ static NSString * const SPHomeGlobalFooterKind = @"SPHomeGlobalFooter";
         }
         if (!isCurrentRequest) return;
 
-        [strongSelf.refreshControl endRefreshing];
+        [strongSelf endPullRefreshAnimated:YES];
         [strongSelf.skeletonView dismissAnimated:YES];
         strongSelf.skeletonView = nil;
         if (error) {
@@ -559,6 +754,7 @@ static NSString * const SPHomeGlobalFooterKind = @"SPHomeGlobalFooter";
 - (void)chipTapped:(UIButton *)sender {
     [SPHaptics light];
     if (self.selectedChipIndex == sender.tag) return;
+    [self endPullRefreshAnimated:NO];
     self.selectedChipIndex = sender.tag;
     [self updateChipStyles];
 
@@ -635,6 +831,7 @@ static NSString * const SPHomeGlobalFooterKind = @"SPHomeGlobalFooter";
 }
 
 - (void)scrollViewDidScroll:(UIScrollView *)scrollView {
+    [self updateRefreshHeaderLayout];
     // 顶部氛围渐变随滚动做柔和视差淡出，顶栏细线随滚动浮现
     CGFloat offsetY = MAX(0.0, scrollView.contentOffset.y);
     self.topBarHairline.alpha = MIN(MAX(offsetY / 20.0, 0.0), 1.0);
@@ -655,6 +852,12 @@ static NSString * const SPHomeGlobalFooterKind = @"SPHomeGlobalFooter";
     if (height <= 0 || contentHeight <= height) return;
     if (scrollView.contentOffset.y + height >= contentHeight - 280.0) {
         [self loadMoreSections];
+    }
+}
+
+- (void)scrollViewDidEndDragging:(UIScrollView *)scrollView willDecelerate:(BOOL)decelerate {
+    if (!self.isPullRefreshing && -scrollView.contentOffset.y >= SPHomeRefreshTriggerHeight) {
+        [self beginPullRefresh];
     }
 }
 

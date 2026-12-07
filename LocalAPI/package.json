@@ -1,0 +1,15 @@
+{
+  "name": "spotify-local-ncm-api",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Self-hosted NeteaseCloudMusicApiEnhanced server for Spotify iOS (Local LaunchAgent + Render/Zeabur cloud ready)",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "scripts": {
+    "start": "node ./server.js"
+  },
+  "dependencies": {
+    "@neteasecloudmusicapienhanced/api": "^4.42.0"
+  }
+}

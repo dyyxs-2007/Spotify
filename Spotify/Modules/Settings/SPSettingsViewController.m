@@ -21,6 +21,7 @@
 #import "SceneDelegate.h"
 #import "SPHaptics.h"
 #import "SPToast.h"
+#import <TargetConditionals.h>
 
 typedef NS_ENUM(NSInteger, SPSettingsAccessoryType) {
     SPSettingsAccessoryTypeNone = 0,
@@ -197,6 +198,687 @@ typedef NS_ENUM(NSInteger, SPSettingsAccessoryType) {
 - (void)switchValueChanged:(SPToggleSwitch *)sender {
     if (self.switchHandler) self.switchHandler(sender.isOn);
     [SPHaptics selection];
+}
+
+@end
+
+#pragma mark - Spotify-Style Settings Bottom Sheet
+
+@interface SPSettingsSheetOption : NSObject
+@property (nonatomic, copy) NSString *iconName;
+@property (nonatomic, strong) UIColor *iconColor;
+@property (nonatomic, copy) NSString *title;
+@property (nonatomic, copy, nullable) NSString *subtitle;
+@property (nonatomic, assign) BOOL selected;
+@property (nonatomic, copy, nullable) void (^action)(void);
+@property (nonatomic, copy, nullable) NSString *accessoryIconName;
+@property (nonatomic, copy, nullable) NSString *accessoryAccessibilityLabel;
+@property (nonatomic, copy, nullable) void (^accessoryAction)(void);
+@end
+
+@implementation SPSettingsSheetOption
++ (instancetype)optionWithIcon:(NSString *)icon
+                     iconColor:(UIColor *)iconColor
+                         title:(NSString *)title
+                      subtitle:(nullable NSString *)subtitle
+                      selected:(BOOL)selected
+                        action:(void (^)(void))action {
+    SPSettingsSheetOption *opt = [SPSettingsSheetOption new];
+    opt.iconName = icon;
+    opt.iconColor = iconColor ?: SPTheme.accentColor;
+    opt.title = title;
+    opt.subtitle = subtitle;
+    opt.selected = selected;
+    opt.action = action;
+    return opt;
+}
+@end
+
+@interface SPSettingsOptionCard : UIControl
+@property (nonatomic, strong) SPSettingsSheetOption *option;
+@property (nonatomic, strong) UIView *iconBox;
+@property (nonatomic, strong) UIImageView *iconView;
+@property (nonatomic, strong) UILabel *titleLabel;
+@property (nonatomic, strong) UILabel *subtitleLabel;
+@property (nonatomic, strong, nullable) SPScaleButton *accessoryButton;
+@property (nonatomic, strong) UIImageView *checkView;
+@property (nonatomic, copy, nullable) void (^onTap)(void);
+@property (nonatomic, copy, nullable) void (^onAccessoryTap)(void);
+- (instancetype)initWithOption:(SPSettingsSheetOption *)option;
+- (void)refreshAppearance;
+@end
+
+@implementation SPSettingsOptionCard
+
+- (instancetype)initWithOption:(SPSettingsSheetOption *)option {
+    if (self = [super initWithFrame:CGRectZero]) {
+        _option = option;
+        self.layer.cornerRadius = 12.0;
+        self.layer.cornerCurve = kCACornerCurveContinuous;
+
+        _iconBox = [UIView new];
+        _iconBox.userInteractionEnabled = NO;
+        _iconBox.layer.cornerRadius = 9.0;
+        _iconBox.layer.cornerCurve = kCACornerCurveContinuous;
+        [self addSubview:_iconBox];
+
+        _iconView = [UIImageView new];
+        _iconView.userInteractionEnabled = NO;
+        _iconView.contentMode = UIViewContentModeScaleAspectFit;
+        _iconView.image = [SPTheme symbol:option.iconName size:17 weight:UIImageSymbolWeightSemibold];
+        _iconView.tintColor = option.iconColor;
+        [_iconBox addSubview:_iconView];
+
+        _titleLabel = [UILabel new];
+        _titleLabel.userInteractionEnabled = NO;
+        _titleLabel.text = option.title;
+        _titleLabel.font = [SPTheme fontOfSize:15 weight:UIFontWeightSemibold];
+        _titleLabel.textColor = SPTheme.textPrimaryColor;
+        _titleLabel.numberOfLines = 1;
+        _titleLabel.lineBreakMode = NSLineBreakByTruncatingTail;
+
+        _subtitleLabel = [UILabel new];
+        _subtitleLabel.userInteractionEnabled = NO;
+        _subtitleLabel.text = option.subtitle;
+        _subtitleLabel.font = [SPTheme monospacedDigitFontOfSize:12 weight:UIFontWeightRegular];
+        _subtitleLabel.textColor = SPTheme.textSecondaryColor;
+        _subtitleLabel.numberOfLines = 2;
+        _subtitleLabel.lineBreakMode = NSLineBreakByTruncatingMiddle;
+        _subtitleLabel.hidden = (option.subtitle.length == 0);
+
+        UIStackView *textStack = [[UIStackView alloc] initWithArrangedSubviews:@[_titleLabel, _subtitleLabel]];
+        textStack.userInteractionEnabled = NO;
+        textStack.axis = UILayoutConstraintAxisVertical;
+        textStack.spacing = 2;
+        [self addSubview:textStack];
+
+        _checkView = [UIImageView new];
+        _checkView.userInteractionEnabled = NO;
+        _checkView.contentMode = UIViewContentModeScaleAspectFit;
+        _checkView.image = [SPTheme symbol:(option.selected ? @"checkmark.circle.fill" : @"circle")
+                                      size:20
+                                    weight:(option.selected ? UIImageSymbolWeightSemibold : UIImageSymbolWeightRegular)];
+        _checkView.tintColor = option.selected ? SPTheme.accentColor : SPTheme.textTertiaryColor;
+        [self addSubview:_checkView];
+
+        if (option.accessoryIconName.length > 0 && option.accessoryAction) {
+            _accessoryButton = [SPScaleButton buttonWithType:UIButtonTypeSystem];
+            [_accessoryButton sp_setSymbol:option.accessoryIconName size:15 weight:UIImageSymbolWeightMedium animated:NO];
+            _accessoryButton.tintColor = SPTheme.textSecondaryColor;
+            _accessoryButton.backgroundColor = [SPTheme.elevatedColor colorWithAlphaComponent:0.85];
+            _accessoryButton.layer.cornerRadius = 18.0;
+            _accessoryButton.layer.cornerCurve = kCACornerCurveContinuous;
+            _accessoryButton.accessibilityLabel = option.accessoryAccessibilityLabel ?: @"编辑";
+            [_accessoryButton addTarget:self action:@selector(handleAccessoryTap) forControlEvents:UIControlEventTouchUpInside];
+            [self addSubview:_accessoryButton];
+        }
+
+        [_iconBox mas_makeConstraints:^(MASConstraintMaker *make) {
+            make.left.equalTo(self).offset(12);
+            make.centerY.equalTo(self);
+            make.size.mas_equalTo(CGSizeMake(36, 36));
+        }];
+        [_iconView mas_makeConstraints:^(MASConstraintMaker *make) {
+            make.center.equalTo(self.iconBox);
+            make.size.mas_equalTo(CGSizeMake(20, 20));
+        }];
+        [_checkView mas_makeConstraints:^(MASConstraintMaker *make) {
+            make.right.equalTo(self).offset(-12);
+            make.centerY.equalTo(self);
+            make.size.mas_equalTo(CGSizeMake(22, 22));
+        }];
+        if (_accessoryButton) {
+            [_accessoryButton mas_makeConstraints:^(MASConstraintMaker *make) {
+                make.right.equalTo(self.checkView.mas_left).offset(-8);
+                make.centerY.equalTo(self);
+                make.size.mas_equalTo(CGSizeMake(36, 36));
+            }];
+        }
+        [textStack mas_makeConstraints:^(MASConstraintMaker *make) {
+            make.left.equalTo(self.iconBox.mas_right).offset(12);
+            make.right.equalTo(self.accessoryButton ? self.accessoryButton.mas_left : self.checkView.mas_left).offset(-10);
+            make.top.equalTo(self).offset(12);
+            make.bottom.equalTo(self).offset(-12);
+        }];
+        [self mas_makeConstraints:^(MASConstraintMaker *make) {
+            make.height.mas_greaterThanOrEqualTo(60);
+        }];
+
+        [self addTarget:self action:@selector(handleTap) forControlEvents:UIControlEventTouchUpInside];
+        [self refreshAppearance];
+    }
+    return self;
+}
+
+- (void)refreshAppearance {
+    UITraitCollection *tc = [SPTheme resolvedTraitCollectionForView:self];
+    BOOL isLight = (tc.userInterfaceStyle == UIUserInterfaceStyleLight);
+    self.iconBox.backgroundColor = [self.option.iconColor colorWithAlphaComponent:(isLight ? 0.14 : 0.18)];
+    if (self.option.selected) {
+        self.backgroundColor = [SPTheme.accentColor colorWithAlphaComponent:(isLight ? 0.10 : 0.14)];
+        self.layer.borderWidth = 1.5;
+        self.layer.borderColor = [[SPTheme.accentColor resolvedColorWithTraitCollection:tc] colorWithAlphaComponent:(isLight ? 0.65 : 0.78)].CGColor;
+    } else {
+        self.backgroundColor = SPTheme.highlightColor;
+        self.layer.borderWidth = 1.0 / UIScreen.mainScreen.scale;
+        self.layer.borderColor = [SPTheme.separatorColor resolvedColorWithTraitCollection:tc].CGColor;
+    }
+    if (self.accessoryButton) {
+        self.accessoryButton.layer.borderWidth = 1.0 / UIScreen.mainScreen.scale;
+        self.accessoryButton.layer.borderColor = [SPTheme.separatorColor resolvedColorWithTraitCollection:tc].CGColor;
+    }
+}
+
+- (void)traitCollectionDidChange:(UITraitCollection *)previousTraitCollection {
+    [super traitCollectionDidChange:previousTraitCollection];
+    if ([self.traitCollection hasDifferentColorAppearanceComparedToTraitCollection:previousTraitCollection]) {
+        [self refreshAppearance];
+    }
+}
+
+- (void)setHighlighted:(BOOL)highlighted {
+    [super setHighlighted:highlighted];
+    [UIView animateWithDuration:0.14
+                          delay:0
+                        options:UIViewAnimationOptionBeginFromCurrentState | UIViewAnimationOptionAllowUserInteraction | UIViewAnimationOptionCurveEaseOut
+                     animations:^{
+        self.transform = highlighted ? CGAffineTransformMakeScale(0.96, 0.96) : CGAffineTransformIdentity;
+        self.alpha = highlighted ? 0.90 : 1.0;
+    } completion:nil];
+}
+
+- (void)handleTap {
+    if (self.onTap) self.onTap();
+}
+
+- (void)handleAccessoryTap {
+    if (self.onAccessoryTap) self.onAccessoryTap();
+}
+
+@end
+
+typedef NS_ENUM(NSInteger, SPSettingsSheetMode) {
+    SPSettingsSheetModeOptions = 0,
+    SPSettingsSheetModeConfirm,
+    SPSettingsSheetModeTextInput,
+};
+
+@interface SPSettingsSheetController : UIViewController <UITextFieldDelegate>
+@property (nonatomic, assign) SPSettingsSheetMode mode;
+@property (nonatomic, copy) NSString *sheetTitle;
+@property (nonatomic, copy, nullable) NSString *sheetSubtitle;
+@property (nonatomic, copy, nullable) NSString *headerIconName;
+@property (nonatomic, strong, nullable) UIColor *headerIconColor;
+@property (nonatomic, copy, nullable) NSArray<SPSettingsSheetOption *> *options;
+@property (nonatomic, copy, nullable) NSString *primaryTitle;
+@property (nonatomic, assign) BOOL primaryDestructive;
+@property (nonatomic, copy, nullable) void (^primaryAction)(void);
+@property (nonatomic, copy, nullable) NSString *initialText;
+@property (nonatomic, copy, nullable) NSString *placeholderText;
+@property (nonatomic, copy, nullable) NSString *resetDefaultText;
+@property (nonatomic, copy, nullable) void (^textSubmitAction)(NSString *value);
+
+@property (nonatomic, strong) UIView *backdropView;
+@property (nonatomic, strong) UIView *sheetView;
+@property (nonatomic, strong) MASConstraint *sheetBottomConstraint;
+@property (nonatomic, strong, nullable) UIView *inputContainer;
+@property (nonatomic, strong, nullable) UITextField *inputField;
+@property (nonatomic, strong) NSMutableArray<SPSettingsOptionCard *> *optionCards;
+@property (nonatomic, assign) BOOL hasAnimatedIn;
+@property (nonatomic, assign) BOOL isDismissing;
+@end
+
+@implementation SPSettingsSheetController
+
++ (instancetype)optionsSheetWithTitle:(NSString *)title
+                             subtitle:(nullable NSString *)subtitle
+                           headerIcon:(nullable NSString *)iconName
+                      headerIconColor:(nullable UIColor *)iconColor
+                              options:(NSArray<SPSettingsSheetOption *> *)options {
+    SPSettingsSheetController *vc = [SPSettingsSheetController new];
+    vc.mode = SPSettingsSheetModeOptions;
+    vc.sheetTitle = title;
+    vc.sheetSubtitle = subtitle;
+    vc.headerIconName = iconName;
+    vc.headerIconColor = iconColor;
+    vc.options = options;
+    vc.modalPresentationStyle = UIModalPresentationOverFullScreen;
+    return vc;
+}
+
++ (instancetype)confirmSheetWithTitle:(NSString *)title
+                             subtitle:(nullable NSString *)subtitle
+                           headerIcon:(nullable NSString *)iconName
+                      headerIconColor:(nullable UIColor *)iconColor
+                         primaryTitle:(NSString *)primaryTitle
+                          destructive:(BOOL)destructive
+                               action:(void (^)(void))action {
+    SPSettingsSheetController *vc = [SPSettingsSheetController new];
+    vc.mode = SPSettingsSheetModeConfirm;
+    vc.sheetTitle = title;
+    vc.sheetSubtitle = subtitle;
+    vc.headerIconName = iconName;
+    vc.headerIconColor = iconColor;
+    vc.primaryTitle = primaryTitle;
+    vc.primaryDestructive = destructive;
+    vc.primaryAction = action;
+    vc.modalPresentationStyle = UIModalPresentationOverFullScreen;
+    return vc;
+}
+
++ (instancetype)inputSheetWithTitle:(NSString *)title
+                           subtitle:(nullable NSString *)subtitle
+                        initialText:(nullable NSString *)initialText
+                        placeholder:(nullable NSString *)placeholder
+                   resetDefaultText:(nullable NSString *)resetDefaultText
+                       primaryTitle:(NSString *)primaryTitle
+                           onSubmit:(void (^)(NSString *value))onSubmit {
+    SPSettingsSheetController *vc = [SPSettingsSheetController new];
+    vc.mode = SPSettingsSheetModeTextInput;
+    vc.sheetTitle = title;
+    vc.sheetSubtitle = subtitle;
+    vc.headerIconName = @"link";
+    vc.headerIconColor = [UIColor sp_colorWithHex:0x38BDF8];
+    vc.initialText = initialText;
+    vc.placeholderText = placeholder;
+    vc.resetDefaultText = resetDefaultText;
+    vc.primaryTitle = primaryTitle;
+    vc.textSubmitAction = onSubmit;
+    vc.modalPresentationStyle = UIModalPresentationOverFullScreen;
+    return vc;
+}
+
+- (void)dealloc {
+    [[NSNotificationCenter defaultCenter] removeObserver:self];
+}
+
+- (void)viewDidLoad {
+    [super viewDidLoad];
+    self.view.backgroundColor = UIColor.clearColor;
+    self.overrideUserInterfaceStyle = SPTheme.interfaceStyle;
+    _optionCards = [NSMutableArray array];
+
+    _backdropView = [UIView new];
+    _backdropView.alpha = 0.0;
+    UITapGestureRecognizer *dismissTap = [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(dismissSheet)];
+    [_backdropView addGestureRecognizer:dismissTap];
+    [self.view addSubview:_backdropView];
+    [_backdropView mas_makeConstraints:^(MASConstraintMaker *make) {
+        make.edges.equalTo(self.view);
+    }];
+
+    _sheetView = [UIView new];
+    _sheetView.backgroundColor = SPTheme.elevatedColor;
+    _sheetView.layer.cornerRadius = 26.0;
+    _sheetView.layer.cornerCurve = kCACornerCurveContinuous;
+    _sheetView.layer.shadowColor = UIColor.blackColor.CGColor;
+    _sheetView.layer.shadowOffset = CGSizeMake(0, 10);
+    _sheetView.layer.shadowRadius = 28.0;
+    _sheetView.alpha = 0.0;
+    UIPanGestureRecognizer *pan = [[UIPanGestureRecognizer alloc] initWithTarget:self action:@selector(handleSheetPan:)];
+    [_sheetView addGestureRecognizer:pan];
+    [self.view addSubview:_sheetView];
+
+    UIView *grabber = [UIView new];
+    grabber.backgroundColor = SPTheme.separatorColor;
+    grabber.layer.cornerRadius = 2.0;
+    [_sheetView addSubview:grabber];
+
+    UIStackView *contentStack = [UIStackView new];
+    contentStack.axis = UILayoutConstraintAxisVertical;
+    contentStack.spacing = 12;
+    [_sheetView addSubview:contentStack];
+
+    // Header
+    UIView *headerWrap = [UIView new];
+    UIView *badgeView = nil;
+    if (self.headerIconName.length > 0) {
+        UIColor *tint = self.headerIconColor ?: SPTheme.accentColor;
+        badgeView = [UIView new];
+        badgeView.backgroundColor = [tint colorWithAlphaComponent:0.15];
+        badgeView.layer.cornerRadius = 11.0;
+        badgeView.layer.cornerCurve = kCACornerCurveContinuous;
+        UIImageView *iv = [[UIImageView alloc] initWithImage:[SPTheme symbol:self.headerIconName size:17 weight:UIImageSymbolWeightSemibold]];
+        iv.tintColor = tint;
+        iv.contentMode = UIViewContentModeScaleAspectFit;
+        [badgeView addSubview:iv];
+        [iv mas_makeConstraints:^(MASConstraintMaker *make) {
+            make.center.equalTo(badgeView);
+            make.size.mas_equalTo(CGSizeMake(20, 20));
+        }];
+        [headerWrap addSubview:badgeView];
+        [badgeView mas_makeConstraints:^(MASConstraintMaker *make) {
+            make.left.top.equalTo(headerWrap);
+            make.size.mas_equalTo(CGSizeMake(36, 36));
+        }];
+    }
+
+    UILabel *titleLabel = [UILabel new];
+    titleLabel.text = self.sheetTitle;
+    titleLabel.font = [SPTheme fontOfSize:18 weight:UIFontWeightBold];
+    titleLabel.textColor = SPTheme.textPrimaryColor;
+    titleLabel.numberOfLines = 0;
+
+    UILabel *subLabel = [UILabel new];
+    subLabel.text = self.sheetSubtitle;
+    subLabel.font = [SPTheme fontOfSize:13 weight:UIFontWeightRegular];
+    subLabel.textColor = SPTheme.textSecondaryColor;
+    subLabel.numberOfLines = 0;
+    subLabel.hidden = (self.sheetSubtitle.length == 0);
+
+    UIStackView *headerText = [[UIStackView alloc] initWithArrangedSubviews:@[titleLabel, subLabel]];
+    headerText.axis = UILayoutConstraintAxisVertical;
+    headerText.spacing = 3;
+    [headerWrap addSubview:headerText];
+    [headerText mas_makeConstraints:^(MASConstraintMaker *make) {
+        if (badgeView) {
+            make.left.equalTo(badgeView.mas_right).offset(12);
+            make.top.equalTo(headerWrap);
+            make.bottom.greaterThanOrEqualTo(badgeView.mas_bottom);
+        } else {
+            make.left.top.equalTo(headerWrap);
+        }
+        make.right.bottom.equalTo(headerWrap);
+    }];
+    [contentStack addArrangedSubview:headerWrap];
+    [contentStack setCustomSpacing:16 afterView:headerWrap];
+
+    __weak typeof(self) weakSelf = self;
+    if (self.mode == SPSettingsSheetModeOptions) {
+        UIStackView *optStack = [UIStackView new];
+        optStack.axis = UILayoutConstraintAxisVertical;
+        optStack.spacing = 10;
+        for (SPSettingsSheetOption *opt in self.options) {
+            SPSettingsOptionCard *card = [[SPSettingsOptionCard alloc] initWithOption:opt];
+            card.onTap = ^{
+                [SPHaptics light];
+                void (^act)(void) = opt.action;
+                [weakSelf dismissSheetWithCompletion:act];
+            };
+            if (opt.accessoryAction) {
+                card.onAccessoryTap = ^{
+                    [SPHaptics light];
+                    void (^acc)(void) = opt.accessoryAction;
+                    [weakSelf dismissSheetWithCompletion:acc];
+                };
+            }
+            [self.optionCards addObject:card];
+            [optStack addArrangedSubview:card];
+        }
+        [contentStack addArrangedSubview:optStack];
+        [contentStack setCustomSpacing:14 afterView:optStack];
+
+        SPScaleButton *cancelBtn = [self makePillButtonWithTitle:@"取消"
+                                                      background:SPTheme.highlightColor
+                                                      titleColor:SPTheme.textPrimaryColor
+                                                          height:46];
+        [cancelBtn addTarget:self action:@selector(dismissSheet) forControlEvents:UIControlEventTouchUpInside];
+        [contentStack addArrangedSubview:cancelBtn];
+    } else if (self.mode == SPSettingsSheetModeConfirm) {
+        UIColor *bg = self.primaryDestructive ? [UIColor sp_colorWithHex:0xEF4444] : SPTheme.accentColor;
+        UIColor *fg = self.primaryDestructive
+            ? UIColor.whiteColor
+            : [UIColor colorWithDynamicProvider:^UIColor *(UITraitCollection *tc) {
+                return (tc.userInterfaceStyle == UIUserInterfaceStyleLight) ? UIColor.whiteColor : UIColor.blackColor;
+            }];
+        SPScaleButton *primaryBtn = [self makePillButtonWithTitle:(self.primaryTitle ?: @"确定")
+                                                       background:bg
+                                                       titleColor:fg
+                                                           height:48];
+        [primaryBtn addTarget:self action:@selector(handlePrimaryConfirm) forControlEvents:UIControlEventTouchUpInside];
+        [contentStack addArrangedSubview:primaryBtn];
+        [contentStack setCustomSpacing:10 afterView:primaryBtn];
+
+        SPScaleButton *cancelBtn = [self makePillButtonWithTitle:@"取消"
+                                                      background:SPTheme.highlightColor
+                                                      titleColor:SPTheme.textPrimaryColor
+                                                          height:46];
+        [cancelBtn addTarget:self action:@selector(dismissSheet) forControlEvents:UIControlEventTouchUpInside];
+        [contentStack addArrangedSubview:cancelBtn];
+    } else if (self.mode == SPSettingsSheetModeTextInput) {
+        _inputContainer = [UIView new];
+        _inputContainer.backgroundColor = SPTheme.highlightColor;
+        _inputContainer.layer.cornerRadius = 12.0;
+        _inputContainer.layer.cornerCurve = kCACornerCurveContinuous;
+        _inputContainer.layer.borderWidth = 1.5;
+
+        _inputField = [UITextField new];
+        _inputField.text = self.initialText;
+        _inputField.placeholder = self.placeholderText;
+        _inputField.font = [SPTheme monospacedDigitFontOfSize:14 weight:UIFontWeightMedium];
+        _inputField.textColor = SPTheme.textPrimaryColor;
+        _inputField.tintColor = SPTheme.accentColor;
+        _inputField.keyboardType = UIKeyboardTypeURL;
+        _inputField.autocapitalizationType = UITextAutocapitalizationTypeNone;
+        _inputField.autocorrectionType = UITextAutocorrectionTypeNo;
+        _inputField.clearButtonMode = UITextFieldViewModeWhileEditing;
+        _inputField.returnKeyType = UIReturnKeyDone;
+        _inputField.delegate = self;
+        [_inputContainer addSubview:_inputField];
+        [_inputField mas_makeConstraints:^(MASConstraintMaker *make) {
+            make.left.equalTo(self.inputContainer).offset(14);
+            make.right.equalTo(self.inputContainer).offset(-10);
+            make.top.bottom.equalTo(self.inputContainer);
+            make.height.mas_equalTo(48);
+        }];
+        [contentStack addArrangedSubview:_inputContainer];
+
+        if (self.resetDefaultText.length > 0) {
+            SPScaleButton *resetBtn = [SPScaleButton buttonWithType:UIButtonTypeSystem];
+            [resetBtn setTitle:@"恢复默认地址" forState:UIControlStateNormal];
+            [resetBtn setImage:[SPTheme symbol:@"arrow.counterclockwise" size:12 weight:UIImageSymbolWeightSemibold] forState:UIControlStateNormal];
+            resetBtn.tintColor = SPTheme.accentColor;
+            resetBtn.titleLabel.font = [SPTheme fontOfSize:12.5 weight:UIFontWeightSemibold];
+            resetBtn.contentHorizontalAlignment = UIControlContentHorizontalAlignmentLeft;
+            [resetBtn addTarget:self action:@selector(handleResetDefault) forControlEvents:UIControlEventTouchUpInside];
+            UIView *resetRow = [UIView new];
+            [resetRow addSubview:resetBtn];
+            [resetBtn mas_makeConstraints:^(MASConstraintMaker *make) {
+                make.left.equalTo(resetRow).offset(2);
+                make.top.bottom.equalTo(resetRow);
+                make.height.mas_equalTo(28);
+            }];
+            [contentStack addArrangedSubview:resetRow];
+        }
+
+        UIColor *primaryTextColor = [UIColor colorWithDynamicProvider:^UIColor *(UITraitCollection *tc) {
+            return (tc.userInterfaceStyle == UIUserInterfaceStyleLight) ? UIColor.whiteColor : UIColor.blackColor;
+        }];
+        SPScaleButton *saveBtn = [self makePillButtonWithTitle:(self.primaryTitle ?: @"保存并切换")
+                                                    background:SPTheme.accentColor
+                                                    titleColor:primaryTextColor
+                                                        height:48];
+        [saveBtn addTarget:self action:@selector(handleTextSubmit) forControlEvents:UIControlEventTouchUpInside];
+
+        SPScaleButton *cancelBtn = [self makePillButtonWithTitle:@"取消"
+                                                      background:SPTheme.highlightColor
+                                                      titleColor:SPTheme.textPrimaryColor
+                                                          height:48];
+        [cancelBtn addTarget:self action:@selector(dismissSheet) forControlEvents:UIControlEventTouchUpInside];
+
+        UIStackView *btnRow = [[UIStackView alloc] initWithArrangedSubviews:@[cancelBtn, saveBtn]];
+        btnRow.axis = UILayoutConstraintAxisHorizontal;
+        btnRow.distribution = UIStackViewDistributionFillEqually;
+        btnRow.spacing = 10;
+        [contentStack addArrangedSubview:btnRow];
+
+        [[NSNotificationCenter defaultCenter] addObserver:self
+                                                 selector:@selector(keyboardWillChangeFrame:)
+                                                     name:UIKeyboardWillChangeFrameNotification
+                                                   object:nil];
+    }
+
+    [_sheetView mas_makeConstraints:^(MASConstraintMaker *make) {
+        make.left.equalTo(self.view).offset(10);
+        make.right.equalTo(self.view).offset(-10);
+        self.sheetBottomConstraint = make.bottom.equalTo(self.view.mas_safeAreaLayoutGuideBottom).offset(-8);
+    }];
+    [grabber mas_makeConstraints:^(MASConstraintMaker *make) {
+        make.top.equalTo(self.sheetView).offset(10);
+        make.centerX.equalTo(self.sheetView);
+        make.size.mas_equalTo(CGSizeMake(36, 4));
+    }];
+    [contentStack mas_makeConstraints:^(MASConstraintMaker *make) {
+        make.top.equalTo(grabber.mas_bottom).offset(14);
+        make.left.equalTo(self.sheetView).offset(14);
+        make.right.equalTo(self.sheetView).offset(-14);
+        make.bottom.equalTo(self.sheetView).offset(-14);
+    }];
+
+    [self applySheetAppearance];
+}
+
+- (SPScaleButton *)makePillButtonWithTitle:(NSString *)title
+                                background:(UIColor *)background
+                                titleColor:(UIColor *)titleColor
+                                    height:(CGFloat)height {
+    SPScaleButton *btn = [SPScaleButton buttonWithType:UIButtonTypeCustom];
+    [btn setTitle:title forState:UIControlStateNormal];
+    [btn setTitleColor:titleColor forState:UIControlStateNormal];
+    btn.titleLabel.font = [SPTheme fontOfSize:15 weight:UIFontWeightBold];
+    btn.backgroundColor = background;
+    btn.layer.cornerRadius = height * 0.5;
+    btn.layer.cornerCurve = kCACornerCurveContinuous;
+    [btn mas_makeConstraints:^(MASConstraintMaker *make) {
+        make.height.mas_equalTo(height);
+    }];
+    return btn;
+}
+
+- (void)applySheetAppearance {
+    UITraitCollection *tc = [SPTheme resolvedTraitCollectionForView:self.view];
+    BOOL isLight = (tc.userInterfaceStyle == UIUserInterfaceStyleLight);
+    self.backdropView.backgroundColor = [UIColor colorWithWhite:0.0 alpha:(isLight ? 0.34 : 0.56)];
+    self.sheetView.layer.borderWidth = 1.0 / UIScreen.mainScreen.scale;
+    self.sheetView.layer.borderColor = [SPTheme.separatorColor resolvedColorWithTraitCollection:tc].CGColor;
+    self.sheetView.layer.shadowOpacity = isLight ? 0.16f : 0.42f;
+    if (self.inputContainer) {
+        UIColor *ring = self.inputField.isFirstResponder ? SPTheme.accentColor : SPTheme.separatorColor;
+        self.inputContainer.layer.borderColor = [ring resolvedColorWithTraitCollection:tc].CGColor;
+    }
+    for (SPSettingsOptionCard *card in self.optionCards) {
+        [card refreshAppearance];
+    }
+}
+
+- (void)traitCollectionDidChange:(UITraitCollection *)previousTraitCollection {
+    [super traitCollectionDidChange:previousTraitCollection];
+    if ([self.traitCollection hasDifferentColorAppearanceComparedToTraitCollection:previousTraitCollection]) {
+        [self applySheetAppearance];
+    }
+}
+
+- (void)viewDidAppear:(BOOL)animated {
+    [super viewDidAppear:animated];
+    if (self.hasAnimatedIn) return;
+    self.hasAnimatedIn = YES;
+    self.sheetView.transform = CGAffineTransformMakeTranslation(0, 44);
+    [UIView animateWithDuration:0.32
+                          delay:0
+         usingSpringWithDamping:0.88
+          initialSpringVelocity:0.2
+                        options:UIViewAnimationOptionCurveEaseOut | UIViewAnimationOptionAllowUserInteraction
+                     animations:^{
+        self.backdropView.alpha = 1.0;
+        self.sheetView.alpha = 1.0;
+        self.sheetView.transform = CGAffineTransformIdentity;
+    } completion:^(BOOL finished) {
+        if (self.mode == SPSettingsSheetModeTextInput) {
+            [self.inputField becomeFirstResponder];
+            [self applySheetAppearance];
+        }
+    }];
+}
+
+- (void)handleSheetPan:(UIPanGestureRecognizer *)pan {
+    CGPoint trans = [pan translationInView:self.view];
+    CGPoint vel = [pan velocityInView:self.view];
+    if (pan.state == UIGestureRecognizerStateChanged) {
+        CGFloat dy = trans.y >= 0 ? trans.y : trans.y * 0.14;
+        self.sheetView.transform = CGAffineTransformMakeTranslation(0, dy);
+        CGFloat progress = MIN(MAX(trans.y / 180.0, 0.0), 1.0);
+        self.backdropView.alpha = 1.0 - progress * 0.45;
+    } else if (pan.state == UIGestureRecognizerStateEnded || pan.state == UIGestureRecognizerStateCancelled) {
+        if (trans.y > 68.0 || vel.y > 650.0) {
+            [self dismissSheet];
+        } else {
+            [UIView animateWithDuration:0.28
+                                  delay:0
+                 usingSpringWithDamping:0.85
+                  initialSpringVelocity:0
+                                options:UIViewAnimationOptionCurveEaseOut | UIViewAnimationOptionAllowUserInteraction
+                             animations:^{
+                self.sheetView.transform = CGAffineTransformIdentity;
+                self.backdropView.alpha = 1.0;
+            } completion:nil];
+        }
+    }
+}
+
+- (void)keyboardWillChangeFrame:(NSNotification *)note {
+    CGRect endFrame = [note.userInfo[UIKeyboardFrameEndUserInfoKey] CGRectValue];
+    NSTimeInterval duration = [note.userInfo[UIKeyboardAnimationDurationUserInfoKey] doubleValue];
+    CGRect localEnd = [self.view convertRect:endFrame fromView:nil];
+    CGFloat overlap = MAX(0.0, CGRectGetHeight(self.view.bounds) - CGRectGetMinY(localEnd));
+    CGFloat bottomInset = self.view.safeAreaInsets.bottom;
+    CGFloat offset = overlap > bottomInset ? -(overlap - bottomInset + 10.0) : -8.0;
+    [self.sheetBottomConstraint setOffset:offset];
+    [UIView animateWithDuration:(duration > 0 ? duration : 0.25) animations:^{
+        [self.view layoutIfNeeded];
+    }];
+}
+
+- (void)handlePrimaryConfirm {
+    [SPHaptics medium];
+    void (^act)(void) = self.primaryAction;
+    [self dismissSheetWithCompletion:act];
+}
+
+- (void)handleResetDefault {
+    [SPHaptics light];
+    self.inputField.text = self.resetDefaultText;
+}
+
+- (void)handleTextSubmit {
+    [SPHaptics medium];
+    NSString *value = self.inputField.text ?: @"";
+    void (^submit)(NSString *) = self.textSubmitAction;
+    [self dismissSheetWithCompletion:^{
+        if (submit) submit(value);
+    }];
+}
+
+- (BOOL)textFieldShouldReturn:(UITextField *)textField {
+    [self handleTextSubmit];
+    return YES;
+}
+
+- (void)textFieldDidBeginEditing:(UITextField *)textField {
+    [self applySheetAppearance];
+}
+
+- (void)textFieldDidEndEditing:(UITextField *)textField {
+    [self applySheetAppearance];
+}
+
+- (void)dismissSheet {
+    [self dismissSheetWithCompletion:nil];
+}
+
+- (void)dismissSheetWithCompletion:(void (^ _Nullable)(void))completion {
+    if (self.isDismissing) return;
+    self.isDismissing = YES;
+    [self.view endEditing:YES];
+    [UIView animateWithDuration:0.20
+                          delay:0
+                        options:UIViewAnimationOptionCurveEaseOut
+                     animations:^{
+        self.backdropView.alpha = 0.0;
+        self.sheetView.alpha = 0.0;
+        self.sheetView.transform = CGAffineTransformMakeTranslation(0, 28);
+    } completion:^(BOOL finished) {
+        [self dismissViewControllerAnimated:NO completion:completion];
+    }];
 }
 
 @end
@@ -478,21 +1160,29 @@ typedef NS_ENUM(NSInteger, SPSettingsAccessoryType) {
     }
 }
 
+- (void)presentSheet:(SPSettingsSheetController *)sheet {
+    UIViewController *presenter = self.view.window.rootViewController ?: self;
+    while (presenter.presentedViewController) {
+        presenter = presenter.presentedViewController;
+    }
+    [presenter presentViewController:sheet animated:NO completion:nil];
+}
+
 - (void)confirmLogout {
     [SPHaptics medium];
-    UIAlertController *sheet = [UIAlertController alertControllerWithTitle:@"退出登录"
-                                                                   message:@"确定要退出当前账号并返回登录页吗？"
-                                                            preferredStyle:UIAlertControllerStyleActionSheet];
-    sheet.overrideUserInterfaceStyle = SPTheme.interfaceStyle;
-    sheet.view.tintColor = SPTheme.accentColor;
-    [sheet addAction:[UIAlertAction actionWithTitle:@"退出登录" style:UIAlertActionStyleDestructive handler:^(UIAlertAction *action) {
+    SPSettingsSheetController *sheet = [SPSettingsSheetController
+        confirmSheetWithTitle:@"退出当前账号"
+                     subtitle:@"退出后将停止当前播放并返回登录欢迎页，你的本地歌单与收听统计会安全保留。"
+                   headerIcon:@"rectangle.portrait.and.arrow.right"
+              headerIconColor:[UIColor sp_colorWithHex:0xEF4444]
+                 primaryTitle:@"退出登录"
+                  destructive:YES
+                       action:^{
         [[SPAuthService shared] logout];
         [SceneDelegate setHasEnteredGuestMode:NO];
         [[SceneDelegate shared] transitionToAuthWelcomeAnimated:YES];
-    }]];
-    [sheet addAction:[UIAlertAction actionWithTitle:@"取消" style:UIAlertActionStyleCancel handler:nil]];
-    [SPTheme configurePopoverForViewController:sheet sourceView:nil presentingVC:self];
-    [self presentViewController:sheet animated:YES completion:nil];
+    }];
+    [self presentSheet:sheet];
 }
 
 - (void)clearAllCaches {
@@ -511,59 +1201,63 @@ typedef NS_ENUM(NSInteger, SPSettingsAccessoryType) {
 
 - (void)chooseMusicSource {
     [SPHaptics light];
-    UIAlertController *sheet = [UIAlertController alertControllerWithTitle:@"切换音乐数据源"
-                                                                   message:@"支持在网易云真实 API 与本地 Mock 间热切换"
-                                                            preferredStyle:UIAlertControllerStyleActionSheet];
-    sheet.overrideUserInterfaceStyle = SPTheme.interfaceStyle;
-    sheet.view.tintColor = SPTheme.accentColor;
+    BOOL isNetease = [[SPMusicRepository shared].source isKindOfClass:SPNeteaseMusicSource.class];
+    NSString *currentBaseURL = [SPNeteaseSession baseURLString];
 
     __weak typeof(self) weakSelf = self;
-    [sheet addAction:[UIAlertAction actionWithTitle:@"网易云音乐 API (msapi.awup.cn)"
-                                              style:UIAlertActionStyleDefault
-                                            handler:^(UIAlertAction *action) {
+    SPSettingsSheetOption *neteaseOption = [SPSettingsSheetOption
+        optionWithIcon:@"antenna.radiowaves.left.and.right"
+             iconColor:SPTheme.accentColor
+                 title:@"默认网易云 API"
+              subtitle:currentBaseURL
+              selected:isNetease
+                action:^{
         [[NSUserDefaults standardUserDefaults] setObject:@"netease" forKey:@"sp_music_source_type_v1"];
-        SPNeteaseSession.baseURLString = SPNeteaseDefaultBaseURL;
         [SPNeteaseSession shared].anonymousCookie = nil;
         [[SPPlayerService shared] resetToEmptyState];
         [SPMusicRepository shared].source = [SPNeteaseMusicSource new];
         [weakSelf rebuildSections];
         [SPToast showMessage:@"已切换至网易云音乐 API"];
-    }]];
-    [sheet addAction:[UIAlertAction actionWithTitle:@"本地 Mock 数据源"
-                                              style:UIAlertActionStyleDefault
-                                            handler:^(UIAlertAction *action) {
+    }];
+    neteaseOption.accessoryIconName = @"pencil";
+    neteaseOption.accessoryAccessibilityLabel = @"修改 API 地址";
+    neteaseOption.accessoryAction = ^{
+        [weakSelf promptCustomBaseURL];
+    };
+
+    SPSettingsSheetOption *mockOption = [SPSettingsSheetOption
+        optionWithIcon:@"music.note.list"
+             iconColor:[UIColor sp_colorWithHex:0xA78BFA]
+                 title:@"本地 Mock 数据"
+              subtitle:@"内置离线示例歌单与音频，无网络时可用"
+              selected:!isNetease
+                action:^{
         [[NSUserDefaults standardUserDefaults] setObject:@"mock" forKey:@"sp_music_source_type_v1"];
         [[SPPlayerService shared] resetToEmptyState];
         [SPMusicRepository shared].source = [SPMockMusicSource new];
         [weakSelf rebuildSections];
-        [SPToast showMessage:@"已切换至本地 Mock 数据源"];
-    }]];
-    [sheet addAction:[UIAlertAction actionWithTitle:@"自定义 API Base URL..."
-                                              style:UIAlertActionStyleDefault
-                                            handler:^(UIAlertAction *action) {
-        [weakSelf promptCustomBaseURL];
-    }]];
-    [sheet addAction:[UIAlertAction actionWithTitle:@"取消" style:UIAlertActionStyleCancel handler:nil]];
-    [SPTheme configurePopoverForViewController:sheet sourceView:nil presentingVC:self];
-    [self presentViewController:sheet animated:YES completion:nil];
+        [SPToast showMessage:@"已切换至本地 Mock 数据"];
+    }];
+
+    SPSettingsSheetController *sheet = [SPSettingsSheetController
+        optionsSheetWithTitle:@"切换音乐数据源"
+                     subtitle:@"点击右侧编辑图标可替换为 Zeabur / Render 远程公网地址"
+                   headerIcon:@"waveform.path"
+              headerIconColor:[UIColor sp_colorWithHex:0x38BDF8]
+                      options:@[neteaseOption, mockOption]];
+    [self presentSheet:sheet];
 }
 
 - (void)promptCustomBaseURL {
-    UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"自定义网易云 API 地址"
-                                                                   message:@"输入 NeteaseCloudMusicApi 服务根地址"
-                                                            preferredStyle:UIAlertControllerStyleAlert];
-    alert.overrideUserInterfaceStyle = SPTheme.interfaceStyle;
-    alert.view.tintColor = SPTheme.accentColor;
-    [alert addTextFieldWithConfigurationHandler:^(UITextField *field) {
-        field.text = [SPNeteaseSession baseURLString];
-        field.placeholder = SPNeteaseDefaultBaseURL;
-        field.keyboardType = UIKeyboardTypeURL;
-        field.clearButtonMode = UITextFieldViewModeWhileEditing;
-    }];
-
     __weak typeof(self) weakSelf = self;
-    [alert addAction:[UIAlertAction actionWithTitle:@"确定" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
-        NSString *input = alert.textFields.firstObject.text ?: @"";
+    SPSettingsSheetController *sheet = [SPSettingsSheetController
+        inputSheetWithTitle:@"修改网易云 API 地址"
+                   subtitle:@"支持本机/局域网地址或 Zeabur / Render 远程公网地址"
+                initialText:[SPNeteaseSession baseURLString]
+                placeholder:SPNeteaseDefaultBaseURL
+           resetDefaultText:SPNeteaseDefaultBaseURL
+               primaryTitle:@"保存并切换"
+                   onSubmit:^(NSString *input) {
         SPNeteaseSession.baseURLString = input;
         NSString *resolved = [SPNeteaseSession baseURLString];
         [[NSUserDefaults standardUserDefaults] setObject:@"netease" forKey:@"sp_music_source_type_v1"];
@@ -572,39 +1266,48 @@ typedef NS_ENUM(NSInteger, SPSettingsAccessoryType) {
         [SPMusicRepository shared].source = [[SPNeteaseMusicSource alloc] initWithBaseURLString:resolved];
         [weakSelf rebuildSections];
         [SPToast showMessage:[NSString stringWithFormat:@"已切换 API：%@", resolved]];
-    }]];
-    [alert addAction:[UIAlertAction actionWithTitle:@"取消" style:UIAlertActionStyleCancel handler:nil]];
-    [self presentViewController:alert animated:YES completion:nil];
+    }];
+    [self presentSheet:sheet];
 }
 
 - (void)chooseAuthProvider {
     [SPHaptics light];
-    UIAlertController *sheet = [UIAlertController alertControllerWithTitle:@"切换认证通道"
-                                                                   message:@"本地认证免风控，网易云账号可同步个人歌单"
-                                                            preferredStyle:UIAlertControllerStyleActionSheet];
-    sheet.overrideUserInterfaceStyle = SPTheme.interfaceStyle;
-    sheet.view.tintColor = SPTheme.accentColor;
+    BOOL isLocalAuth = [[SPAuthService shared].provider isKindOfClass:SPLocalAuthProvider.class];
 
     __weak typeof(self) weakSelf = self;
-    [sheet addAction:[UIAlertAction actionWithTitle:@"本地安全认证（推荐）"
-                                              style:UIAlertActionStyleDefault
-                                            handler:^(UIAlertAction *action) {
+    SPSettingsSheetOption *localOption = [SPSettingsSheetOption
+        optionWithIcon:@"checkmark.shield.fill"
+             iconColor:SPTheme.accentColor
+                 title:@"本地安全认证（推荐）"
+              subtitle:@"账号密码加盐存储在本地 Keychain，免风控、随时可用"
+              selected:isLocalAuth
+                action:^{
         [[NSUserDefaults standardUserDefaults] setObject:@"local" forKey:@"sp_auth_provider_type_v1"];
         [SPAuthService shared].provider = [SPLocalAuthProvider new];
         [weakSelf rebuildSections];
         [SPToast showMessage:@"已切换为本地安全认证"];
-    }]];
-    [sheet addAction:[UIAlertAction actionWithTitle:@"网易云账号认证"
-                                              style:UIAlertActionStyleDefault
-                                            handler:^(UIAlertAction *action) {
+    }];
+
+    SPSettingsSheetOption *neteaseAuthOption = [SPSettingsSheetOption
+        optionWithIcon:@"qrcode.viewfinder"
+             iconColor:[UIColor sp_colorWithHex:0xF59B23]
+                 title:@"网易云账号认证"
+              subtitle:@"支持扫码登录并同步网易云个人歌单"
+              selected:!isLocalAuth
+                action:^{
         [[NSUserDefaults standardUserDefaults] setObject:@"netease" forKey:@"sp_auth_provider_type_v1"];
         [SPAuthService shared].provider = [SPNeteaseAuthProvider new];
         [weakSelf rebuildSections];
         [SPToast showMessage:@"已切换为网易云账号认证"];
-    }]];
-    [sheet addAction:[UIAlertAction actionWithTitle:@"取消" style:UIAlertActionStyleCancel handler:nil]];
-    [SPTheme configurePopoverForViewController:sheet sourceView:nil presentingVC:self];
-    [self presentViewController:sheet animated:YES completion:nil];
+    }];
+
+    SPSettingsSheetController *sheet = [SPSettingsSheetController
+        optionsSheetWithTitle:@"切换认证通道"
+                     subtitle:@"本地认证免风控，网易云账号可同步个人歌单"
+                   headerIcon:@"key.fill"
+              headerIconColor:[UIColor sp_colorWithHex:0xA78BFA]
+                      options:@[localOption, neteaseAuthOption]];
+    [self presentSheet:sheet];
 }
 
 #pragma mark - SPAuthObserver

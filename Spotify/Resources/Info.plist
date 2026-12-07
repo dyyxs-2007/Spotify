@@ -27,6 +27,8 @@
 		<key>NSAllowsArbitraryLoads</key>
 		<true/>
 	</dict>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>用于连接局域网内 Mac 上运行的本机网易云音乐 API 服务</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>用于将高清歌曲封面保存到你的系统相册</string>
 	<key>UIApplicationSceneManifest</key>

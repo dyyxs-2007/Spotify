@@ -700,6 +700,28 @@ static CGFloat SPDockScrimBottomLuminance(SPRootViewController *rootVC) {
                     [SPPlayerService shared].preloadEnabled = origPreload;
                     SPHaptics.enabled = origHaptic;
 
+                    // 3.9 验证首页下拉刷新转圈视图严格位于负 Y 区域不被首行内容遮挡
+                    if (homeCV) {
+                        [homeCV setContentOffset:CGPointMake(0, -56.0) animated:NO];
+                        [homeRoot.view layoutIfNeeded];
+                        UIView *refreshHeader = nil;
+                        for (UIView *sub in homeCV.subviews) {
+                            if ([NSStringFromClass(sub.class) isEqualToString:@"SPHomeRefreshHeaderView"]) {
+                                refreshHeader = sub;
+                                break;
+                            }
+                        }
+                        UICollectionViewCell *firstHomeCell = [homeCV cellForItemAtIndexPath:[NSIndexPath indexPathForItem:0 inSection:0]];
+                        BOOL refreshNoOverlap = (refreshHeader != nil)
+                            && (CGRectGetHeight(refreshHeader.frame) >= 50.0)
+                            && (CGRectGetMaxY(refreshHeader.frame) <= 0.5)
+                            && (!firstHomeCell || CGRectGetMinY(firstHomeCell.frame) >= CGRectGetMaxY(refreshHeader.frame));
+                        assertCheck(refreshNoOverlap, @"首页下拉刷新转圈区域严格位于负 Y 留白区不被卡片内容遮挡");
+                        [self captureWindow:rootVC.view.window named:@"snap_home_pull_refresh.png"];
+                        [homeCV setContentOffset:CGPointZero animated:NO];
+                        [homeRoot.view layoutIfNeeded];
+                    }
+
                     // 4. 新动态 / 历史 / 舒展设置页 / 详情页流转
                     SPSettingsViewController *settingsVC = [SPSettingsViewController new];
                     [homeNav pushViewController:settingsVC animated:NO];
@@ -709,6 +731,32 @@ static CGFloat SPDockScrimBottomLuminance(SPRootViewController *rootVC) {
                     [SPTheme applyInterfaceStyle:UIUserInterfaceStyleDark animated:NO];
                     [settingsVC.view layoutIfNeeded];
                     [self captureWindow:rootVC.view.window named:@"snap_settings_dark.png"];
+
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Warc-performSelector-leaks"
+                    if ([settingsVC respondsToSelector:NSSelectorFromString(@"chooseMusicSource")]) {
+                        [settingsVC performSelector:NSSelectorFromString(@"chooseMusicSource")];
+                    }
+#pragma clang diagnostic pop
+                    UIViewController *settingsSheet = rootVC.presentedViewController ?: settingsVC.presentedViewController;
+                    BOOL customSheetPresented = (settingsSheet != nil)
+                        && ![settingsSheet isKindOfClass:UIAlertController.class]
+                        && [NSStringFromClass(settingsSheet.class) isEqualToString:@"SPSettingsSheetController"];
+                    NSArray *sheetOptions = customSheetPresented ? [settingsSheet valueForKey:@"options"] : nil;
+                    assertCheck(customSheetPresented && sheetOptions.count == 2,
+                                @"设置页数据源切换采用自定义 Spotify 底部弹窗且仅保留默认 API 与本地 Mock 两项");
+                    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.38 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+                        if (settingsSheet) {
+                            [settingsSheet.view layoutIfNeeded];
+                            [self captureWindow:(settingsSheet.view.window ?: rootVC.view.window) named:@"snap_settings_sheet_dark.png"];
+                            [SPTheme applyInterfaceStyle:UIUserInterfaceStyleLight animated:NO];
+                            settingsSheet.overrideUserInterfaceStyle = UIUserInterfaceStyleLight;
+                            [settingsSheet.view layoutIfNeeded];
+                            [self captureWindow:(settingsSheet.view.window ?: rootVC.view.window) named:@"snap_settings_sheet_light.png"];
+                            [SPTheme applyInterfaceStyle:UIUserInterfaceStyleDark animated:NO];
+                            [rootVC dismissViewControllerAnimated:NO completion:nil];
+                        }
+                    });
 
                     // 4.2 首页右上角新功能：「听歌统计」平滑样条曲线页 & 「漫游调频」电台页
                     SPMoodRoamViewController *roamVC = [SPMoodRoamViewController new];
