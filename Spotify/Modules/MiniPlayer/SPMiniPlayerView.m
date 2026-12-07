@@ -116,10 +116,18 @@
     return self.centerSlot.coverView;
 }
 
+- (void)dealloc {
+    [[NSNotificationCenter defaultCenter] removeObserver:self];
+}
+
 - (instancetype)initWithFrame:(CGRect)frame {
     if (self = [super initWithFrame:frame]) {
         [self setupViews];
         [[SPPlayerService shared] addObserver:self];
+        [[NSNotificationCenter defaultCenter] addObserver:self
+                                                 selector:@selector(updateElevationAppearance)
+                                                     name:SPThemeDidChangeNotification
+                                                   object:nil];
         [self reloadTrackSlots];
         [self reloadState];
         self.didInitialStateRender = YES;
@@ -132,6 +140,13 @@
         [self addGestureRecognizer:swipeUp];
     }
     return self;
+}
+
+- (void)didMoveToWindow {
+    [super didMoveToWindow];
+    if (self.window != nil) {
+        [self updateElevationAppearance];
+    }
 }
 
 - (void)layoutSubviews {
@@ -451,7 +466,7 @@
 }
 
 - (void)updateElevationAppearance {
-    BOOL isLight = (self.traitCollection.userInterfaceStyle == UIUserInterfaceStyleLight);
+    BOOL isLight = ([SPTheme resolvedTraitCollectionForView:self].userInterfaceStyle == UIUserInterfaceStyleLight);
     self.layer.shadowOpacity = isLight ? 0.18 : 0.38;
     self.backgroundView.layer.borderColor = isLight
         ? [UIColor colorWithWhite:0.0 alpha:0.08].CGColor

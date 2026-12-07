@@ -51,7 +51,6 @@ static const NSUInteger SPHistoryMaxCount = 50;
         [self loadFromDefaults];
     }
 }
-
 - (void)reloadForCurrentUser {
     @synchronized (self) {
         self.activeScopeKey = [self currentScopeKey];

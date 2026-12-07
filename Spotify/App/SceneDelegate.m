@@ -94,31 +94,33 @@ static NSString * const SPGuestModeEnteredDefaultsKey = @"sp_guest_mode_entered_
 - (void)transitionToRootViewController:(UIViewController *)newRoot animated:(BOOL)animated {
     if (!self.window) return;
     self.window.overrideUserInterfaceStyle = SPTheme.interfaceStyle;
+    self.window.backgroundColor = SPTheme.backgroundColor;
     [UIView performWithoutAnimation:^{
         [self.window endEditing:YES];
         newRoot.view.frame = self.window.bounds;
         [newRoot.view layoutIfNeeded];
     }];
-    if (!animated || UIAccessibilityIsReduceMotionEnabled()) {
+    void (^commitRoot)(void) = ^{
         [UIView performWithoutAnimation:^{
             self.window.rootViewController = newRoot;
             newRoot.view.frame = self.window.bounds;
+            if (@available(iOS 17.0, *)) {
+                [self.window updateTraitsIfNeeded];
+                [newRoot updateTraitsIfNeeded];
+            }
             [self.window layoutIfNeeded];
             [newRoot.view layoutIfNeeded];
         }];
+    };
+    if (!animated || UIAccessibilityIsReduceMotionEnabled()) {
+        commitRoot();
         return;
     }
     [UIView transitionWithView:self.window
                       duration:0.30
                        options:UIViewAnimationOptionTransitionCrossDissolve
-                    animations:^{
-        [UIView performWithoutAnimation:^{
-            self.window.rootViewController = newRoot;
-            newRoot.view.frame = self.window.bounds;
-            [self.window layoutIfNeeded];
-            [newRoot.view layoutIfNeeded];
-        }];
-    } completion:nil];
+                    animations:commitRoot
+                    completion:nil];
 }
 
 @end

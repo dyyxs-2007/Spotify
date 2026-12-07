@@ -6,6 +6,8 @@
 #import "SPSelfTestRunner.h"
 #import "SPRootViewController.h"
 #import "SPMiniPlayerView.h"
+#import "SPGradientView.h"
+#import "SceneDelegate.h"
 #import "SPHomeViewController.h"
 #import "SPSearchViewController.h"
 #import "SPLibraryViewController.h"
@@ -43,6 +45,26 @@
 #import "SPPlaylist.h"
 #import "SPToast.h"
 #import <MediaPlayer/MediaPlayer.h>
+
+static CGFloat SPDockScrimBottomLuminance(SPRootViewController *rootVC) {
+    for (UIView *sub in rootVC.contentContainer.subviews) {
+        if ([sub isKindOfClass:SPGradientView.class]) {
+            NSArray *cgColors = ((CAGradientLayer *)sub.layer).colors;
+            if (cgColors.count == 0) return -1.0;
+            CGColorRef lastCG = (__bridge CGColorRef)cgColors.lastObject;
+            UIColor *c = [UIColor colorWithCGColor:lastCG];
+            CGFloat r = 0, g = 0, b = 0, a = 0;
+            if ([c getRed:&r green:&g blue:&b alpha:&a]) {
+                return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+            }
+            CGFloat w = 0;
+            if ([c getWhite:&w alpha:&a]) {
+                return w;
+            }
+        }
+    }
+    return -1.0;
+}
 
 @implementation SPSelfTestRunner
 
@@ -626,7 +648,9 @@
                     [SPTheme applyInterfaceStyle:UIUserInterfaceStyleDark animated:YES];
                     [self captureWindow:rootVC.view.window named:@"snap_netease_home.png"];
                     [SPTheme applyInterfaceStyle:UIUserInterfaceStyleLight animated:YES];
-                    assertCheck(!SPTheme.isDarkMode, @"动态主题支持切换至浅色模式");
+                    CGFloat lightDockLum = SPDockScrimBottomLuminance(rootVC);
+                    assertCheck(!SPTheme.isDarkMode && lightDockLum > 0.90,
+                                [NSString stringWithFormat:@"动态主题支持切换至浅色模式且 MiniPlayer 渐变底板同步亮化 (lum=%.2f)", lightDockLum]);
 
                     UIView *detachedView = [UIView new];
                     UITraitCollection *detachedLightTC = [SPTheme resolvedTraitCollectionForView:detachedView];
@@ -944,6 +968,25 @@
                                                                                 [rootVC dismissViewControllerAnimated:NO completion:^{
                                                                                     tab.selectedIndex = 0;
                                                                                     [self captureWindow:rootVC.view.window named:@"snap_miniplayer_idle.png"];
+
+                                                                                    UIUserInterfaceStyle savedStyle = SPTheme.interfaceStyle;
+                                                                                    [SPTheme applyInterfaceStyle:UIUserInterfaceStyleLight animated:NO];
+                                                                                    [[SceneDelegate shared] transitionToAuthWelcomeAnimated:NO];
+                                                                                    [[SceneDelegate shared] transitionToMainAppAnimated:NO];
+                                                                                    SPRootViewController *reloggedLightRoot = (SPRootViewController *)[SceneDelegate shared].window.rootViewController;
+                                                                                    CGFloat reloggedLightLum = [reloggedLightRoot isKindOfClass:SPRootViewController.class] ? SPDockScrimBottomLuminance(reloggedLightRoot) : -1.0;
+
+                                                                                    [SPTheme applyInterfaceStyle:UIUserInterfaceStyleDark animated:NO];
+                                                                                    [[SceneDelegate shared] transitionToAuthWelcomeAnimated:NO];
+                                                                                    [[SceneDelegate shared] transitionToMainAppAnimated:NO];
+                                                                                    SPRootViewController *reloggedDarkRoot = (SPRootViewController *)[SceneDelegate shared].window.rootViewController;
+                                                                                    CGFloat reloggedDarkLum = [reloggedDarkRoot isKindOfClass:SPRootViewController.class] ? SPDockScrimBottomLuminance(reloggedDarkRoot) : -1.0;
+
+                                                                                    assertCheck(reloggedLightLum > 0.90 && reloggedDarkLum >= 0.0 && reloggedDarkLum < 0.15,
+                                                                                                [NSString stringWithFormat:@"退出重登切换根控制器后 MiniPlayer 渐变底板严格匹配当前主题 (Light=%.2f, Dark=%.2f)",
+                                                                                                 reloggedLightLum, reloggedDarkLum]);
+                                                                                    [SPTheme applyInterfaceStyle:savedStyle animated:NO];
+
                                                                                     if (completion) completion();
                                                                                 }];
                                                                             });
