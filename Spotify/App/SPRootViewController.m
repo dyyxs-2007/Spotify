@@ -179,6 +179,11 @@ static const CGFloat SPDockTabBarHeight = 52.0;
     [self updateMiniPlayerVisibilityAnimated:NO];
 }
 
+- (void)viewWillAppear:(BOOL)animated {
+    [super viewWillAppear:animated];
+    [self updateBottomDockTheme];
+}
+
 - (UIViewController *)childViewControllerForStatusBarStyle {
     return self.tabController.selectedViewController;
 }
@@ -338,7 +343,6 @@ static const CGFloat SPDockTabBarHeight = 52.0;
 }
 
 - (void)updateBottomDockTheme {
-    UITraitCollection *tc = [SPTheme resolvedTraitCollectionForView:self.view];
     UIColor *solidDockColor = [UIColor colorWithDynamicProvider:^UIColor *(UITraitCollection *innerTC) {
         return (innerTC.userInterfaceStyle == UIUserInterfaceStyleLight)
             ? UIColor.whiteColor
@@ -346,12 +350,13 @@ static const CGFloat SPDockTabBarHeight = 52.0;
     }];
     self.tabBarOpaqueBackdrop.backgroundColor = solidDockColor;
     self.tabBarTopHairline.backgroundColor = SPTheme.separatorColor;
-    UIColor *resolvedBg = [SPTheme.backgroundColor resolvedColorWithTraitCollection:tc];
-    self.dockFadeScrim.colors = @[
-        [resolvedBg colorWithAlphaComponent:0.0],
-        [resolvedBg colorWithAlphaComponent:0.86],
-        resolvedBg,
-    ];
+    UIColor *clearBg = [UIColor colorWithDynamicProvider:^UIColor *(UITraitCollection *innerTC) {
+        return [[SPTheme.backgroundColor resolvedColorWithTraitCollection:innerTC] colorWithAlphaComponent:0.0];
+    }];
+    UIColor *midBg = [UIColor colorWithDynamicProvider:^UIColor *(UITraitCollection *innerTC) {
+        return [[SPTheme.backgroundColor resolvedColorWithTraitCollection:innerTC] colorWithAlphaComponent:0.86];
+    }];
+    self.dockFadeScrim.colors = @[clearBg, midBg, SPTheme.backgroundColor];
 }
 
 #pragma mark - Overlay Drawer

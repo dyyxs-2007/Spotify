@@ -429,8 +429,7 @@ static NSString * const SPPlayerPreloadEnabledDefaultsKey = @"sp_preload_enabled
 - (void)beginTransitionBackgroundTask {
     [self endTransitionBackgroundTask];
     __weak typeof(self) weakSelf = self;
-    self.transitionBackgroundTaskId = [[UIApplication sharedApplication] beginBackgroundTaskWithName:@"SPTrackTransition"
-                                                                                 expirationHandler:^{
+    self.transitionBackgroundTaskId = [[UIApplication sharedApplication] beginBackgroundTaskWithName:@"SPTrackTransition" expirationHandler:^{
         [weakSelf endTransitionBackgroundTask];
     }];
 }

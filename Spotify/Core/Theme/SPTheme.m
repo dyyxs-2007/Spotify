@@ -37,8 +37,22 @@ static UIColor *SPDynamicColor(UIColor *darkColor, UIColor *lightColor) {
 }
 
 + (UITraitCollection *)resolvedTraitCollectionForView:(nullable UIView *)view {
-    if (view.window != nil) {
-        return view.traitCollection;
+    UIView *cursor = view;
+    while (cursor && ![cursor isKindOfClass:UIWindow.class]) {
+        if (cursor.overrideUserInterfaceStyle != UIUserInterfaceStyleUnspecified) {
+            return [UITraitCollection traitCollectionWithUserInterfaceStyle:cursor.overrideUserInterfaceStyle];
+        }
+        UIResponder *responder = cursor.nextResponder;
+        if ([responder isKindOfClass:UIViewController.class]) {
+            UIViewController *vc = (UIViewController *)responder;
+            while (vc) {
+                if (vc.overrideUserInterfaceStyle != UIUserInterfaceStyleUnspecified) {
+                    return [UITraitCollection traitCollectionWithUserInterfaceStyle:vc.overrideUserInterfaceStyle];
+                }
+                vc = vc.parentViewController;
+            }
+        }
+        cursor = cursor.superview;
     }
     return [UITraitCollection traitCollectionWithUserInterfaceStyle:self.interfaceStyle];
 }
@@ -69,6 +83,11 @@ static UIColor *SPDynamicColor(UIColor *darkColor, UIColor *lightColor) {
                     mainWindow.overrideUserInterfaceStyle = resolved;
                     mainWindow.backgroundColor = self.backgroundColor;
                     mainWindow.tintColor = self.textPrimaryColor;
+                    if (@available(iOS 17.0, *)) {
+                        [mainWindow updateTraitsIfNeeded];
+                    }
+                    [mainWindow setNeedsLayout];
+                    [mainWindow layoutIfNeeded];
 
                     UIViewController *vc = mainWindow.rootViewController;
                     [vc setNeedsStatusBarAppearanceUpdate];
