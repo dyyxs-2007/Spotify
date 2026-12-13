@@ -41,6 +41,17 @@
 #import "SPHistoryStore.h"
 #import "SPListeningStatsStore.h"
 #import "SPAuthService.h"
+#import "SPCloudAuthProvider.h"
+#import "SPLocalAuthProvider.h"
+#import "SPSocialAPIClient.h"
+#import "SPSocialManager.h"
+#import "SPSocialDatabase.h"
+#import "SPFriendsHubViewController.h"
+#import "SPUserProfileViewController.h"
+#import "SPRoomsLobbyViewController.h"
+#import "SPChatViewController.h"
+#import "SPListenRoomViewController.h"
+#import "SPStatusEditorSheet.h"
 #import "SPPlayerService.h"
 #import "SPPlaylist.h"
 #import "SPToast.h"
@@ -499,7 +510,12 @@ static CGFloat SPDockScrimBottomLuminance(SPRootViewController *rootVC) {
                                                 assertCheck([repo.sourceName isEqualToString:@"Mock"], @"设置切换 Mock 数据源正常");
                                                 repo.source = origSrc;
                                                 assertCheck([repo.source isKindOfClass:SPNeteaseMusicSource.class], @"热切回网易云 API 数据源正常");
-                                                [self finishReport:logs pass:passCount fail:failCount completion:completion];
+                                                [self runSocialTestWithRootVC:rootVC
+                                                                  sampleTrack:track0
+                                                                  assertCheck:assertCheck
+                                                                   completion:^{
+                                                    [self finishReport:logs pass:passCount fail:failCount completion:completion];
+                                                }];
                                             }];
                                         });
                                     }];
@@ -517,6 +533,9 @@ static CGFloat SPDockScrimBottomLuminance(SPRootViewController *rootVC) {
                    completion:(void (^)(void))completion {
     SPAuthService *auth = [SPAuthService shared];
     SPUser *originalUser = auth.currentUser;
+    id<SPAuthProvider> originalProvider = auth.provider;
+    assertCheck([originalProvider isKindOfClass:SPCloudAuthProvider.class], @"默认认证通道已切换为云端社交账号 (SPCloudAuthProvider)");
+    auth.provider = [SPLocalAuthProvider new];
     NSString *testAccount = [NSString stringWithFormat:@"test_%u@spotify.local", arc4random_uniform(900000) + 100000];
 
     [auth sendVerificationCodeToAccount:testAccount
@@ -524,6 +543,7 @@ static CGFloat SPDockScrimBottomLuminance(SPRootViewController *rootVC) {
                              completion:^(BOOL success, NSString *debugCode, NSError *error) {
         assertCheck(success && debugCode.length == 6 && !error, @"SPAuthService 生成 6 位注册验证码");
         if (!success || debugCode.length != 6) {
+            auth.provider = originalProvider;
             if (completion) completion();
             return;
         }
@@ -551,7 +571,197 @@ static CGFloat SPDockScrimBottomLuminance(SPRootViewController *rootVC) {
                         [auth loginWithAccount:testAccount verificationCode:loginCode completion:^(SPUser *codeUser, NSError *loginErr) {
                             assertCheck(codeUser != nil && !loginErr, @"SPAuthService 验证码登录闭环通过");
                             if (!originalUser) [auth logout];
+                            auth.provider = originalProvider;
                             if (completion) completion();
+                        }];
+                    }];
+                }];
+            }];
+        }];
+    }];
+}
+
++ (void)runSocialTestWithRootVC:(SPRootViewController *)rootVC
+                    sampleTrack:(SPTrack *)sampleTrack
+                    assertCheck:(void (^)(BOOL, NSString *))assertCheck
+                     completion:(void (^)(void))completion {
+    SPAuthService *auth = [SPAuthService shared];
+    auth.provider = [SPCloudAuthProvider new];
+    SPSocialAPIClient *api = [SPSocialAPIClient shared];
+    SPSocialManager *mgr = [SPSocialManager shared];
+
+    uint32_t rnd = arc4random_uniform(900000) + 100000;
+    NSString *bobUser = [NSString stringWithFormat:@"bob_%u", rnd];
+    NSString *aliceUser = [NSString stringWithFormat:@"alice_%u", rnd];
+
+    // 1. 注册 Bob 账号，设置 Bob 个人状态与正在播放，再切到 Alice 账号验证互关好友、好友动态、私聊、SQLite 缓存与一起听房间
+    [api registerWithUsername:bobUser password:@"Spotify123" nickname:@"Bob 音乐人" email:nil completion:^(NSDictionary *bobJson, NSError *bobErr) {
+        NSString *bobId = bobJson[@"user"][@"id"];
+        NSString *bobAccess = bobJson[@"accessToken"];
+        assertCheck(!bobErr && bobId.length > 0 && bobAccess.length > 0, @"云端社交后端注册测试账号 Bob 成功");
+        if (bobErr || bobId.length == 0) {
+            if (completion) completion();
+            return;
+        }
+        api.accessToken = bobAccess;
+        [api updateStatusEmoji:@"🎧" text:@"写代码中 · 勿扰" isBusy:YES clearAfter:@"1h" completion:^(SPSocialStatus *bStatus, NSError *stErr) {
+            [api reportNowPlayingTrack:sampleTrack isPlaying:YES positionMs:18000 visibility:@"friends" incognito:@(NO) completion:^(NSError *npErr) {
+                api.accessToken = nil;
+                assertCheck(!stErr && [bStatus.emoji isEqualToString:@"🎧"] && bStatus.isBusy && !npErr,
+                            @"云端 GitHub 风格个人状态与正在播放歌曲上报成功");
+
+                // 2. 通过 SPAuthService 注册并登录 Alice（正式挂载云端会话 + SQLite + WebSocket）
+                [auth registerWithAccount:aliceUser password:@"Spotify123" verificationCode:@"" nickname:@"Alice 听友" completion:^(SPUser *aliceSPUser, NSError *aliceErr) {
+                    assertCheck(!aliceErr && aliceSPUser != nil && mgr.isCloudSessionActive,
+                                @"SPCloudAuthProvider 注册登录并激活 SPSocialManager + SQLite 会话");
+                    if (aliceErr || !aliceSPUser) {
+                        if (completion) completion();
+                        return;
+                    }
+                    NSString *aliceId = aliceSPUser.userId;
+                    NSString *aliceAccess = api.accessToken;
+
+                    // 3. Alice 设置个人状态，然后 Alice 关注 Bob，Bob 回关 Alice -> 自动成为互关好友
+                    [api updateStatusEmoji:@"☕" text:@"深夜听歌写方案" isBusy:NO clearAfter:@"4h" completion:^(SPSocialStatus *aSt, NSError *aStErr) {
+                        [api followUserId:bobId completion:^(BOOL isFollowing1, BOOL isFriend1, NSString *msg1, NSError *f1Err) {
+                            assertCheck(!f1Err && isFollowing1 && !isFriend1, @"单向关注成功且尚未互关不是好友");
+
+                            // 临时用 Bob 的 token 回关 Alice
+                            api.accessToken = bobAccess;
+                            [api followUserId:aliceId completion:^(BOOL isFollowing2, BOOL isFriend2, NSString *msg2, NSError *f2Err) {
+                                api.accessToken = aliceAccess;
+                                assertCheck(!f2Err && isFollowing2 && isFriend2, @"双方互相关注自动建立好友关系");
+
+                                // 4. 拉取好友列表、好友动态（可见 Bob 正在播放歌曲）
+                                [mgr refreshProfileAndCounts:^(SPSocialUser *me) {
+                                    [mgr refreshFriendsAndActivity:^{
+                                        SPSocialUser *bobInActivity = nil;
+                                        for (SPSocialUser *u in mgr.activityFeed) {
+                                            if ([u.userId isEqualToString:bobId]) {
+                                                bobInActivity = u;
+                                                break;
+                                            }
+                                        }
+                                        assertCheck(mgr.friends.count >= 1
+                                                    && bobInActivity != nil
+                                                    && [bobInActivity.nowPlaying.track.identifier isEqualToString:sampleTrack.identifier],
+                                                    @"好友动态实时展示互关好友正在播放歌曲与忙碌状态");
+
+                                        // 5. 私聊发文本 + 分享歌曲卡片 + 验证本地 SQLite 数据库持久化读写
+                                        [api openConversationWithPeerId:bobId completion:^(SPSocialConversation *conv, NSError *convErr) {
+                                            assertCheck(!convErr && conv.conversationId.length > 0, @"与互关好友建立私聊会话成功");
+                                            if (!conv) {
+                                                if (completion) completion();
+                                                return;
+                                            }
+                                            [api sendMessageToConversationId:conv.conversationId
+                                                                 clientMsgId:NSUUID.UUID.UUIDString
+                                                                        type:@"text"
+                                                                        body:@"嗨！你也正在听这首歌呀"
+                                                                     payload:nil
+                                                                  completion:^(SPSocialMessage *m1, NSError *m1Err) {
+                                                [mgr shareTrack:sampleTrack toFriendId:bobId completion:^(BOOL sharedOK, NSError *shErr) {
+                                                    [mgr syncMessagesForConversationId:conv.conversationId completion:^(NSArray<SPSocialMessage *> *msgs, NSError *syncErr) {
+                                                        NSArray<SPSocialMessage *> *sqliteCached = [mgr cachedMessagesForConversationId:conv.conversationId];
+                                                        BOOL hasTextAndCard = (sqliteCached.count >= 2);
+                                                        assertCheck(!m1Err && sharedOK && !shErr && !syncErr && hasTextAndCard,
+                                                                    @"私聊文本/歌曲卡片发送、云端同步与本地 SQLite 数据库缓存读写通过");
+
+                                                        // 6. 创建一起听房间、点歌、聊天、截图所有核心社交 UI
+                                                        [mgr createAndJoinRoomNamed:@"深夜听歌自习室"
+                                                                            privacy:@"friends"
+                                                                        controlMode:@"everyone"
+                                                                       initialTrack:sampleTrack
+                                                                         completion:^(SPSocialRoom *room, NSError *roomErr) {
+                                                            assertCheck(!roomErr && room != nil && room.inviteCode.length == 6,
+                                                                        @"一起听房间创建并生成 6 位邀请码成功");
+                                                            [mgr roomSendChatText:@"大家一起听这首，同步很丝滑！" completion:^(NSError *chatErr) {
+                                                                assertCheck(!chatErr && mgr.activeRoomMessages.count >= 1,
+                                                                            @"一起听房间实时聊天发送与入库成功");
+
+                                                                // 验证播放可见范围与隐身开关即时同步不回弹
+                                                                __weak SPSocialManager *weakMgr = mgr;
+                                                                [mgr setNowPlayingVisibility:@"public" incognito:YES completion:^(NSError *privErr) {
+                                                                    assertCheck(!privErr
+                                                                                && [weakMgr.nowPlayingVisibility isEqualToString:@"public"]
+                                                                                && [weakMgr.meProfile.nowPlayingVisibility isEqualToString:@"public"]
+                                                                                && weakMgr.incognitoListening
+                                                                                && weakMgr.meProfile.incognito,
+                                                                                @"个人主页播放可见范围与隐身听歌设置实时生效不回弹");
+
+                                                                    // 捕获核心社交界面截图供视觉审查
+                                                                    UIWindow *win = [SceneDelegate shared].window ?: rootVC.view.window;
+                                                                    SPRootViewController *activeRoot = [win.rootViewController isKindOfClass:SPRootViewController.class]
+                                                                        ? (SPRootViewController *)win.rootViewController : rootVC;
+                                                                    UINavigationController *nav = (UINavigationController *)activeRoot.tabController.selectedViewController;
+
+                                                                    // 截图 1: 一起听房间（深色模式 + 聊天消息 + 共享队列加入一首歌）
+                                                                    [weakMgr roomAddTrackToQueue:sampleTrack completion:^(NSError *qErr) {
+                                                                        SPListenRoomViewController *roomVC = [SPListenRoomViewController new];
+                                                                        [nav pushViewController:roomVC animated:NO];
+                                                                        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.65 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+                                                                            [self captureWindow:win named:@"snap_room_dark.png"];
+
+                                                                            // 截图 2: 一起听房间（浅色模式对比审查）
+                                                                            UIUserInterfaceStyle savedStyle = SPTheme.interfaceStyle;
+                                                                            [SPTheme applyInterfaceStyle:UIUserInterfaceStyleLight animated:NO];
+                                                                            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.25 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+                                                                                [self captureWindow:win named:@"snap_room_light.png"];
+                                                                                [SPTheme applyInterfaceStyle:savedStyle animated:NO];
+
+                                                                                // 截图 3: 一起听大厅（星海氛围 + 活跃房间微光胶囊）
+                                                                                SPRoomsLobbyViewController *lobbyVC = [SPRoomsLobbyViewController new];
+                                                                                [nav pushViewController:lobbyVC animated:NO];
+                                                                                dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.35 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+                                                                                    [self captureWindow:win named:@"snap_lobby_ocean.png"];
+
+                                                                                    // 截图 4: 优化后的私聊页（午夜靛蓝气泡）
+                                                                                    SPChatViewController *chatVC = [[SPChatViewController alloc] initWithConversation:conv];
+                                                                                    [nav pushViewController:chatVC animated:NO];
+                                                                                    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.40 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+                                                                                        [self captureWindow:win named:@"snap_chat_polished.png"];
+
+                                                                                        // 截图 5: 暮紫氛围个人主页
+                                                                                        SPUserProfileViewController *profileVC = [[SPUserProfileViewController alloc] initWithUserId:nil];
+                                                                                        [nav pushViewController:profileVC animated:NO];
+                                                                                        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.35 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+                                                                                            [self captureWindow:win named:@"snap_profile_twilight.png"];
+
+                                                                                            // 截图 6: 好友与动态页（克制黑白胶囊 + 清晰播放条）
+                                                                                            SPFriendsHubViewController *friendsVC = [SPFriendsHubViewController new];
+                                                                                            [nav pushViewController:friendsVC animated:NO];
+                                                                                            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.35 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+                                                                                                [self captureWindow:win named:@"snap_friends_hub.png"];
+
+                                                                                                // 截图 7: 社交登录态侧边抽屉（主色绿 + 同听中星海蓝微标）
+                                                                                                [nav popToRootViewControllerAnimated:NO];
+                                                                                                [activeRoot openSideDrawer];
+                                                                                                dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.40 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+                                                                                                    [self captureWindow:win named:@"snap_drawer_social.png"];
+                                                                                                    [activeRoot closeSideDrawerAnimated:NO completion:nil];
+                                                                                                    [weakMgr leaveActiveRoomWithCompletion:^{
+                                                                                                        assertCheck(weakMgr.activeRoom == nil, @"离开一起听房间并自动清理状态成功");
+                                                                                                        [[SPPlayerService shared] pause];
+                                                                                                        if (completion) completion();
+                                                                                                    }];
+                                                                                                });
+                                                                                            });
+                                                                                        });
+                                                                                    });
+                                                                                });
+                                                                            });
+                                                                        });
+                                                                    }];
+                                                                }];
+                                                            }];
+                                                        }];
+                                                    }];
+                                                }];
+                                            }];
+                                        }];
+                                    }];
+                                }];
+                            }];
                         }];
                     }];
                 }];
@@ -702,6 +912,10 @@ static CGFloat SPDockScrimBottomLuminance(SPRootViewController *rootVC) {
 
                     // 3.9 验证首页下拉刷新转圈视图严格位于负 Y 区域不被首行内容遮挡
                     if (homeCV) {
+                        [homeCV setContentOffset:CGPointMake(0, -32.0) animated:NO];
+                        [homeRoot.view layoutIfNeeded];
+                        [self captureWindow:rootVC.view.window named:@"snap_home_pull_mid.png"];
+
                         [homeCV setContentOffset:CGPointMake(0, -56.0) animated:NO];
                         [homeRoot.view layoutIfNeeded];
                         UIView *refreshHeader = nil;

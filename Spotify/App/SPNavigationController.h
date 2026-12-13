@@ -10,6 +10,8 @@
 NS_ASSUME_NONNULL_BEGIN
 
 @interface SPNavigationController : UINavigationController
+/// 当导航栈即将/完成切换顶部控制器时回调（供根容器自动显隐底部 Dock 与 MiniPlayer）
+@property (nonatomic, copy, nullable) void (^onVisibleViewControllerChanged)(UIViewController *viewController, BOOL animated);
 @end
 
 NS_ASSUME_NONNULL_END

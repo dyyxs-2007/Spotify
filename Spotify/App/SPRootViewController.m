@@ -19,10 +19,18 @@
 #import "SPActivityViewController.h"
 #import "SPHistoryViewController.h"
 #import "SPSettingsViewController.h"
+#import "SPUserProfileViewController.h"
+#import "SPFriendsHubViewController.h"
+#import "SPConversationsViewController.h"
+#import "SPRoomsLobbyViewController.h"
+#import "SPListenRoomViewController.h"
+#import "SPSocialManager.h"
+#import "SPAuthService.h"
 #import "SPDetailViewController.h"
 #import "SPLibraryStore.h"
 #import "SPPlayerService.h"
 #import "SPHaptics.h"
+#import "SPToast.h"
 
 #pragma mark - Private Tab Bar Controller & Dock Item
 
@@ -152,6 +160,7 @@ static const CGFloat SPDockTabBarHeight = 52.0;
 @property (nonatomic, strong) UIPanGestureRecognizer *closePan;
 @property (nonatomic, assign) BOOL drawerOpen;
 @property (nonatomic, assign) BOOL isAnimatingDrawer;
+@property (nonatomic, assign) BOOL bottomDockHidden;
 @end
 
 @implementation SPRootViewController
@@ -227,7 +236,14 @@ static const CGFloat SPDockTabBarHeight = 52.0;
 }
 
 - (UINavigationController *)navWithRoot:(UIViewController *)root {
-    return [[SPNavigationController alloc] initWithRootViewController:root];
+    SPNavigationController *nav = [[SPNavigationController alloc] initWithRootViewController:root];
+    __weak typeof(self) weakSelf = self;
+    nav.onVisibleViewControllerChanged = ^(UIViewController *vc, BOOL animated) {
+        if (weakSelf.tabController.selectedViewController == nav) {
+            [weakSelf setBottomDockHidden:vc.hidesBottomBarWhenPushed animated:animated];
+        }
+    };
+    return nav;
 }
 
 - (void)setupBottomDock {
@@ -325,11 +341,56 @@ static const CGFloat SPDockTabBarHeight = 52.0;
     for (SPTabItemButton *btn in self.tabButtons) {
         btn.tabSelected = (btn.tag == selectedIndex);
     }
+    UIViewController *selVC = self.tabController.selectedViewController;
+    BOOL shouldHideDock = NO;
+    if ([selVC isKindOfClass:UINavigationController.class]) {
+        shouldHideDock = ((UINavigationController *)selVC).topViewController.hidesBottomBarWhenPushed;
+    } else {
+        shouldHideDock = selVC.hidesBottomBarWhenPushed;
+    }
+    [self setBottomDockHidden:shouldHideDock animated:NO];
     [self setNeedsStatusBarAppearanceUpdate];
 }
 
+- (void)setBottomDockHidden:(BOOL)hidden animated:(BOOL)animated {
+    self.bottomDockHidden = hidden;
+    [self updateTabDockMetrics];
+    void (^apply)(void) = ^{
+        CGFloat a = hidden ? 0.0 : 1.0;
+        self.dockFadeScrim.alpha = a;
+        self.tabBarOpaqueBackdrop.alpha = a;
+        self.customTabBar.alpha = a;
+        self.miniPlayer.alpha = a;
+        self.dockFadeScrim.hidden = hidden;
+        self.tabBarOpaqueBackdrop.hidden = hidden;
+        self.customTabBar.hidden = hidden;
+        self.miniPlayer.hidden = hidden;
+        self.customTabBar.userInteractionEnabled = !hidden;
+        self.miniPlayer.userInteractionEnabled = !hidden;
+    };
+    if (animated && !UIAccessibilityIsReduceMotionEnabled()) {
+        if (!hidden) {
+            self.dockFadeScrim.hidden = NO;
+            self.tabBarOpaqueBackdrop.hidden = NO;
+            self.customTabBar.hidden = NO;
+            self.miniPlayer.hidden = NO;
+        }
+        [UIView animateWithDuration:0.22 delay:0 options:UIViewAnimationOptionCurveEaseOut animations:^{
+            CGFloat a = hidden ? 0.0 : 1.0;
+            self.dockFadeScrim.alpha = a;
+            self.tabBarOpaqueBackdrop.alpha = a;
+            self.customTabBar.alpha = a;
+            self.miniPlayer.alpha = a;
+        } completion:^(BOOL finished) {
+            apply();
+        }];
+    } else {
+        apply();
+    }
+}
+
 - (void)updateTabDockMetrics {
-    CGFloat inset = SPDockTabBarHeight + SPMiniPlayerHeight + 16.0;
+    CGFloat inset = self.bottomDockHidden ? 0.0 : (SPDockTabBarHeight + SPMiniPlayerHeight + 16.0);
     for (UIViewController *vc in self.tabController.viewControllers) {
         UIEdgeInsets insets = vc.additionalSafeAreaInsets;
         insets.bottom = inset;
@@ -444,10 +505,11 @@ static const CGFloat SPDockTabBarHeight = 52.0;
 - (void)updateMiniPlayerVisibilityAnimated:(BOOL)animated {
     [self updateTabDockMetrics];
 
-    // MiniPlayer 常驻展示（含未播放/退出登录/切换账号时的待机空白状态），在无动画块中冲刷约束避免子控件漂移
+    // MiniPlayer 常驻展示（沉浸式房间/私聊页主动隐藏 Dock 时除外），在无动画块中冲刷约束避免子控件漂移
     [UIView performWithoutAnimation:^{
-        self.miniPlayer.hidden = NO;
-        self.miniPlayer.alpha = 1.0;
+        BOOL hidden = self.bottomDockHidden;
+        self.miniPlayer.hidden = hidden;
+        self.miniPlayer.alpha = hidden ? 0.0 : 1.0;
         self.miniPlayer.transform = CGAffineTransformIdentity;
         [self.view layoutIfNeeded];
         [self.contentContainer layoutIfNeeded];
@@ -620,6 +682,46 @@ shouldBeRequiredToFailByGestureRecognizer:(UIGestureRecognizer *)otherGestureRec
 
     UIViewController *targetVC = nil;
     switch (action) {
+        case SPDrawerMenuActionMyProfile: {
+            SPSocialManager *mgr = [SPSocialManager shared];
+            if (!mgr.isCloudSessionActive) {
+                [SPToast showMessage:@"请先登录云端账号以查看个人社交主页"];
+                [self presentAuthFlow];
+                return;
+            }
+            NSString *uid = mgr.meProfile.userId ?: [SPAuthService shared].currentUser.userId;
+            targetVC = [[SPUserProfileViewController alloc] initWithUserId:uid];
+            break;
+        }
+        case SPDrawerMenuActionFriends: {
+            if (![SPSocialManager shared].isCloudSessionActive) {
+                [SPToast showMessage:@"请先登录云端账号以使用好友与动态"];
+                [self presentAuthFlow];
+                return;
+            }
+            targetVC = [SPFriendsHubViewController new];
+            break;
+        }
+        case SPDrawerMenuActionMessages: {
+            if (![SPSocialManager shared].isCloudSessionActive) {
+                [SPToast showMessage:@"请先登录云端账号以使用私聊消息"];
+                [self presentAuthFlow];
+                return;
+            }
+            targetVC = [SPConversationsViewController new];
+            break;
+        }
+        case SPDrawerMenuActionRooms: {
+            if (![SPSocialManager shared].isCloudSessionActive) {
+                [SPToast showMessage:@"请先登录云端账号以使用一起听房间"];
+                [self presentAuthFlow];
+                return;
+            }
+            targetVC = [SPSocialManager shared].activeRoom
+                ? [SPListenRoomViewController new]
+                : [SPRoomsLobbyViewController new];
+            break;
+        }
         case SPDrawerMenuActionLikedSongs: {
             SPPlaylist *liked = [[SPLibraryStore shared] likedSongsPlaylist];
             targetVC = [[SPDetailViewController alloc] initWithMediaItem:liked];

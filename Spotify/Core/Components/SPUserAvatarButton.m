@@ -5,13 +5,18 @@
 
 #import "SPUserAvatarButton.h"
 #import "SPAuthService.h"
+#import "SPSocialManager.h"
+#import "SPSocialAPIClient.h"
 #import "SPRootViewController.h"
 #import "SPHaptics.h"
+#import <SDWebImage/UIImageView+WebCache.h>
 
 @interface SPUserAvatarButton () <SPAuthObserver>
 @property (nonatomic, assign) CGFloat diameter;
 @property (nonatomic, strong) UILabel *initialLabel;
+@property (nonatomic, strong) UIImageView *avatarImageView;
 @property (nonatomic, strong) UIImageView *guestIconView;
+@property (nonatomic, strong) UIView *unreadDot;
 @end
 
 @implementation SPUserAvatarButton
@@ -25,7 +30,7 @@
         _diameter = diameter;
         self.layer.cornerRadius = diameter / 2.0;
         self.layer.cornerCurve = kCACornerCurveCircular;
-        self.clipsToBounds = YES;
+        self.clipsToBounds = NO;
 
         _initialLabel = [UILabel new];
         _initialLabel.textAlignment = NSTextAlignmentCenter;
@@ -38,16 +43,42 @@
         _initialLabel.userInteractionEnabled = NO;
         [self addSubview:_initialLabel];
 
+        _avatarImageView = [UIImageView new];
+        _avatarImageView.contentMode = UIViewContentModeScaleAspectFill;
+        _avatarImageView.layer.cornerRadius = diameter / 2.0;
+        _avatarImageView.layer.cornerCurve = kCACornerCurveCircular;
+        _avatarImageView.clipsToBounds = YES;
+        _avatarImageView.userInteractionEnabled = NO;
+        _avatarImageView.hidden = YES;
+        [self addSubview:_avatarImageView];
+
         _guestIconView = [[UIImageView alloc] initWithImage:[SPTheme symbol:@"person.fill" size:round(diameter * 0.45) weight:UIImageSymbolWeightMedium]];
         _guestIconView.tintColor = SPTheme.textPrimaryColor;
         _guestIconView.userInteractionEnabled = NO;
         [self addSubview:_guestIconView];
 
+        _unreadDot = [UIView new];
+        _unreadDot.backgroundColor = [UIColor sp_colorWithHex:0xEF4444];
+        _unreadDot.layer.cornerRadius = 4.5;
+        _unreadDot.layer.borderWidth = 1.5;
+        _unreadDot.layer.borderColor = SPTheme.backgroundColor.CGColor;
+        _unreadDot.userInteractionEnabled = NO;
+        _unreadDot.hidden = YES;
+        [self addSubview:_unreadDot];
+
         [_initialLabel mas_makeConstraints:^(MASConstraintMaker *make) {
+            make.edges.equalTo(self);
+        }];
+        [_avatarImageView mas_makeConstraints:^(MASConstraintMaker *make) {
             make.edges.equalTo(self);
         }];
         [_guestIconView mas_makeConstraints:^(MASConstraintMaker *make) {
             make.center.equalTo(self);
+        }];
+        [_unreadDot mas_makeConstraints:^(MASConstraintMaker *make) {
+            make.top.equalTo(self).offset(-1);
+            make.right.equalTo(self).offset(1);
+            make.size.mas_equalTo(CGSizeMake(9, 9));
         }];
 
         [self addTarget:self action:@selector(defaultTapped) forControlEvents:UIControlEventTouchUpInside];
@@ -56,7 +87,12 @@
                                                  selector:@selector(themeDidChange)
                                                      name:SPThemeDidChangeNotification
                                                    object:nil];
+        [[NSNotificationCenter defaultCenter] addObserver:self
+                                                 selector:@selector(updateUnreadDot)
+                                                     name:SPSocialStateDidUpdateNotification
+                                                   object:nil];
         [self reloadAuthState];
+        [self updateUnreadDot];
     }
     return self;
 }
@@ -74,25 +110,51 @@
         self.initialLabel.hidden = NO;
         self.initialLabel.text = auth.currentUser.avatarInitial;
         self.guestIconView.hidden = YES;
+
+        NSString *rawURL = [SPSocialManager shared].meProfile.avatarURL;
+        NSString *absURL = [SPSocialAPIClient resolvedAbsoluteURLString:rawURL];
+        if (absURL.length > 0) {
+            __weak typeof(self) weakSelf = self;
+            [self.avatarImageView sd_setImageWithURL:[NSURL URLWithString:absURL]
+                                           completed:^(UIImage *image, NSError *error, SDImageCacheType cacheType, NSURL *imageURL) {
+                weakSelf.avatarImageView.hidden = (image == nil);
+            }];
+        } else {
+            self.avatarImageView.image = nil;
+            self.avatarImageView.hidden = YES;
+        }
     } else {
         self.backgroundColor = SPTheme.highlightColor;
         self.layer.borderWidth = 1.0 / UIScreen.mainScreen.scale;
         self.layer.borderColor = [SPTheme.separatorColor resolvedColorWithTraitCollection:[SPTheme resolvedTraitCollectionForView:self]].CGColor;
         self.initialLabel.hidden = YES;
+        self.avatarImageView.image = nil;
+        self.avatarImageView.hidden = YES;
         self.guestIconView.hidden = NO;
     }
+}
+
+- (void)updateUnreadDot {
+    BOOL showDot = [SPSocialManager shared].totalUnreadCount > 0 && self.diameter <= 40.0;
+    self.unreadDot.hidden = !showDot;
+    self.unreadDot.layer.borderColor = [SPTheme.backgroundColor resolvedColorWithTraitCollection:[SPTheme resolvedTraitCollectionForView:self]].CGColor;
+    [self reloadAuthState];
 }
 
 - (void)themeDidChange {
     if (![SPAuthService shared].isLoggedIn) {
         self.layer.borderColor = [SPTheme.separatorColor resolvedColorWithTraitCollection:[SPTheme resolvedTraitCollectionForView:self]].CGColor;
     }
+    [self updateUnreadDot];
 }
 
 - (void)traitCollectionDidChange:(UITraitCollection *)previousTraitCollection {
     [super traitCollectionDidChange:previousTraitCollection];
-    if ([self.traitCollection hasDifferentColorAppearanceComparedToTraitCollection:previousTraitCollection] && ![SPAuthService shared].isLoggedIn) {
-        self.layer.borderColor = [SPTheme.separatorColor resolvedColorWithTraitCollection:[SPTheme resolvedTraitCollectionForView:self]].CGColor;
+    if ([self.traitCollection hasDifferentColorAppearanceComparedToTraitCollection:previousTraitCollection]) {
+        if (![SPAuthService shared].isLoggedIn) {
+            self.layer.borderColor = [SPTheme.separatorColor resolvedColorWithTraitCollection:[SPTheme resolvedTraitCollectionForView:self]].CGColor;
+        }
+        [self updateUnreadDot];
     }
 }
 

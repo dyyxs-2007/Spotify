@@ -6,16 +6,9 @@
 #import "SPNeteaseSession.h"
 #import "SPHTTPClient.h"
 #import "SPKeychainStore.h"
-#import <TargetConditionals.h>
 
-#if TARGET_OS_SIMULATOR
-NSString * const SPNeteaseDefaultBaseURL = @"http://127.0.0.1:3000";
-#else
-NSString * const SPNeteaseDefaultBaseURL = @"http://qiuyuwutongyeluoshideMacBook-Air.local:3000";
-#endif
-NSString * const SPNeteaseFallbackBaseURL = @"https://netease-cloud-music-api-beta-lyart.vercel.app";
+NSString * const SPNeteaseDefaultBaseURL = @"https://music.api.yezau.com";
 
-static NSString * const SPNeteaseLegacyDeadHost = @"msapi.awup.cn";
 static NSString * const SPNeteaseBaseURLDefaultsKey = @"sp_netease_base_url_v1";
 static NSString * const SPNeteaseAnonCookieDefaultsKey = @"sp_netease_anon_cookie_v1";
 static NSString * const SPNeteaseAnonTimestampDefaultsKey = @"sp_netease_anon_ts_v1";
@@ -46,13 +39,14 @@ static const NSTimeInterval SPAnonCookieTTL = 12 * 3600.0;
     NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
     NSString *saved = [defaults stringForKey:SPNeteaseBaseURLDefaultsKey];
     NSString *lower = saved.lowercaseString;
-    BOOL isDeadLegacy = (lower.length > 0 && [lower containsString:SPNeteaseLegacyDeadHost]);
-#if !TARGET_OS_SIMULATOR
-    BOOL isDeviceLoopback = (lower.length > 0 && ([lower containsString:@"127.0.0.1"] || [lower containsString:@"localhost"]));
-#else
-    BOOL isDeviceLoopback = NO;
-#endif
-    if (saved.length == 0 || isDeadLegacy || isDeviceLoopback) {
+    BOOL isDeprecated = (lower.length > 0) && (
+        [lower containsString:@"msapi.awup.cn"] ||
+        [lower containsString:@"127.0.0.1:3000"] ||
+        [lower containsString:@"localhost:3000"] ||
+        [lower containsString:@"macbook-air.local"] ||
+        [lower containsString:@"netease-cloud-music-api-beta-lyart.vercel.app"]
+    );
+    if (saved.length == 0 || isDeprecated) {
         if (saved.length > 0) {
             [defaults setObject:SPNeteaseDefaultBaseURL forKey:SPNeteaseBaseURLDefaultsKey];
             [defaults removeObjectForKey:SPNeteaseAnonCookieDefaultsKey];

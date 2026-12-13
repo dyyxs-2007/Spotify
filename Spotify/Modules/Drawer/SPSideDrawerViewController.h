@@ -12,6 +12,10 @@ NS_ASSUME_NONNULL_BEGIN
 typedef NS_ENUM(NSInteger, SPDrawerMenuAction) {
     SPDrawerMenuActionAuth = 0,
     SPDrawerMenuActionSwitchAccount,
+    SPDrawerMenuActionMyProfile,
+    SPDrawerMenuActionFriends,
+    SPDrawerMenuActionMessages,
+    SPDrawerMenuActionRooms,
     SPDrawerMenuActionLikedSongs,
     SPDrawerMenuActionLibrary,
     SPDrawerMenuActionActivity,

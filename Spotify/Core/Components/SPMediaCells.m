@@ -115,6 +115,7 @@
 @property (nonatomic, strong) UIImageView *coverView;
 @property (nonatomic, strong) UILabel *titleLabel;
 @property (nonatomic, strong) UILabel *subtitleLabel;
+@property (nonatomic, assign) BOOL circularCover;
 @end
 
 @implementation SPMediaCardCell
@@ -160,20 +161,21 @@
 
 - (void)configureWithItem:(id<SPMediaItem>)item {
     BOOL circular = item.mediaType == SPMediaTypeArtist;
+    self.circularCover = circular;
     self.titleLabel.text = item.title;
     self.subtitleLabel.text = item.subtitle;
     self.titleLabel.textAlignment = circular ? NSTextAlignmentCenter : NSTextAlignmentNatural;
     self.subtitleLabel.textAlignment = self.titleLabel.textAlignment;
-    [self setNeedsLayout];
-    [self layoutIfNeeded];
-    self.coverView.layer.cornerRadius = circular ? CGRectGetWidth(self.coverView.bounds) / 2 : 6;
+    CGFloat w = CGRectGetWidth(self.coverView.bounds);
+    if (w > 0) {
+        self.coverView.layer.cornerRadius = circular ? (w * 0.5) : 6.0;
+    }
     [self.coverView sp_setCoverWithItem:item];
 }
 
 - (void)layoutSubviews {
     [super layoutSubviews];
-    BOOL circular = (self.titleLabel.textAlignment == NSTextAlignmentCenter);
-    self.coverView.layer.cornerRadius = circular ? CGRectGetWidth(self.coverView.bounds) / 2.0 : 6.0;
+    self.coverView.layer.cornerRadius = self.circularCover ? (CGRectGetWidth(self.coverView.bounds) * 0.5) : 6.0;
 }
 
 - (void)prepareForReuse {

@@ -8,6 +8,9 @@
 #import "SPScaleButton.h"
 #import "SPToggleSwitch.h"
 #import "SPAuthService.h"
+#import "SPSocialManager.h"
+#import "SPStatusEditorSheet.h"
+#import "SPBottomSheetController.h"
 #import "SPLibraryStore.h"
 #import "SPHistoryStore.h"
 #import "SPPlayerService.h"
@@ -46,12 +49,20 @@
 @property (nonatomic, strong) UILabel *nameLabel;
 @property (nonatomic, strong) UILabel *subLabel;
 @property (nonatomic, strong) UILabel *planBadgeLabel;
+@property (nonatomic, strong) UIView *avatarStatusBadge;
+@property (nonatomic, strong) UILabel *avatarStatusEmojiLabel;
+@property (nonatomic, strong) SPScaleButton *statusEntryButton;
 
 @property (nonatomic, strong) UIView *statsCard;
 @property (nonatomic, strong) UILabel *likedCountLabel;
 @property (nonatomic, strong) UILabel *playlistCountLabel;
 @property (nonatomic, strong) UILabel *followedCountLabel;
 
+@property (nonatomic, strong) UILabel *friendsSubtitleLabel;
+@property (nonatomic, strong) UILabel *dmSubtitleLabel;
+@property (nonatomic, strong) UILabel *dmUnreadBadgeLabel;
+@property (nonatomic, strong) UILabel *roomsSubtitleLabel;
+@property (nonatomic, strong) UILabel *roomLiveBadgeLabel;
 @property (nonatomic, strong) UILabel *historySubtitleLabel;
 @property (nonatomic, strong) UILabel *sleepSubtitleLabel;
 @property (nonatomic, strong) SPToggleSwitch *themeSwitch;
@@ -78,6 +89,8 @@
     [nc addObserver:self selector:@selector(reloadStatsAndBadges) name:SPLibraryDidUpdateNotification object:nil];
     [nc addObserver:self selector:@selector(reloadStatsAndBadges) name:SPHistoryDidUpdateNotification object:nil];
     [nc addObserver:self selector:@selector(reloadSleepTimerBadge) name:SPPlayerSleepTimerDidUpdateNotification object:nil];
+    [nc addObserver:self selector:@selector(reloadSocialState) name:SPSocialStateDidUpdateNotification object:nil];
+    [nc addObserver:self selector:@selector(reloadSocialState) name:SPSocialRoomDidUpdateNotification object:nil];
     [nc addObserver:self selector:@selector(themeDidChange) name:SPThemeDidChangeNotification object:nil];
     [self refreshContent];
 }
@@ -90,6 +103,7 @@
 - (void)refreshContent {
     [self reloadUserState];
     [self reloadStatsAndBadges];
+    [self reloadSocialState];
     [self reloadSleepTimerBadge];
     [self.themeSwitch setOn:SPTheme.isDarkMode animated:NO];
 }
@@ -105,7 +119,7 @@
     [profileCard addTarget:self action:@selector(profileTapped) forControlEvents:UIControlEventTouchUpInside];
     [self.view addSubview:profileCard];
 
-    _avatarButton = [[SPUserAvatarButton alloc] initWithDiameter:48];
+    _avatarButton = [[SPUserAvatarButton alloc] initWithDiameter:52];
     _avatarButton.userInteractionEnabled = NO;
     [profileCard addSubview:_avatarButton];
 
@@ -120,16 +134,50 @@
     [profileCard addSubview:_subLabel];
 
     _planBadgeLabel = [UILabel new];
-    _planBadgeLabel.font = [SPTheme fontOfSize:11 weight:UIFontWeightBold];
-    _planBadgeLabel.textColor = [UIColor colorWithDynamicProvider:^UIColor *(UITraitCollection *tc) {
-        return (tc.userInterfaceStyle == UIUserInterfaceStyleLight) ? UIColor.whiteColor : UIColor.blackColor;
-    }];
-    _planBadgeLabel.backgroundColor = SPTheme.accentColor;
+    _planBadgeLabel.font = [SPTheme fontOfSize:11 weight:UIFontWeightSemibold];
+    _planBadgeLabel.textColor = SPTheme.accentColor;
+    _planBadgeLabel.backgroundColor = [SPTheme.accentColor colorWithAlphaComponent:0.14];
     _planBadgeLabel.textAlignment = NSTextAlignmentCenter;
-    _planBadgeLabel.layer.cornerRadius = 9;
+    _planBadgeLabel.layer.cornerRadius = 9.5;
     _planBadgeLabel.layer.cornerCurve = kCACornerCurveContinuous;
+    _planBadgeLabel.layer.borderWidth = 1.0 / UIScreen.mainScreen.scale;
+    _planBadgeLabel.layer.borderColor = [[SPTheme.accentColor resolvedColorWithTraitCollection:[SPTheme resolvedTraitCollectionForView:self.view]] colorWithAlphaComponent:0.32].CGColor;
     _planBadgeLabel.clipsToBounds = YES;
     [profileCard addSubview:_planBadgeLabel];
+
+    // GitHub 风格头像右下角状态徽标（纯展示当前表情，不拦截头像点击）
+    _avatarStatusBadge = [UIView new];
+    _avatarStatusBadge.backgroundColor = SPTheme.highlightColor;
+    _avatarStatusBadge.layer.cornerRadius = 11.0;
+    _avatarStatusBadge.layer.cornerCurve = kCACornerCurveCircular;
+    _avatarStatusBadge.layer.borderWidth = 2.0;
+    _avatarStatusBadge.layer.borderColor = [SPTheme.elevatedColor resolvedColorWithTraitCollection:[SPTheme resolvedTraitCollectionForView:self.view]].CGColor;
+    _avatarStatusBadge.userInteractionEnabled = NO;
+    _avatarStatusBadge.hidden = YES;
+    [profileCard addSubview:_avatarStatusBadge];
+
+    _avatarStatusEmojiLabel = [UILabel new];
+    _avatarStatusEmojiLabel.font = [UIFont systemFontOfSize:11.5];
+    _avatarStatusEmojiLabel.textAlignment = NSTextAlignmentCenter;
+    _avatarStatusEmojiLabel.userInteractionEnabled = NO;
+    [_avatarStatusBadge addSubview:_avatarStatusEmojiLabel];
+
+    [_avatarStatusEmojiLabel mas_makeConstraints:^(MASConstraintMaker *make) {
+        make.edges.equalTo(self.avatarStatusBadge);
+    }];
+
+    // 右侧独立个人状态快捷按钮（不占新行、与头像点击物理隔离）
+    _statusEntryButton = [SPScaleButton buttonWithType:UIButtonTypeSystem];
+    [_statusEntryButton sp_setSymbol:@"face.smiling" size:16 weight:UIImageSymbolWeightMedium animated:NO];
+    _statusEntryButton.tintColor = SPTheme.textSecondaryColor;
+    _statusEntryButton.backgroundColor = SPTheme.highlightColor;
+    _statusEntryButton.layer.cornerRadius = 16.0;
+    _statusEntryButton.layer.cornerCurve = kCACornerCurveCircular;
+    _statusEntryButton.layer.borderWidth = 1.0 / UIScreen.mainScreen.scale;
+    _statusEntryButton.layer.borderColor = [SPTheme.separatorColor resolvedColorWithTraitCollection:[SPTheme resolvedTraitCollectionForView:self.view]].CGColor;
+    _statusEntryButton.accessibilityLabel = @"设置个人状态";
+    [_statusEntryButton addTarget:self action:@selector(statusPillTapped) forControlEvents:UIControlEventTouchUpInside];
+    [profileCard addSubview:_statusEntryButton];
 
     // 个人音乐库三栏实时概览卡
     _statsCard = [UIView new];
@@ -162,6 +210,83 @@
     menuScroll.showsVerticalScrollIndicator = NO;
     menuScroll.alwaysBounceVertical = YES;
     [self.view addSubview:menuScroll];
+
+    // 社交模块菜单（模仿 Spotify 左侧边栏）
+    UIView *rowMyProfile = [self menuRowWithIcon:@"person.crop.circle"
+                                           title:@"我的主页"
+                                   subtitleLabel:nil
+                                    trailingView:nil
+                                          action:@selector(myProfileTapped)];
+
+    UILabel *friendsSub = nil;
+    UIView *rowFriends = [self menuRowWithIcon:@"person.2"
+                                         title:@"好友与动态"
+                                 subtitleLabel:&friendsSub
+                                  trailingView:nil
+                                        action:@selector(friendsTapped)];
+    _friendsSubtitleLabel = friendsSub;
+
+    _dmUnreadBadgeLabel = [UILabel new];
+    _dmUnreadBadgeLabel.font = [SPTheme monospacedDigitFontOfSize:11 weight:UIFontWeightBold];
+    _dmUnreadBadgeLabel.textColor = [UIColor colorWithDynamicProvider:^UIColor *(UITraitCollection *tc) {
+        return (tc.userInterfaceStyle == UIUserInterfaceStyleLight) ? UIColor.whiteColor : [UIColor sp_colorWithHex:0x0B0B0C];
+    }];
+    _dmUnreadBadgeLabel.backgroundColor = SPTheme.accentColor;
+    _dmUnreadBadgeLabel.textAlignment = NSTextAlignmentCenter;
+    _dmUnreadBadgeLabel.layer.cornerRadius = 10.0;
+    _dmUnreadBadgeLabel.layer.cornerCurve = kCACornerCurveContinuous;
+    _dmUnreadBadgeLabel.clipsToBounds = YES;
+    _dmUnreadBadgeLabel.hidden = YES;
+    [_dmUnreadBadgeLabel mas_makeConstraints:^(MASConstraintMaker *make) {
+        make.height.mas_equalTo(20);
+        make.width.mas_greaterThanOrEqualTo(20);
+    }];
+
+    UILabel *dmSub = nil;
+    UIView *rowMessages = [self menuRowWithIcon:@"bubble.left.and.bubble.right"
+                                          title:@"私聊消息"
+                                  subtitleLabel:&dmSub
+                                   trailingView:_dmUnreadBadgeLabel
+                                         action:@selector(messagesTapped)];
+    _dmSubtitleLabel = dmSub;
+
+    _roomLiveBadgeLabel = [UILabel new];
+    _roomLiveBadgeLabel.font = [SPTheme fontOfSize:10.5 weight:UIFontWeightSemibold];
+    _roomLiveBadgeLabel.textColor = SPTheme.socialBlueColor;
+    _roomLiveBadgeLabel.backgroundColor = [SPTheme.socialBlueColor colorWithAlphaComponent:0.15];
+    _roomLiveBadgeLabel.textAlignment = NSTextAlignmentCenter;
+    _roomLiveBadgeLabel.text = @"  同听中  ";
+    _roomLiveBadgeLabel.layer.cornerRadius = 9.5;
+    _roomLiveBadgeLabel.layer.cornerCurve = kCACornerCurveContinuous;
+    _roomLiveBadgeLabel.layer.borderWidth = 1.0 / UIScreen.mainScreen.scale;
+    _roomLiveBadgeLabel.layer.borderColor = [[SPTheme.socialBlueColor resolvedColorWithTraitCollection:[SPTheme resolvedTraitCollectionForView:self.view]] colorWithAlphaComponent:0.35].CGColor;
+    _roomLiveBadgeLabel.clipsToBounds = YES;
+    _roomLiveBadgeLabel.hidden = YES;
+    [_roomLiveBadgeLabel mas_makeConstraints:^(MASConstraintMaker *make) {
+        make.height.mas_equalTo(19);
+    }];
+
+    UILabel *roomsSub = nil;
+    UIView *rowRooms = [self menuRowWithIcon:@"headphones"
+                                       title:@"一起听房间"
+                               subtitleLabel:&roomsSub
+                                trailingView:_roomLiveBadgeLabel
+                                      action:@selector(roomsTapped)];
+    _roomsSubtitleLabel = roomsSub;
+
+    UIView *socialDividerWrap = [UIView new];
+    UIView *socialDivider = [UIView new];
+    socialDivider.backgroundColor = SPTheme.separatorColor;
+    [socialDividerWrap addSubview:socialDivider];
+    [socialDividerWrap mas_makeConstraints:^(MASConstraintMaker *make) {
+        make.height.mas_equalTo(10);
+    }];
+    [socialDivider mas_makeConstraints:^(MASConstraintMaker *make) {
+        make.left.equalTo(socialDividerWrap).offset(20);
+        make.right.equalTo(socialDividerWrap).offset(-20);
+        make.centerY.equalTo(socialDividerWrap);
+        make.height.mas_equalTo(1.0 / UIScreen.mainScreen.scale);
+    }];
 
     UIView *rowActivity = [self menuRowWithIcon:@"bolt"
                                         title:@"新动态"
@@ -198,9 +323,12 @@
                                  trailingView:nil
                                        action:@selector(settingsTapped)];
 
-    UIStackView *menuStack = [[UIStackView alloc] initWithArrangedSubviews:@[rowActivity, rowHistory, rowSleep, rowTheme, rowSettings]];
+    UIStackView *menuStack = [[UIStackView alloc] initWithArrangedSubviews:@[
+        rowMyProfile, rowFriends, rowMessages, rowRooms, socialDividerWrap,
+        rowActivity, rowHistory, rowSleep, rowTheme, rowSettings
+    ]];
     menuStack.axis = UILayoutConstraintAxisVertical;
-    menuStack.spacing = 4;
+    menuStack.spacing = 2;
     [menuScroll addSubview:menuStack];
 
     // 底部账号操作区
@@ -235,12 +363,22 @@
     [_avatarButton mas_makeConstraints:^(MASConstraintMaker *make) {
         make.top.equalTo(profileCard).offset(4);
         make.left.equalTo(profileCard).offset(20);
-        make.size.mas_equalTo(CGSizeMake(48, 48));
+        make.size.mas_equalTo(CGSizeMake(52, 52));
+    }];
+    [_avatarStatusBadge mas_makeConstraints:^(MASConstraintMaker *make) {
+        make.right.equalTo(self.avatarButton).offset(3);
+        make.bottom.equalTo(self.avatarButton).offset(2);
+        make.size.mas_equalTo(CGSizeMake(22, 22));
+    }];
+    [_statusEntryButton mas_makeConstraints:^(MASConstraintMaker *make) {
+        make.right.equalTo(profileCard).offset(-18);
+        make.centerY.equalTo(self.avatarButton);
+        make.size.mas_equalTo(CGSizeMake(32, 32));
     }];
     [_nameLabel mas_makeConstraints:^(MASConstraintMaker *make) {
         make.top.equalTo(self.avatarButton).offset(2);
         make.left.equalTo(self.avatarButton.mas_right).offset(14);
-        make.right.equalTo(profileCard).offset(-16);
+        make.right.equalTo(self.statusEntryButton.mas_left).offset(-10);
     }];
     [_subLabel mas_makeConstraints:^(MASConstraintMaker *make) {
         make.top.equalTo(self.nameLabel.mas_bottom).offset(4);
@@ -251,13 +389,13 @@
         make.left.equalTo(self.avatarButton);
         make.height.mas_equalTo(18);
         make.width.mas_greaterThanOrEqualTo(88);
-        make.bottom.equalTo(profileCard).offset(-12);
+        make.bottom.equalTo(profileCard).offset(-10);
     }];
     [_statsCard mas_makeConstraints:^(MASConstraintMaker *make) {
         make.top.equalTo(profileCard.mas_bottom).offset(4);
         make.left.equalTo(self.view).offset(18);
         make.right.equalTo(self.view).offset(-18);
-        make.height.mas_equalTo(62);
+        make.height.mas_equalTo(58);
     }];
     [statsStack mas_makeConstraints:^(MASConstraintMaker *make) {
         make.edges.equalTo(self.statsCard);
@@ -428,6 +566,70 @@
         : @"暂无播放记录";
 }
 
+- (void)reloadSocialState {
+    SPSocialManager *mgr = [SPSocialManager shared];
+    BOOL active = mgr.isCloudSessionActive;
+    SPSocialStatus *st = mgr.meProfile.status;
+    UITraitCollection *tc = [SPTheme resolvedTraitCollectionForView:self.view];
+
+    self.statusEntryButton.hidden = !active;
+    self.statusEntryButton.layer.borderColor = [SPTheme.separatorColor resolvedColorWithTraitCollection:tc].CGColor;
+    self.avatarStatusBadge.layer.borderColor = [SPTheme.elevatedColor resolvedColorWithTraitCollection:tc].CGColor;
+    self.planBadgeLabel.layer.borderColor = [[SPTheme.accentColor resolvedColorWithTraitCollection:tc] colorWithAlphaComponent:0.32].CGColor;
+    self.roomLiveBadgeLabel.layer.borderColor = [[SPTheme.socialBlueColor resolvedColorWithTraitCollection:tc] colorWithAlphaComponent:0.35].CGColor;
+    BOOL hasStatus = (active && st && (st.emoji.length > 0 || st.text.length > 0 || st.isBusy));
+    self.avatarStatusBadge.hidden = !hasStatus;
+    if (hasStatus) {
+        NSString *emoji = st.emoji.length > 0 ? st.emoji : (st.isBusy ? @"🔕" : @"💬");
+        self.avatarStatusEmojiLabel.text = emoji;
+        self.avatarStatusBadge.backgroundColor = st.isBusy
+            ? SPTheme.socialAmberColor
+            : SPTheme.highlightColor;
+        self.statusEntryButton.tintColor = st.isBusy ? SPTheme.socialAmberColor : SPTheme.accentColor;
+    } else {
+        self.statusEntryButton.tintColor = SPTheme.textSecondaryColor;
+    }
+
+    NSUInteger friendCount = mgr.friends.count;
+    NSUInteger listeningCount = 0;
+    for (SPSocialUser *u in mgr.activityFeed) {
+        if (u.nowPlaying && u.nowPlaying.track) listeningCount++;
+    }
+    if (!active) {
+        self.friendsSubtitleLabel.text = @"互相关注自动成为好友";
+    } else if (listeningCount > 0) {
+        self.friendsSubtitleLabel.text = [NSString stringWithFormat:@"%lu 位好友 · %lu 人正在听歌", (unsigned long)friendCount, (unsigned long)listeningCount];
+    } else {
+        self.friendsSubtitleLabel.text = friendCount > 0
+            ? [NSString stringWithFormat:@"%lu 位互关好友", (unsigned long)friendCount]
+            : @"搜索并互关好友";
+    }
+
+    NSInteger unread = mgr.totalUnreadCount;
+    self.dmUnreadBadgeLabel.hidden = (unread <= 0);
+    if (unread > 0) {
+        NSString *badge = unread > 99 ? @" 99+ " : [NSString stringWithFormat:@" %ld ", (long)unread];
+        self.dmUnreadBadgeLabel.text = badge;
+        self.dmSubtitleLabel.text = [NSString stringWithFormat:@"%ld 条未读私信", (long)unread];
+        self.dmSubtitleLabel.textColor = SPTheme.accentColor;
+    } else {
+        self.dmSubtitleLabel.textColor = SPTheme.textSecondaryColor;
+        self.dmSubtitleLabel.text = mgr.conversations.count > 0
+            ? [NSString stringWithFormat:@"%lu 个私聊会话", (unsigned long)mgr.conversations.count]
+            : @"好友私信与分享歌曲";
+    }
+
+    SPSocialRoom *room = mgr.activeRoom;
+    self.roomLiveBadgeLabel.hidden = (room == nil);
+    if (room) {
+        self.roomsSubtitleLabel.text = [NSString stringWithFormat:@"%@ · %lu 人", room.name, (unsigned long)room.members.count];
+        self.roomsSubtitleLabel.textColor = SPTheme.socialBlueColor;
+    } else {
+        self.roomsSubtitleLabel.text = @"创建或输入邀请码同听";
+        self.roomsSubtitleLabel.textColor = SPTheme.textSecondaryColor;
+    }
+}
+
 - (void)reloadSleepTimerBadge {
     SPPlayerService *player = [SPPlayerService shared];
     if (!player.isSleepTimerActive) {
@@ -449,6 +651,7 @@
     if ([SPAuthService shared].isLoggedIn) {
         self.authActionButton.layer.borderColor = [[SPTheme.textPrimaryColor colorWithAlphaComponent:0.25] resolvedColorWithTraitCollection:tc].CGColor;
     }
+    [self reloadSocialState];
 }
 
 - (void)traitCollectionDidChange:(UITraitCollection *)previousTraitCollection {
@@ -459,6 +662,7 @@
         if ([SPAuthService shared].isLoggedIn) {
             self.authActionButton.layer.borderColor = [[SPTheme.textPrimaryColor colorWithAlphaComponent:0.25] resolvedColorWithTraitCollection:tc].CGColor;
         }
+        [self reloadSocialState];
     }
 }
 
@@ -466,8 +670,51 @@
 
 - (void)profileTapped {
     [SPHaptics light];
-    SPDrawerMenuAction action = [SPAuthService shared].isLoggedIn ? SPDrawerMenuActionSettings : SPDrawerMenuActionAuth;
+    SPDrawerMenuAction action;
+    if (![SPAuthService shared].isLoggedIn) {
+        action = SPDrawerMenuActionAuth;
+    } else if ([SPSocialManager shared].isCloudSessionActive) {
+        action = SPDrawerMenuActionMyProfile;
+    } else {
+        action = SPDrawerMenuActionSettings;
+    }
     if (self.menuSelectionHandler) self.menuSelectionHandler(action);
+}
+
+- (void)statusPillTapped {
+    [SPHaptics light];
+    if (![SPSocialManager shared].isCloudSessionActive) {
+        if (self.menuSelectionHandler) self.menuSelectionHandler(SPDrawerMenuActionAuth);
+        return;
+    }
+    __weak typeof(self) weakSelf = self;
+    UIViewController *presenter = self.view.window.rootViewController ?: self;
+    while (presenter.presentedViewController) presenter = presenter.presentedViewController;
+    [SPStatusEditorSheet presentFrom:presenter
+                       currentStatus:[SPSocialManager shared].meProfile.status
+                          completion:^(SPSocialStatus *status) {
+        [weakSelf reloadSocialState];
+    }];
+}
+
+- (void)myProfileTapped {
+    [SPHaptics light];
+    if (self.menuSelectionHandler) self.menuSelectionHandler(SPDrawerMenuActionMyProfile);
+}
+
+- (void)friendsTapped {
+    [SPHaptics light];
+    if (self.menuSelectionHandler) self.menuSelectionHandler(SPDrawerMenuActionFriends);
+}
+
+- (void)messagesTapped {
+    [SPHaptics light];
+    if (self.menuSelectionHandler) self.menuSelectionHandler(SPDrawerMenuActionMessages);
+}
+
+- (void)roomsTapped {
+    [SPHaptics light];
+    if (self.menuSelectionHandler) self.menuSelectionHandler(SPDrawerMenuActionRooms);
 }
 
 - (void)likedStatTapped {
@@ -507,51 +754,57 @@
 
 - (void)sleepTimerTapped {
     [SPHaptics light];
-    UIAlertController *sheet = [UIAlertController alertControllerWithTitle:@"睡眠定时关闭"
-                                                                   message:@"计时结束后将自动为你暂停音乐播放"
-                                                            preferredStyle:UIAlertControllerStyleActionSheet];
-    sheet.overrideUserInterfaceStyle = SPTheme.interfaceStyle;
-    sheet.view.tintColor = SPTheme.accentColor;
-
+    NSMutableArray<SPBottomSheetOption *> *opts = [NSMutableArray array];
     NSArray<NSNumber *> *durations = @[@15, @30, @45, @60];
     for (NSNumber *mins in durations) {
         NSInteger m = mins.integerValue;
-        [sheet addAction:[UIAlertAction actionWithTitle:[NSString stringWithFormat:@"%ld 分钟后暂停", (long)m]
-                                                  style:UIAlertActionStyleDefault
-                                                handler:^(UIAlertAction *action) {
+        [opts addObject:[SPBottomSheetOption optionWithIcon:@"moon.zzz.fill"
+                                                  iconColor:[UIColor sp_colorWithHex:0x7C6CF6]
+                                                      title:[NSString stringWithFormat:@"%ld 分钟后暂停", (long)m]
+                                                   subtitle:nil
+                                                   selected:NO
+                                                     action:^{
             [[SPPlayerService shared] setSleepTimerMinutes:m];
             [SPToast showMessage:[NSString stringWithFormat:@"已开启睡眠定时：%ld 分钟后暂停播放", (long)m]];
         }]];
     }
     if ([SPPlayerService shared].isSleepTimerActive) {
-        [sheet addAction:[UIAlertAction actionWithTitle:@"关闭当前定时"
-                                                  style:UIAlertActionStyleDestructive
-                                                handler:^(UIAlertAction *action) {
+        SPBottomSheetOption *stop = [SPBottomSheetOption optionWithIcon:@"xmark.circle.fill"
+                                                              iconColor:[UIColor sp_colorWithHex:0xEF4444]
+                                                                  title:@"关闭当前定时"
+                                                               subtitle:nil
+                                                               selected:NO
+                                                                 action:^{
             [[SPPlayerService shared] setSleepTimerMinutes:0];
             [SPToast showMessage:@"已取消睡眠定时"];
-        }]];
+        }];
+        stop.destructive = YES;
+        [opts addObject:stop];
     }
-    [sheet addAction:[UIAlertAction actionWithTitle:@"取消" style:UIAlertActionStyleCancel handler:nil]];
-    [SPTheme configurePopoverForViewController:sheet sourceView:nil presentingVC:self];
-    [self presentViewController:sheet animated:YES completion:nil];
+    SPBottomSheetController *sheet = [SPBottomSheetController optionsSheetWithTitle:@"睡眠定时关闭"
+                                                                           subtitle:@"计时结束后将自动为你暂停音乐播放"
+                                                                         headerIcon:@"moon.zzz.fill"
+                                                                    headerIconColor:[UIColor sp_colorWithHex:0x7C6CF6]
+                                                                            options:opts];
+    [sheet presentFrom:self];
 }
 
 - (void)authActionTapped {
     [SPHaptics medium];
     if ([SPAuthService shared].isLoggedIn) {
-        UIAlertController *sheet = [UIAlertController alertControllerWithTitle:@"退出登录"
-                                                                       message:@"退出后将停止当前播放并返回登录欢迎页"
-                                                                preferredStyle:UIAlertControllerStyleActionSheet];
-        sheet.overrideUserInterfaceStyle = SPTheme.interfaceStyle;
-        sheet.view.tintColor = SPTheme.accentColor;
-        [sheet addAction:[UIAlertAction actionWithTitle:@"退出登录" style:UIAlertActionStyleDestructive handler:^(UIAlertAction *action) {
+        SPBottomSheetController *sheet = [SPBottomSheetController confirmSheetWithTitle:@"退出登录"
+                                                                               subtitle:@"退出后将停止当前播放并返回登录欢迎页"
+                                                                             headerIcon:@"rectangle.portrait.and.arrow.right"
+                                                                        headerIconColor:[UIColor sp_colorWithHex:0xEF4444]
+                                                                          highlightCode:nil
+                                                                           primaryTitle:@"退出登录"
+                                                                            destructive:YES
+                                                                                 action:^{
             [[SPAuthService shared] logout];
             [SceneDelegate setHasEnteredGuestMode:NO];
             [[SceneDelegate shared] transitionToAuthWelcomeAnimated:YES];
-        }]];
-        [sheet addAction:[UIAlertAction actionWithTitle:@"取消" style:UIAlertActionStyleCancel handler:nil]];
-        [SPTheme configurePopoverForViewController:sheet sourceView:self.authActionButton presentingVC:self];
-        [self presentViewController:sheet animated:YES completion:nil];
+        }];
+        [sheet presentFrom:self];
     } else {
         if (self.menuSelectionHandler) self.menuSelectionHandler(SPDrawerMenuActionAuth);
     }

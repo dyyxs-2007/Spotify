@@ -10,6 +10,7 @@
 #import "SPGradientView.h"
 #import "SPScaleButton.h"
 #import "SPAuthService.h"
+#import "SPCloudAuthProvider.h"
 #import "SPLocalAuthProvider.h"
 #import "SceneDelegate.h"
 #import "SPHaptics.h"
@@ -132,7 +133,10 @@
                                                            symbol:@"envelope.badge.shield.half.filled"
                                                            action:@selector(codeLoginTapped)];
 
-    _demoButton = [self makeOutlinePillWithTitle:@"演示账号一键体验"
+    BOOL isCloudAuth = [[SPAuthService shared].provider isKindOfClass:SPCloudAuthProvider.class];
+    codeLoginBtn.hidden = isCloudAuth;
+
+    _demoButton = [self makeOutlinePillWithTitle:(isCloudAuth ? @"云端演示账号一键体验" : @"演示账号一键体验")
                                           symbol:@"sparkles"
                                           action:@selector(demoLoginTapped)];
     _demoSpinner = [[UIActivityIndicatorView alloc] initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleMedium];
@@ -283,12 +287,8 @@
     [self.demoSpinner startAnimating];
     [SPHaptics medium];
 
-    // 演示账号始终走本地演示认证源，避免切换为网易云认证后将 demo@spotify.local 发往线上接口导致必败
-    SPLocalAuthProvider *localProvider = [SPLocalAuthProvider new];
     __weak typeof(self) weakSelf = self;
-    [localProvider loginWithAccount:@"demo@spotify.local"
-                           password:@"Spotify123"
-                         completion:^(SPUser *user, NSError *error) {
+    void (^finish)(SPUser *, NSError *, BOOL) = ^(SPUser *user, NSError *error, BOOL adoptDirectly) {
         dispatch_async(dispatch_get_main_queue(), ^{
             __strong typeof(weakSelf) strongSelf = weakSelf;
             if (!strongSelf) return;
@@ -299,7 +299,9 @@
                 [SPToast showMessage:error.localizedDescription ?: @"演示账号登录失败"];
                 return;
             }
-            [[SPAuthService shared] adoptAuthenticatedUser:user];
+            if (adoptDirectly) {
+                [[SPAuthService shared] adoptAuthenticatedUser:user];
+            }
             [SPToast showMessage:[NSString stringWithFormat:@"欢迎，%@", user.nickname]];
             if (strongSelf.context == SPAuthPresentationContextGate) {
                 [[SceneDelegate shared] transitionToMainAppAnimated:YES];
@@ -308,7 +310,42 @@
                 [strongSelf.navigationController dismissViewControllerAnimated:YES completion:handler];
             }
         });
-    }];
+    };
+
+    void (^fallbackLocal)(void) = ^{
+        SPLocalAuthProvider *localProvider = [SPLocalAuthProvider new];
+        [localProvider loginWithAccount:@"demo@spotify.local"
+                               password:@"Spotify123"
+                             completion:^(SPUser *user, NSError *error) {
+            finish(user, error, YES);
+        }];
+    };
+
+    if ([[SPAuthService shared].provider isKindOfClass:SPCloudAuthProvider.class]) {
+        // 优先尝试登录云端演示账号；若云端未注册则自动注册；若无后端服务则回退本地演示账号
+        [[SPAuthService shared] loginWithAccount:@"demo_spotify"
+                                        password:@"Spotify123"
+                                      completion:^(SPUser *user, NSError *error) {
+            if (user && !error) {
+                finish(user, nil, NO);
+                return;
+            }
+            [[SPAuthService shared] registerWithAccount:@"demo_spotify"
+                                               password:@"Spotify123"
+                                       verificationCode:@""
+                                               nickname:@"音乐体验官"
+                                             completion:^(SPUser *regUser, NSError *regErr) {
+                if (regUser && !regErr) {
+                    finish(regUser, nil, NO);
+                } else {
+                    fallbackLocal();
+                }
+            }];
+        }];
+        return;
+    }
+
+    fallbackLocal();
 }
 
 @end

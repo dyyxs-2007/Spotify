@@ -36,7 +36,7 @@ static NSErrorDomain const SPNeteaseAuthErrorDomain = @"com.dyyxs.spotify.auth.n
     NSNumber *port = self.client.baseURL.port;
     NSString *display = host.length > 0
         ? (port ? [NSString stringWithFormat:@"%@:%@", host, port] : host)
-        : @"127.0.0.1:3000";
+        : @"music.api.yezau.com";
     return [NSString stringWithFormat:@"网易云账号认证 (%@)", display];
 }
 

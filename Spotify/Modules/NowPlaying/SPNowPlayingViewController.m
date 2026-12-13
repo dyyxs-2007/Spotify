@@ -11,6 +11,11 @@
 #import "SPGradientView.h"
 #import "SPScaleButton.h"
 #import "SPPlayerService.h"
+#import "SPSocialManager.h"
+#import "SPAuthService.h"
+#import "SPRootViewController.h"
+#import "SPListenRoomViewController.h"
+#import "SPBottomSheetController.h"
 #import "SPMusicRepository.h"
 #import "SPLibraryStore.h"
 #import "SPLibraryActionSheet.h"
@@ -1283,9 +1288,93 @@ shouldBeRequiredToFailByGestureRecognizer:(UIGestureRecognizer *)otherGestureRec
         [[SPPlayerService shared] insertNextTrack:track];
         [SPToast showMessage:@"已添加到下一首播放"];
     }]];
+    [sheet addAction:[UIAlertAction actionWithTitle:@"分享给好友..." style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
+        [weakSelf shareTrackToFriend:track];
+    }]];
+    NSString *roomActionTitle = [SPSocialManager shared].activeRoom
+        ? @"同步切歌到当前一起听房间"
+        : @"用这首歌开启一起听房间";
+    [sheet addAction:[UIAlertAction actionWithTitle:roomActionTitle style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
+        [weakSelf listenTogetherWithTrack:track];
+    }]];
     [sheet addAction:[UIAlertAction actionWithTitle:@"取消" style:UIAlertActionStyleCancel handler:nil]];
     [SPTheme configurePopoverForViewController:sheet sourceView:self.moreButton presentingVC:self];
     [self presentViewController:sheet animated:YES completion:nil];
+}
+
+- (void)shareTrackToFriend:(SPTrack *)track {
+    SPSocialManager *mgr = [SPSocialManager shared];
+    if (!mgr.isCloudSessionActive) {
+        [SPToast showMessage:@"请先登录云端社交账号"];
+        return;
+    }
+    NSArray<SPSocialUser *> *friends = mgr.friends;
+    if (friends.count == 0) {
+        [mgr refreshFriendsAndActivity:nil];
+        [SPToast showMessage:@"暂无互关好友，可在左侧边栏「好友与动态」添加"];
+        return;
+    }
+    NSMutableArray<SPBottomSheetOption *> *opts = [NSMutableArray array];
+    for (SPSocialUser *f in friends) {
+        [opts addObject:[SPBottomSheetOption optionWithIcon:@"paperplane.fill"
+                                                  iconColor:SPTheme.accentColor
+                                                      title:f.nickname
+                                                   subtitle:[NSString stringWithFormat:@"@%@", f.username]
+                                                   selected:NO
+                                                     action:^{
+            [mgr shareTrack:track toFriendId:f.userId completion:^(BOOL success, NSError *error) {
+                if (success) {
+                    [SPToast showMessage:[NSString stringWithFormat:@"已分享给 %@", f.nickname]];
+                } else {
+                    [SPToast showMessage:error.localizedDescription ?: @"分享失败"];
+                }
+            }];
+        }]];
+    }
+    SPBottomSheetController *picker = [SPBottomSheetController optionsSheetWithTitle:@"分享给互关好友"
+                                                                            subtitle:[NSString stringWithFormat:@"《%@》 · %@", track.name, [track artistNames]]
+                                                                          headerIcon:@"paperplane.fill"
+                                                                     headerIconColor:SPTheme.accentColor
+                                                                             options:opts];
+    [picker presentFrom:self];
+}
+
+- (void)listenTogetherWithTrack:(SPTrack *)track {
+    SPSocialManager *mgr = [SPSocialManager shared];
+    if (!mgr.isCloudSessionActive) {
+        [SPToast showMessage:@"请先登录云端社交账号"];
+        return;
+    }
+    if (mgr.activeRoom) {
+        if (!mgr.canControlActiveRoom) {
+            [SPToast showMessage:@"当前房间仅房主可控播"];
+            return;
+        }
+        [mgr roomSwitchToTrack:track completion:^(NSError *error) {
+            if (error) {
+                [SPToast showMessage:error.localizedDescription ?: @"房间切歌失败"];
+            } else {
+                [SPToast showMessage:[NSString stringWithFormat:@"已在房间「%@」切歌", mgr.activeRoom.name]];
+            }
+        }];
+        return;
+    }
+    NSString *nick = mgr.meProfile.nickname ?: [SPAuthService shared].currentUser.nickname ?: @"我";
+    NSString *roomName = [NSString stringWithFormat:@"%@ 的一起听", nick];
+    __weak typeof(self) weakSelf = self;
+    [mgr createAndJoinRoomNamed:roomName privacy:@"friends" controlMode:@"everyone" initialTrack:track completion:^(SPSocialRoom *room, NSError *error) {
+        if (error || !room) {
+            [SPToast showMessage:error.localizedDescription ?: @"创建一起听房间失败"];
+            return;
+        }
+        [SPToast showMessage:[NSString stringWithFormat:@"已开启房间，邀请码：%@", room.inviteCode]];
+        UIViewController *root = weakSelf.view.window.rootViewController;
+        [weakSelf dismissViewControllerAnimated:YES completion:^{
+            if ([root isKindOfClass:SPRootViewController.class]) {
+                [(SPRootViewController *)root pushOnCurrentTab:[SPListenRoomViewController new]];
+            }
+        }];
+    }];
 }
 
 - (void)likeTapped {

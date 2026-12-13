@@ -14,6 +14,10 @@
 #import "SPMockMusicSource.h"
 #import "SPNeteaseMusicSource.h"
 #import "SPNeteaseSession.h"
+#import "SPCloudAuthProvider.h"
+#import "SPSocialAPIClient.h"
+#import "SPSocialManager.h"
+#import "SPBottomSheetController.h"
 #import "SPLocalAuthProvider.h"
 #import "SPNeteaseAuthProvider.h"
 #import "SPRootViewController.h"
@@ -1042,7 +1046,26 @@ typedef NS_ENUM(NSInteger, SPSettingsSheetMode) {
                                                      subtitle:nil];
         logoutRow.titleColor = [UIColor sp_colorWithHex:0xEF4444];
         logoutRow.action = ^{ [weakSelf confirmLogout]; };
-        secAuth.rows = @[profileRow, logoutRow];
+
+        if ([SPSocialManager shared].isCloudSessionActive) {
+            SPSettingsRow *chgPwdRow = [SPSettingsRow rowWithIcon:@"lock.rotation"
+                                                        iconColor:[UIColor sp_colorWithHex:0x38BDF8]
+                                                            title:@"修改登录密码"
+                                                         subtitle:@"验证当前密码后更新云端登录密码"];
+            chgPwdRow.accessoryType = SPSettingsAccessoryTypeDisclosure;
+            chgPwdRow.action = ^{ [weakSelf promptChangePassword]; };
+
+            SPSettingsRow *recoveryRow = [SPSettingsRow rowWithIcon:@"key.viewfinder"
+                                                          iconColor:[UIColor sp_colorWithHex:0xF59E0B]
+                                                              title:@"生成新的账户恢复码"
+                                                           subtitle:@"忘记密码时用于重置密码，请妥善保存"];
+            recoveryRow.accessoryType = SPSettingsAccessoryTypeDisclosure;
+            recoveryRow.action = ^{ [weakSelf promptRegenerateRecoveryCode]; };
+
+            secAuth.rows = @[profileRow, chgPwdRow, recoveryRow, logoutRow];
+        } else {
+            secAuth.rows = @[profileRow, logoutRow];
+        }
     } else {
         SPSettingsRow *loginRow = [SPSettingsRow rowWithIcon:@"person.badge.plus"
                                                    iconColor:SPTheme.accentColor
@@ -1125,9 +1148,16 @@ typedef NS_ENUM(NSInteger, SPSettingsSheetMode) {
     authSrcRow.accessoryType = SPSettingsAccessoryTypeDisclosure;
     authSrcRow.action = ^{ [weakSelf chooseAuthProvider]; };
 
+    SPSettingsRow *socialServerRow = [SPSettingsRow rowWithIcon:@"server.rack"
+                                                      iconColor:[UIColor sp_colorWithHex:0x34D399]
+                                                          title:@"云端社交服务器"
+                                                       subtitle:[SPSocialAPIClient baseURLString]];
+    socialServerRow.accessoryType = SPSettingsAccessoryTypeDisclosure;
+    socialServerRow.action = ^{ [weakSelf promptSocialBaseURL]; };
+
     SPSettingsSection *secSource = [SPSettingsSection new];
-    secSource.title = @"数据源与认证通道";
-    secSource.rows = @[srcRow, authSrcRow];
+    secSource.title = @"数据源与社交服务";
+    secSource.rows = @[srcRow, authSrcRow, socialServerRow];
 
     self.sections = @[secAppearance, secAuth, secPlayback, secCache, secSource];
     [self.tableView reloadData];
@@ -1241,7 +1271,7 @@ typedef NS_ENUM(NSInteger, SPSettingsSheetMode) {
 
     SPSettingsSheetController *sheet = [SPSettingsSheetController
         optionsSheetWithTitle:@"切换音乐数据源"
-                     subtitle:@"点击右侧编辑图标可替换为 Zeabur / Render 远程公网地址"
+                     subtitle:@"点击右侧编辑图标可自定义网易云 API 服务地址"
                    headerIcon:@"waveform.path"
               headerIconColor:[UIColor sp_colorWithHex:0x38BDF8]
                       options:@[neteaseOption, mockOption]];
@@ -1252,7 +1282,7 @@ typedef NS_ENUM(NSInteger, SPSettingsSheetMode) {
     __weak typeof(self) weakSelf = self;
     SPSettingsSheetController *sheet = [SPSettingsSheetController
         inputSheetWithTitle:@"修改网易云 API 地址"
-                   subtitle:@"支持本机/局域网地址或 Zeabur / Render 远程公网地址"
+                   subtitle:@"输入 NeteaseCloudMusicApi 服务根地址"
                 initialText:[SPNeteaseSession baseURLString]
                 placeholder:SPNeteaseDefaultBaseURL
            resetDefaultText:SPNeteaseDefaultBaseURL
@@ -1272,18 +1302,40 @@ typedef NS_ENUM(NSInteger, SPSettingsSheetMode) {
 
 - (void)chooseAuthProvider {
     [SPHaptics light];
-    BOOL isLocalAuth = [[SPAuthService shared].provider isKindOfClass:SPLocalAuthProvider.class];
+    id<SPAuthProvider> provider = [SPAuthService shared].provider;
+    BOOL isCloudAuth = [provider isKindOfClass:SPCloudAuthProvider.class];
+    BOOL isLocalAuth = [provider isKindOfClass:SPLocalAuthProvider.class];
 
     __weak typeof(self) weakSelf = self;
+    SPSettingsSheetOption *cloudOption = [SPSettingsSheetOption
+        optionWithIcon:@"icloud.and.arrow.up.fill"
+             iconColor:SPTheme.accentColor
+                 title:@"云端社交账号（推荐）"
+              subtitle:[NSString stringWithFormat:@"支持好友、私聊、状态与一起听 · %@", [SPSocialAPIClient baseURLString]]
+              selected:isCloudAuth
+                action:^{
+        [[NSUserDefaults standardUserDefaults] setObject:@"cloud" forKey:@"sp_auth_provider_type_v1"];
+        [SPAuthService shared].provider = [SPCloudAuthProvider new];
+        [[SPSocialManager shared] syncWithCurrentAuthUser];
+        [weakSelf rebuildSections];
+        [SPToast showMessage:@"已切换为云端社交账号"];
+    }];
+    cloudOption.accessoryIconName = @"pencil";
+    cloudOption.accessoryAccessibilityLabel = @"修改社交服务器地址";
+    cloudOption.accessoryAction = ^{
+        [weakSelf promptSocialBaseURL];
+    };
+
     SPSettingsSheetOption *localOption = [SPSettingsSheetOption
         optionWithIcon:@"checkmark.shield.fill"
-             iconColor:SPTheme.accentColor
-                 title:@"本地安全认证（推荐）"
-              subtitle:@"账号密码加盐存储在本地 Keychain，免风控、随时可用"
+             iconColor:[UIColor sp_colorWithHex:0x38BDF8]
+                 title:@"本地安全认证（离线）"
+              subtitle:@"仅本地 Keychain 校验，无需服务器"
               selected:isLocalAuth
                 action:^{
         [[NSUserDefaults standardUserDefaults] setObject:@"local" forKey:@"sp_auth_provider_type_v1"];
         [SPAuthService shared].provider = [SPLocalAuthProvider new];
+        [[SPSocialManager shared] syncWithCurrentAuthUser];
         [weakSelf rebuildSections];
         [SPToast showMessage:@"已切换为本地安全认证"];
     }];
@@ -1293,21 +1345,105 @@ typedef NS_ENUM(NSInteger, SPSettingsSheetMode) {
              iconColor:[UIColor sp_colorWithHex:0xF59B23]
                  title:@"网易云账号认证"
               subtitle:@"支持扫码登录并同步网易云个人歌单"
-              selected:!isLocalAuth
+              selected:(!isCloudAuth && !isLocalAuth)
                 action:^{
         [[NSUserDefaults standardUserDefaults] setObject:@"netease" forKey:@"sp_auth_provider_type_v1"];
         [SPAuthService shared].provider = [SPNeteaseAuthProvider new];
+        [[SPSocialManager shared] syncWithCurrentAuthUser];
         [weakSelf rebuildSections];
         [SPToast showMessage:@"已切换为网易云账号认证"];
     }];
 
     SPSettingsSheetController *sheet = [SPSettingsSheetController
         optionsSheetWithTitle:@"切换认证通道"
-                     subtitle:@"本地认证免风控，网易云账号可同步个人歌单"
+                     subtitle:@"点击右侧编辑图标可修改自建云端社交后端地址（如 Sealos 域名）"
                    headerIcon:@"key.fill"
               headerIconColor:[UIColor sp_colorWithHex:0xA78BFA]
-                      options:@[localOption, neteaseAuthOption]];
+                      options:@[cloudOption, localOption, neteaseAuthOption]];
     [self presentSheet:sheet];
+}
+
+- (void)promptSocialBaseURL {
+    __weak typeof(self) weakSelf = self;
+    SPSettingsSheetController *sheet = [SPSettingsSheetController
+        inputSheetWithTitle:@"云端社交服务器地址"
+                   subtitle:@"本地开发可用 Mac 局域网地址；部署至 Sealos 后填入 https://xxx.bja.sealos.run"
+                initialText:[SPSocialAPIClient baseURLString]
+                placeholder:SPSocialDefaultBaseURL
+           resetDefaultText:SPSocialDefaultBaseURL
+               primaryTitle:@"保存地址"
+                   onSubmit:^(NSString *input) {
+        SPSocialAPIClient.baseURLString = input;
+        NSString *resolved = [SPSocialAPIClient baseURLString];
+        [[SPSocialManager shared] syncWithCurrentAuthUser];
+        [weakSelf rebuildSections];
+        [SPToast showMessage:[NSString stringWithFormat:@"社交服务地址已更新：%@", resolved]];
+    }];
+    [self presentSheet:sheet];
+}
+
+- (void)promptChangePassword {
+    [SPHaptics light];
+    SPBottomSheetField *oldF = [SPBottomSheetField fieldWithLabel:@"当前密码" initialText:nil placeholder:@"输入当前登录密码"];
+    oldF.secureTextEntry = YES;
+    SPBottomSheetField *newF = [SPBottomSheetField fieldWithLabel:@"新密码" initialText:nil placeholder:@"至少 6 位新密码"];
+    newF.secureTextEntry = YES;
+    SPBottomSheetField *cfmF = [SPBottomSheetField fieldWithLabel:@"确认新密码" initialText:nil placeholder:@"再次输入新密码"];
+    cfmF.secureTextEntry = YES;
+
+    SPBottomSheetController *sheet = [SPBottomSheetController formSheetWithTitle:@"修改登录密码"
+                                                                        subtitle:@"修改后请使用新密码登录云端社交账号"
+                                                                      headerIcon:@"lock.rotation"
+                                                                 headerIconColor:[UIColor sp_colorWithHex:0x38BDF8]
+                                                                          fields:@[oldF, newF, cfmF]
+                                                                    primaryTitle:@"确认修改"
+                                                                        onSubmit:^(NSArray<NSString *> *values, NSInteger segIdx) {
+        NSString *oldPwd = values[0] ?: @"";
+        NSString *newPwd = values[1] ?: @"";
+        NSString *cfmPwd = values[2] ?: @"";
+        if (newPwd.length < 6) {
+            [SPToast showMessage:@"新密码至少需要 6 位"];
+            return;
+        }
+        if (![newPwd isEqualToString:cfmPwd]) {
+            [SPToast showMessage:@"两次输入的新密码不一致"];
+            return;
+        }
+        [[SPSocialAPIClient shared] changePasswordFromOldPassword:oldPwd newPassword:newPwd completion:^(BOOL ok, NSError *err) {
+            [SPToast showMessage:ok ? @"登录密码修改成功" : (err.localizedDescription ?: @"修改失败")];
+        }];
+    }];
+    [sheet presentFrom:self];
+}
+
+- (void)promptRegenerateRecoveryCode {
+    [SPHaptics light];
+    __weak typeof(self) weakSelf = self;
+    SPBottomSheetController *confirm = [SPBottomSheetController confirmSheetWithTitle:@"生成新的账户恢复码"
+                                                                             subtitle:@"生成后旧恢复码将立即失效。当你忘记密码时，可在登录页凭恢复码重置密码。"
+                                                                           headerIcon:@"key.viewfinder"
+                                                                      headerIconColor:[UIColor sp_colorWithHex:0xF59E0B]
+                                                                        highlightCode:nil
+                                                                         primaryTitle:@"立即生成"
+                                                                          destructive:NO
+                                                                               action:^{
+        [[SPSocialAPIClient shared] regenerateRecoveryCodeWithCompletion:^(NSString *code, NSError *err) {
+            if (err || code.length == 0) {
+                [SPToast showMessage:err.localizedDescription ?: @"生成恢复码失败"];
+                return;
+            }
+            SPBottomSheetController *showSheet = [SPBottomSheetController confirmSheetWithTitle:@"你的新账户恢复码"
+                                                                                       subtitle:@"仅展示这一次，请轻触下方复制或截图保存，忘记密码时使用。"
+                                                                                     headerIcon:@"key.fill"
+                                                                                headerIconColor:SPTheme.accentColor
+                                                                                  highlightCode:code
+                                                                                   primaryTitle:@"我已妥善保存"
+                                                                                    destructive:NO
+                                                                                         action:nil];
+            [showSheet presentFrom:weakSelf];
+        }];
+    }];
+    [confirm presentFrom:self];
 }
 
 #pragma mark - SPAuthObserver

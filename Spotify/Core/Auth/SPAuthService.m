@@ -4,6 +4,7 @@
 //
 
 #import "SPAuthService.h"
+#import "SPCloudAuthProvider.h"
 #import "SPLocalAuthProvider.h"
 #import "SPNeteaseSession.h"
 #import "SPMusicRepository.h"
@@ -35,7 +36,7 @@ static NSString * const SPSessionKeychainKey = @"sp.auth.current.session.v1";
 - (instancetype)init {
     if (self = [super init]) {
         _observers = [NSHashTable weakObjectsHashTable];
-        _provider = [SPLocalAuthProvider new];
+        _provider = [SPCloudAuthProvider new];
         [self restoreSessionFromKeychain];
     }
     return self;

@@ -1,6 +1,6 @@
 node_modules
-logs
-manage.sh
-DEPLOY.md
+dist
+tests
+.env
 *.log
 .DS_Store

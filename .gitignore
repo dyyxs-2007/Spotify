@@ -4,8 +4,9 @@ DerivedData/
 *.xcuserstate
 xcuserdata/
 Pods/
-LocalAPI/node_modules/
-LocalAPI/logs/
+Server/node_modules/
+Server/dist/
+Server/.env
 *.xcodeproj
 *.xcworkspace
 !*.xcworkspace/contents.xcworkspacedata

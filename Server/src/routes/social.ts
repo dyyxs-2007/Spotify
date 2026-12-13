@@ -1,0 +1,220 @@
+import { FastifyInstance } from 'fastify';
+import { query, withTransaction } from '../db/pool';
+import { requireAuth } from '../utils/auth';
+import { formatUserProfile } from './auth';
+import { realtimeHub } from '../realtime/hub';
+
+async function isBlockedBetween(a: string, b: string): Promise<boolean> {
+  const res = await query(
+    `SELECT 1 FROM blocks WHERE (blocker_id = $1 AND blocked_id = $2) OR (blocker_id = $2 AND blocked_id = $1)`,
+    [a, b],
+  );
+  return Boolean(res.rowCount && res.rowCount > 0);
+}
+
+export async function areMutualFriends(a: string, b: string): Promise<boolean> {
+  if (String(a) === String(b)) return false;
+  const res = await query<{ ok: boolean }>(
+    `SELECT (
+       EXISTS(SELECT 1 FROM follows WHERE follower_id = $1 AND followee_id = $2)
+       AND EXISTS(SELECT 1 FROM follows WHERE follower_id = $2 AND followee_id = $1)
+       AND NOT EXISTS(SELECT 1 FROM blocks WHERE (blocker_id = $1 AND blocked_id = $2) OR (blocker_id = $2 AND blocked_id = $1))
+     ) AS ok`,
+    [a, b],
+  );
+  return Boolean(res.rows[0]?.ok);
+}
+
+const USER_PROFILE_SELECT = `
+  SELECT u.id::text AS id, u.username, u.email, u.nickname, u.avatar_url, u.bio,
+         u.last_seen_at, u.created_at,
+         us.emoji AS status_emoji, us.text AS status_text, us.is_busy AS status_is_busy, us.expires_at AS status_expires_at,
+         np.track AS np_track, np.is_playing AS np_is_playing, np.position_ms AS np_position_ms,
+         np.visibility AS np_visibility, np.incognito AS np_incognito, np.updated_at AS np_updated_at,
+         EXISTS(SELECT 1 FROM follows ff1 WHERE ff1.follower_id = $1 AND ff1.followee_id = u.id) AS is_following,
+         EXISTS(SELECT 1 FROM follows ff2 WHERE ff2.follower_id = u.id AND ff2.followee_id = $1) AS is_followed_by,
+         (SELECT r.id::text FROM room_members rm JOIN rooms r ON r.id = rm.room_id
+          WHERE rm.user_id = u.id AND rm.left_at IS NULL AND r.closed_at IS NULL
+          ORDER BY rm.joined_at DESC LIMIT 1) AS active_room_id,
+         (SELECT r.name FROM room_members rm JOIN rooms r ON r.id = rm.room_id
+          WHERE rm.user_id = u.id AND rm.left_at IS NULL AND r.closed_at IS NULL
+          ORDER BY rm.joined_at DESC LIMIT 1) AS active_room_name
+`;
+
+export async function registerSocialRoutes(app: FastifyInstance): Promise<void> {
+  // Follow user; if mutual -> automatically become friends!
+  app.post('/api/social/follow/:userId', { preHandler: requireAuth }, async (request, reply) => {
+    const uid = request.authUser!.id;
+    const targetId = String((request.params as { userId: string }).userId || '');
+    if (!/^\d+$/.test(targetId) || targetId === uid) {
+      return reply.code(400).send({ code: 400, message: '不能关注自己或无效用户' });
+    }
+    if (await isBlockedBetween(uid, targetId)) {
+      return reply.code(403).send({ code: 403, message: '双方存在拉黑关系，无法关注' });
+    }
+    const exists = await query(`SELECT id FROM users WHERE id = $1`, [targetId]);
+    if (!exists.rowCount) {
+      return reply.code(404).send({ code: 404, message: '目标用户不存在' });
+    }
+
+    await query(
+      `INSERT INTO follows (follower_id, followee_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`,
+      [uid, targetId],
+    );
+    const mutual = await areMutualFriends(uid, targetId);
+
+    const meRes = await query<{ nickname: string; username: string }>(
+      `SELECT nickname, username FROM users WHERE id = $1`,
+      [uid],
+    );
+    realtimeHub.sendToUser(targetId, 'social.follow', {
+      followerId: uid,
+      followerUsername: meRes.rows[0]?.username,
+      followerNickname: meRes.rows[0]?.nickname,
+      becameFriends: mutual,
+    });
+
+    return reply.send({
+      code: 200,
+      isFollowing: true,
+      isFriend: mutual,
+      message: mutual ? '已互相关注，成为好友' : '关注成功',
+    });
+  });
+
+  // Unfollow user (automatically ends friendship if previously mutual)
+  app.delete('/api/social/follow/:userId', { preHandler: requireAuth }, async (request, reply) => {
+    const uid = request.authUser!.id;
+    const targetId = String((request.params as { userId: string }).userId || '');
+    if (!/^\d+$/.test(targetId)) {
+      return reply.code(400).send({ code: 400, message: '无效的用户 ID' });
+    }
+    await query(`DELETE FROM follows WHERE follower_id = $1 AND followee_id = $2`, [uid, targetId]);
+    realtimeHub.sendToUser(targetId, 'social.unfollow', { followerId: uid });
+    return reply.send({ code: 200, isFollowing: false, isFriend: false, message: '已取消关注' });
+  });
+
+  // Mutual-follow Friends list
+  app.get('/api/social/friends', { preHandler: requireAuth }, async (request, reply) => {
+    const uid = request.authUser!.id;
+    const res = await query(
+      `${USER_PROFILE_SELECT}
+       FROM follows f1
+       JOIN follows f2 ON f1.followee_id = f2.follower_id AND f1.follower_id = f2.followee_id
+       JOIN users u ON u.id = f1.followee_id
+       LEFT JOIN user_status us ON us.user_id = u.id
+       LEFT JOIN now_playing np ON np.user_id = u.id
+       WHERE f1.follower_id = $1
+         AND NOT EXISTS (
+           SELECT 1 FROM blocks b
+           WHERE (b.blocker_id = $1 AND b.blocked_id = u.id) OR (b.blocker_id = u.id AND b.blocked_id = $1)
+         )
+       ORDER BY COALESCE(np.is_playing, FALSE) DESC, u.last_seen_at DESC`,
+      [uid],
+    );
+    const friends = res.rows.map((r) => formatUserProfile(r as never, uid));
+    friends.sort((a, b) => Number(b.online) - Number(a.online) || Number(Boolean(b.nowPlaying?.isPlaying)) - Number(Boolean(a.nowPlaying?.isPlaying)));
+    return reply.send({ code: 200, friends });
+  });
+
+  // Following list
+  app.get('/api/social/following', { preHandler: requireAuth }, async (request, reply) => {
+    const uid = request.authUser!.id;
+    const res = await query(
+      `${USER_PROFILE_SELECT}
+       FROM follows f
+       JOIN users u ON u.id = f.followee_id
+       LEFT JOIN user_status us ON us.user_id = u.id
+       LEFT JOIN now_playing np ON np.user_id = u.id
+       WHERE f.follower_id = $1
+       ORDER BY f.created_at DESC`,
+      [uid],
+    );
+    return reply.send({ code: 200, users: res.rows.map((r) => formatUserProfile(r as never, uid)) });
+  });
+
+  // Followers list
+  app.get('/api/social/followers', { preHandler: requireAuth }, async (request, reply) => {
+    const uid = request.authUser!.id;
+    const res = await query(
+      `${USER_PROFILE_SELECT}
+       FROM follows f
+       JOIN users u ON u.id = f.follower_id
+       LEFT JOIN user_status us ON us.user_id = u.id
+       LEFT JOIN now_playing np ON np.user_id = u.id
+       WHERE f.followee_id = $1
+       ORDER BY f.created_at DESC`,
+      [uid],
+    );
+    return reply.send({ code: 200, users: res.rows.map((r) => formatUserProfile(r as never, uid)) });
+  });
+
+  // Spotify Friend Activity feed (friends + followed users sorted by currently playing / online / recent)
+  app.get('/api/social/activity', { preHandler: requireAuth }, async (request, reply) => {
+    const uid = request.authUser!.id;
+    const res = await query(
+      `${USER_PROFILE_SELECT}
+       FROM follows f
+       JOIN users u ON u.id = f.followee_id
+       LEFT JOIN user_status us ON us.user_id = u.id
+       LEFT JOIN now_playing np ON np.user_id = u.id
+       WHERE f.follower_id = $1
+         AND NOT EXISTS (
+           SELECT 1 FROM blocks b
+           WHERE (b.blocker_id = $1 AND b.blocked_id = u.id) OR (b.blocker_id = u.id AND b.blocked_id = $1)
+         )
+       ORDER BY COALESCE(np.updated_at, u.last_seen_at) DESC
+       LIMIT 60`,
+      [uid],
+    );
+    const items = res.rows.map((r) => formatUserProfile(r as never, uid));
+    items.sort((a, b) => {
+      const aScore = (a.activeRoomId ? 8 : 0) + (a.nowPlaying?.isPlaying ? 4 : 0) + (a.online ? 2 : 0) + (a.isFriend ? 1 : 0);
+      const bScore = (b.activeRoomId ? 8 : 0) + (b.nowPlaying?.isPlaying ? 4 : 0) + (b.online ? 2 : 0) + (b.isFriend ? 1 : 0);
+      return bScore - aScore;
+    });
+    return reply.send({ code: 200, activity: items });
+  });
+
+  // Block user (clears bidirectional follows)
+  app.post('/api/social/block/:userId', { preHandler: requireAuth }, async (request, reply) => {
+    const uid = request.authUser!.id;
+    const targetId = String((request.params as { userId: string }).userId || '');
+    if (!/^\d+$/.test(targetId) || targetId === uid) {
+      return reply.code(400).send({ code: 400, message: '无效的目标用户' });
+    }
+    await withTransaction(async (client) => {
+      await client.query(`INSERT INTO blocks (blocker_id, blocked_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`, [
+        uid,
+        targetId,
+      ]);
+      await client.query(
+        `DELETE FROM follows WHERE (follower_id = $1 AND followee_id = $2) OR (follower_id = $2 AND followee_id = $1)`,
+        [uid, targetId],
+      );
+    });
+    return reply.send({ code: 200, message: '已拉黑该用户' });
+  });
+
+  app.delete('/api/social/block/:userId', { preHandler: requireAuth }, async (request, reply) => {
+    const uid = request.authUser!.id;
+    const targetId = String((request.params as { userId: string }).userId || '');
+    await query(`DELETE FROM blocks WHERE blocker_id = $1 AND blocked_id = $2`, [uid, targetId]);
+    return reply.send({ code: 200, message: '已取消拉黑' });
+  });
+
+  app.get('/api/social/blocks', { preHandler: requireAuth }, async (request, reply) => {
+    const uid = request.authUser!.id;
+    const res = await query<{ id: string; username: string; nickname: string; avatar_url: string | null }>(
+      `SELECT u.id::text AS id, u.username, u.nickname, u.avatar_url
+       FROM blocks b JOIN users u ON u.id = b.blocked_id
+       WHERE b.blocker_id = $1
+       ORDER BY b.created_at DESC`,
+      [uid],
+    );
+    return reply.send({
+      code: 200,
+      users: res.rows.map((r) => ({ id: r.id, username: r.username, nickname: r.nickname, avatarUrl: r.avatar_url })),
+    });
+  });
+}

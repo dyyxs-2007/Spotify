@@ -4,8 +4,10 @@
 //
 
 #import "SPHTTPClient.h"
+#import "SPSocialAPIClient.h"
 
 NSErrorDomain const SPHTTPErrorDomain = @"com.dyyxs.spotify.http";
+static CFAbsoluteTime sYezauRelayUntil = 0;
 
 @interface SPHTTPClient ()
 @property (nonatomic, strong) NSURL *baseURL;
@@ -96,11 +98,82 @@ NSErrorDomain const SPHTTPErrorDomain = @"com.dyyxs.spotify.http";
     return [self executeRequest:req completion:completion];
 }
 
+- (nullable NSURLRequest *)yezauRelayRequestFrom:(NSURLRequest *)original usingSocialBase:(NSString *)socialBase {
+    NSString *host = original.URL.host.lowercaseString;
+    if (![host isEqualToString:@"music.api.yezau.com"]) return nil;
+    if (socialBase.length == 0) return nil;
+
+    NSURLComponents *origComps = [NSURLComponents componentsWithURL:original.URL resolvingAgainstBaseURL:NO];
+    NSString *path = origComps.percentEncodedPath.length > 0 ? origComps.percentEncodedPath : @"/";
+    if (![path hasPrefix:@"/"]) path = [@"/" stringByAppendingString:path];
+    NSString *relayStr = [NSString stringWithFormat:@"%@/netease%@", socialBase, path];
+    if (origComps.percentEncodedQuery.length > 0) {
+        relayStr = [relayStr stringByAppendingFormat:@"?%@", origComps.percentEncodedQuery];
+    }
+    NSURL *relayURL = [NSURL URLWithString:relayStr];
+    if (!relayURL) return nil;
+
+    NSMutableURLRequest *relayed = [original mutableCopy];
+    relayed.URL = relayURL;
+    return relayed;
+}
+
+- (nullable NSURLRequest *)yezauRelayRequestFrom:(NSURLRequest *)original {
+    return [self yezauRelayRequestFrom:original usingSocialBase:[SPSocialAPIClient baseURLString]];
+}
+
 - (NSURLSessionDataTask *)executeRequest:(NSURLRequest *)request
                               completion:(void (^)(NSDictionary * _Nullable, NSError * _Nullable))completion {
+    BOOL isYezau = [request.URL.host.lowercaseString isEqualToString:@"music.api.yezau.com"];
+    BOOL preferRelay = isYezau && (CFAbsoluteTimeGetCurrent() < sYezauRelayUntil);
+    NSURLRequest *activeReq = preferRelay ? ([self yezauRelayRequestFrom:request] ?: request) : request;
+    return [self executeRequest:activeReq originalRequest:request usedRelay:(activeReq != request) allowFallback:isYezau completion:completion];
+}
+
+- (NSURLSessionDataTask *)executeRequest:(NSURLRequest *)request
+                         originalRequest:(NSURLRequest *)originalRequest
+                               usedRelay:(BOOL)usedRelay
+                           allowFallback:(BOOL)allowFallback
+                              completion:(void (^)(NSDictionary * _Nullable, NSError * _Nullable))completion {
+    __weak typeof(self) weakSelf = self;
     NSURLSessionDataTask *task = [self.session dataTaskWithRequest:request
                                                  completionHandler:^(NSData *data, NSURLResponse *response, NSError *error) {
+        __strong typeof(weakSelf) strongSelf = weakSelf;
         if (error) {
+            if (strongSelf && allowFallback && [error.domain isEqualToString:NSURLErrorDomain]) {
+                BOOL dnsOrTimeout = (error.code == NSURLErrorCannotFindHost
+                                     || error.code == NSURLErrorDNSLookupFailed
+                                     || error.code == NSURLErrorTimedOut);
+                if (!usedRelay && dnsOrTimeout) {
+                    sYezauRelayUntil = CFAbsoluteTimeGetCurrent() + 300.0;
+                    // 先确保真机已自动探测到当前热点/Wi-Fi 下真实的本地后端 IP，再走 /netease/* 中继
+                    [SPSocialAPIClient discoverReachableLocalServerForce:NO completion:^(NSString *resolvedBase) {
+                        NSString *targetBase = resolvedBase.length > 0 ? resolvedBase : [SPSocialAPIClient baseURLString];
+                        NSURLRequest *relayReq = [strongSelf yezauRelayRequestFrom:originalRequest usingSocialBase:targetBase];
+                        if (relayReq) {
+                            [strongSelf executeRequest:relayReq originalRequest:originalRequest usedRelay:YES allowFallback:NO completion:completion];
+                        } else if (completion) {
+                            completion(nil, error);
+                        }
+                    }];
+                    return;
+                } else if (usedRelay) {
+                    // 切换 Wi-Fi / 热点导致旧中继 IP 失联时，强制重新探测局域网/热点 IP 并重试一次
+                    [SPSocialAPIClient discoverReachableLocalServerForce:YES completion:^(NSString *resolvedBase) {
+                        NSURLRequest *retryReq = nil;
+                        if (resolvedBase.length > 0) {
+                            retryReq = [strongSelf yezauRelayRequestFrom:originalRequest usingSocialBase:resolvedBase];
+                        }
+                        if (retryReq && ![retryReq.URL.absoluteString isEqualToString:request.URL.absoluteString]) {
+                            [strongSelf executeRequest:retryReq originalRequest:originalRequest usedRelay:YES allowFallback:NO completion:completion];
+                        } else {
+                            sYezauRelayUntil = 0;
+                            [strongSelf executeRequest:originalRequest originalRequest:originalRequest usedRelay:NO allowFallback:NO completion:completion];
+                        }
+                    }];
+                    return;
+                }
+            }
             if (completion) completion(nil, error);
             return;
         }

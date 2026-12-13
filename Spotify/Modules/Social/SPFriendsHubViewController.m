@@ -1,0 +1,627 @@
+//
+//  SPFriendsHubViewController.m
+//  Spotify
+//
+
+#import "SPFriendsHubViewController.h"
+#import "SPSocialManager.h"
+#import "SPSocialAPIClient.h"
+#import "SPUserProfileViewController.h"
+#import "SPChatViewController.h"
+#import "SPListenRoomViewController.h"
+#import "SPPlayerService.h"
+#import "SPScaleButton.h"
+#import "SPHaptics.h"
+#import "SPToast.h"
+#import <SDWebImage/UIImageView+WebCache.h>
+
+#pragma mark - Social User Cell
+
+@interface SPSocialUserCell : UITableViewCell
+@property (nonatomic, strong) UIView *cardView;
+@property (nonatomic, strong) UIView *avatarCircle;
+@property (nonatomic, strong) UILabel *avatarInitialLabel;
+@property (nonatomic, strong) UIImageView *avatarImageView;
+@property (nonatomic, strong) UIView *onlineDot;
+@property (nonatomic, strong) UILabel *nameLabel;
+@property (nonatomic, strong) UILabel *statusLabel;
+@property (nonatomic, strong) UIView *nowPlayingStrip;
+@property (nonatomic, strong) UIImageView *npCover;
+@property (nonatomic, strong) UILabel *npText;
+@property (nonatomic, strong) SPScaleButton *actionButton;
+@property (nonatomic, copy, nullable) void (^onActionTap)(void);
+@property (nonatomic, copy, nullable) void (^onNowPlayingTap)(void);
++ (NSString *)reuseId;
+- (void)configureWithUser:(SPSocialUser *)user;
+@end
+
+@implementation SPSocialUserCell
+
++ (NSString *)reuseId { return NSStringFromClass(self); }
+
+- (instancetype)initWithStyle:(UITableViewCellStyle)style reuseIdentifier:(NSString *)reuseIdentifier {
+    if (self = [super initWithStyle:style reuseIdentifier:reuseIdentifier]) {
+        self.backgroundColor = UIColor.clearColor;
+        self.selectionStyle = UITableViewCellSelectionStyleNone;
+
+        _cardView = [UIView new];
+        _cardView.backgroundColor = SPTheme.elevatedColor;
+        _cardView.layer.cornerRadius = 14.0;
+        _cardView.layer.cornerCurve = kCACornerCurveContinuous;
+        [self.contentView addSubview:_cardView];
+
+        _avatarCircle = [UIView new];
+        _avatarCircle.backgroundColor = SPTheme.accentColor;
+        _avatarCircle.layer.cornerRadius = 22.0;
+        _avatarCircle.clipsToBounds = YES;
+        [_cardView addSubview:_avatarCircle];
+
+        _avatarInitialLabel = [UILabel new];
+        _avatarInitialLabel.font = [SPTheme fontOfSize:18 weight:UIFontWeightBold];
+        _avatarInitialLabel.textColor = [UIColor colorWithDynamicProvider:^UIColor *(UITraitCollection *tc) {
+            return (tc.userInterfaceStyle == UIUserInterfaceStyleLight) ? UIColor.whiteColor : [UIColor sp_colorWithHex:0x0B0B0C];
+        }];
+        _avatarInitialLabel.textAlignment = NSTextAlignmentCenter;
+        [_avatarCircle addSubview:_avatarInitialLabel];
+
+        _avatarImageView = [UIImageView new];
+        _avatarImageView.contentMode = UIViewContentModeScaleAspectFill;
+        _avatarImageView.clipsToBounds = YES;
+        _avatarImageView.hidden = YES;
+        [_avatarCircle addSubview:_avatarImageView];
+        [_avatarImageView mas_makeConstraints:^(MASConstraintMaker *make) {
+            make.edges.equalTo(self.avatarCircle);
+        }];
+
+        _onlineDot = [UIView new];
+        _onlineDot.layer.cornerRadius = 5.5;
+        _onlineDot.layer.borderWidth = 2.0;
+        _onlineDot.layer.borderColor = SPTheme.elevatedColor.CGColor;
+        [_cardView addSubview:_onlineDot];
+
+        _nameLabel = [UILabel new];
+        _nameLabel.font = [SPTheme fontOfSize:15 weight:UIFontWeightBold];
+        _nameLabel.textColor = SPTheme.textPrimaryColor;
+        [_cardView addSubview:_nameLabel];
+
+        _statusLabel = [UILabel new];
+        _statusLabel.font = [SPTheme fontOfSize:12.5 weight:UIFontWeightRegular];
+        _statusLabel.textColor = SPTheme.textSecondaryColor;
+        [_cardView addSubview:_statusLabel];
+
+        _actionButton = [SPScaleButton buttonWithType:UIButtonTypeCustom];
+        _actionButton.layer.cornerRadius = 15.0;
+        _actionButton.layer.cornerCurve = kCACornerCurveContinuous;
+        UIButtonConfiguration *actCfg = [UIButtonConfiguration plainButtonConfiguration];
+        actCfg.contentInsets = NSDirectionalEdgeInsetsMake(0, 12, 0, 12);
+        actCfg.titleTextAttributesTransformer = ^NSDictionary *(NSDictionary *incoming) {
+            NSMutableDictionary *d = [incoming mutableCopy];
+            d[NSFontAttributeName] = [SPTheme fontOfSize:12.5 weight:UIFontWeightBold];
+            return d;
+        };
+        _actionButton.configuration = actCfg;
+        [_actionButton addTarget:self action:@selector(actionTapped) forControlEvents:UIControlEventTouchUpInside];
+        [_cardView addSubview:_actionButton];
+
+        _nowPlayingStrip = [UIView new];
+        _nowPlayingStrip.backgroundColor = SPTheme.highlightColor;
+        _nowPlayingStrip.layer.cornerRadius = 9.0;
+        _nowPlayingStrip.layer.cornerCurve = kCACornerCurveContinuous;
+        [_nowPlayingStrip addGestureRecognizer:[[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(npTapped)]];
+        [_cardView addSubview:_nowPlayingStrip];
+
+        _npCover = [UIImageView new];
+        _npCover.contentMode = UIViewContentModeScaleAspectFill;
+        _npCover.clipsToBounds = YES;
+        _npCover.layer.cornerRadius = 5.0;
+        [_npCover sp_applyCoverChrome];
+        [_nowPlayingStrip addSubview:_npCover];
+
+        _npText = [UILabel new];
+        _npText.font = [SPTheme fontOfSize:12 weight:UIFontWeightMedium];
+        _npText.textColor = SPTheme.accentColor;
+        [_nowPlayingStrip addSubview:_npText];
+
+        [_cardView mas_makeConstraints:^(MASConstraintMaker *make) {
+            make.edges.equalTo(self.contentView).insets(UIEdgeInsetsMake(5, SPMarginHorizontal, 5, SPMarginHorizontal));
+        }];
+        [_avatarCircle mas_makeConstraints:^(MASConstraintMaker *make) {
+            make.left.top.equalTo(self.cardView).offset(12);
+            make.size.mas_equalTo(CGSizeMake(44, 44));
+        }];
+        [_avatarInitialLabel mas_makeConstraints:^(MASConstraintMaker *make) {
+            make.edges.equalTo(self.avatarCircle);
+        }];
+        [_onlineDot mas_makeConstraints:^(MASConstraintMaker *make) {
+            make.right.bottom.equalTo(self.avatarCircle);
+            make.size.mas_equalTo(CGSizeMake(11, 11));
+        }];
+        [_actionButton mas_makeConstraints:^(MASConstraintMaker *make) {
+            make.right.equalTo(self.cardView).offset(-12);
+            make.centerY.equalTo(self.avatarCircle);
+            make.height.mas_equalTo(30);
+        }];
+        [_actionButton setContentHuggingPriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisHorizontal];
+        [_actionButton setContentCompressionResistancePriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisHorizontal];
+
+        [_nameLabel mas_makeConstraints:^(MASConstraintMaker *make) {
+            make.top.equalTo(self.avatarCircle).offset(2);
+            make.left.equalTo(self.avatarCircle.mas_right).offset(12);
+            make.right.equalTo(self.actionButton.mas_left).offset(-8);
+        }];
+        [_statusLabel mas_makeConstraints:^(MASConstraintMaker *make) {
+            make.top.equalTo(self.nameLabel.mas_bottom).offset(3);
+            make.left.right.equalTo(self.nameLabel);
+        }];
+        [_nowPlayingStrip mas_makeConstraints:^(MASConstraintMaker *make) {
+            make.top.equalTo(self.avatarCircle.mas_bottom).offset(10);
+            make.left.equalTo(self.cardView).offset(12);
+            make.right.equalTo(self.cardView).offset(-12);
+            make.bottom.equalTo(self.cardView).offset(-12);
+        }];
+        [_npCover mas_makeConstraints:^(MASConstraintMaker *make) {
+            make.left.equalTo(self.nowPlayingStrip).offset(7);
+            make.top.equalTo(self.nowPlayingStrip).offset(6);
+            make.bottom.equalTo(self.nowPlayingStrip).offset(-6);
+            make.size.mas_equalTo(CGSizeMake(24, 24));
+        }];
+        [_npText mas_makeConstraints:^(MASConstraintMaker *make) {
+            make.left.equalTo(self.npCover.mas_right).offset(8);
+            make.right.equalTo(self.nowPlayingStrip).offset(-8);
+            make.centerY.equalTo(self.nowPlayingStrip);
+        }];
+    }
+    return self;
+}
+
+- (void)configureWithUser:(SPSocialUser *)user {
+    UITraitCollection *tc = [SPTheme resolvedTraitCollectionForView:self];
+    BOOL isLight = (tc.userInterfaceStyle == UIUserInterfaceStyleLight);
+    self.cardView.layer.borderWidth = isLight ? (1.0 / UIScreen.mainScreen.scale) : 0;
+    self.cardView.layer.borderColor = [SPTheme.separatorColor resolvedColorWithTraitCollection:tc].CGColor;
+    self.avatarInitialLabel.text = user.avatarInitial;
+    NSString *absAvatar = [SPSocialAPIClient resolvedAbsoluteURLString:user.avatarURL];
+    if (absAvatar.length > 0) {
+        __weak typeof(self) weakSelf = self;
+        [self.avatarImageView sd_setImageWithURL:[NSURL URLWithString:absAvatar]
+                                       completed:^(UIImage *image, NSError *error, SDImageCacheType cacheType, NSURL *imageURL) {
+            weakSelf.avatarImageView.hidden = (image == nil);
+        }];
+    } else {
+        self.avatarImageView.image = nil;
+        self.avatarImageView.hidden = YES;
+    }
+    self.onlineDot.backgroundColor = user.online ? SPTheme.brandGreenColor : SPTheme.textTertiaryColor;
+    self.onlineDot.layer.borderColor = [SPTheme.elevatedColor resolvedColorWithTraitCollection:[SPTheme resolvedTraitCollectionForView:self]].CGColor;
+
+    self.nameLabel.text = user.nickname;
+    if (user.status.displayText.length > 0) {
+        self.statusLabel.text = [NSString stringWithFormat:@"%@%@ · @%@",
+                                 user.status.displayText,
+                                 user.status.isBusy ? @" (忙碌)" : @"",
+                                 user.username];
+    } else {
+        self.statusLabel.text = [NSString stringWithFormat:@"@%@ · %@", user.username, user.online ? @"在线" : @"离线"];
+    }
+
+    UIColor *inversePrimary = [UIColor colorWithDynamicProvider:^UIColor *(UITraitCollection *tc) {
+        return (tc.userInterfaceStyle == UIUserInterfaceStyleLight) ? UIColor.whiteColor : [UIColor sp_colorWithHex:0x0E0E10];
+    }];
+
+    if (user.isFriend) {
+        self.actionButton.backgroundColor = [SPTheme.socialBlueColor colorWithAlphaComponent:0.15];
+        [self.actionButton setTitle:@"私聊" forState:UIControlStateNormal];
+        [self.actionButton setTitleColor:SPTheme.socialBlueColor forState:UIControlStateNormal];
+    } else if (user.isFollowing) {
+        self.actionButton.backgroundColor = SPTheme.highlightColor;
+        [self.actionButton setTitle:@"已关注" forState:UIControlStateNormal];
+        [self.actionButton setTitleColor:SPTheme.textSecondaryColor forState:UIControlStateNormal];
+    } else {
+        self.actionButton.backgroundColor = SPTheme.textPrimaryColor;
+        [self.actionButton setTitle:(user.isFollowedBy ? @"回关" : @"关注") forState:UIControlStateNormal];
+        [self.actionButton setTitleColor:inversePrimary forState:UIControlStateNormal];
+    }
+
+    BOOL hasRoom = user.activeRoomId.length > 0;
+    BOOL hasNP = (user.nowPlaying != nil && user.nowPlaying.track != nil);
+    if (hasRoom) {
+        self.nowPlayingStrip.hidden = NO;
+        self.nowPlayingStrip.backgroundColor = [SPTheme.socialBlueColor colorWithAlphaComponent:0.12];
+        [self.npCover sp_setImageWithURLString:user.nowPlaying.track.coverURL placeholderColor:SPTheme.highlightColor];
+        self.npText.textColor = SPTheme.socialBlueColor;
+        self.npText.text = [NSString stringWithFormat:@"🎧 一起听「%@」· 点此加入", user.activeRoomName ?: @"房间"];
+        [self.nowPlayingStrip mas_remakeConstraints:^(MASConstraintMaker *make) {
+            make.top.equalTo(self.avatarCircle.mas_bottom).offset(10);
+            make.left.equalTo(self.cardView).offset(12);
+            make.right.equalTo(self.cardView).offset(-12);
+            make.bottom.equalTo(self.cardView).offset(-12);
+            make.height.mas_equalTo(36);
+        }];
+    } else if (hasNP) {
+        self.nowPlayingStrip.hidden = NO;
+        self.nowPlayingStrip.backgroundColor = SPTheme.highlightColor;
+        [self.npCover sp_setImageWithURLString:user.nowPlaying.track.coverURL placeholderColor:SPTheme.highlightColor];
+        NSString *glyph = user.nowPlaying.isPlaying ? @"♪ " : @"⏸ ";
+        NSString *trackTitle = user.nowPlaying.track.name ?: @"";
+        NSString *artist = [user.nowPlaying.track artistNames] ?: @"";
+        NSMutableAttributedString *attr = [[NSMutableAttributedString alloc] initWithString:glyph attributes:@{
+            NSForegroundColorAttributeName: SPTheme.accentColor,
+            NSFontAttributeName: [SPTheme fontOfSize:12 weight:UIFontWeightBold],
+        }];
+        [attr appendAttributedString:[[NSAttributedString alloc] initWithString:trackTitle attributes:@{
+            NSForegroundColorAttributeName: SPTheme.textPrimaryColor,
+            NSFontAttributeName: [SPTheme fontOfSize:12 weight:UIFontWeightSemibold],
+        }]];
+        if (artist.length > 0) {
+            [attr appendAttributedString:[[NSAttributedString alloc] initWithString:[NSString stringWithFormat:@" · %@", artist] attributes:@{
+                NSForegroundColorAttributeName: SPTheme.textSecondaryColor,
+                NSFontAttributeName: [SPTheme fontOfSize:12 weight:UIFontWeightRegular],
+            }]];
+        }
+        self.npText.attributedText = attr;
+        [self.nowPlayingStrip mas_remakeConstraints:^(MASConstraintMaker *make) {
+            make.top.equalTo(self.avatarCircle.mas_bottom).offset(10);
+            make.left.equalTo(self.cardView).offset(12);
+            make.right.equalTo(self.cardView).offset(-12);
+            make.bottom.equalTo(self.cardView).offset(-12);
+            make.height.mas_equalTo(36);
+        }];
+    } else {
+        self.nowPlayingStrip.hidden = YES;
+        [self.nowPlayingStrip mas_remakeConstraints:^(MASConstraintMaker *make) {
+            make.top.equalTo(self.avatarCircle.mas_bottom).offset(0);
+            make.left.right.equalTo(self.cardView);
+            make.bottom.equalTo(self.cardView).offset(-12);
+            make.height.mas_equalTo(0);
+        }];
+    }
+}
+
+- (void)actionTapped {
+    if (self.onActionTap) self.onActionTap();
+}
+
+- (void)npTapped {
+    if (self.onNowPlayingTap) self.onNowPlayingTap();
+}
+
+@end
+
+#pragma mark - SPFriendsHubViewController
+
+@interface SPFriendsHubViewController () <UITableViewDataSource, UITableViewDelegate, UITextFieldDelegate>
+@property (nonatomic, strong) UIView *searchBox;
+@property (nonatomic, strong) UITextField *searchField;
+@property (nonatomic, copy) NSArray<UIButton *> *chipButtons;
+@property (nonatomic, assign) NSInteger selectedTab; // 0:动态 1:好友 2:关注 3:粉丝
+@property (nonatomic, strong) UITableView *tableView;
+@property (nonatomic, strong) UILabel *emptyLabel;
+@property (nonatomic, copy) NSArray<SPSocialUser *> *searchResults;
+@property (nonatomic, assign) BOOL isSearching;
+@property (nonatomic, assign) NSInteger searchToken;
+@end
+
+@implementation SPFriendsHubViewController
+
+- (UIStatusBarStyle)preferredStatusBarStyle { return [SPTheme preferredStatusBarStyle]; }
+
+- (void)dealloc {
+    [[NSNotificationCenter defaultCenter] removeObserver:self];
+}
+
+- (void)viewDidLoad {
+    [super viewDidLoad];
+    self.view.backgroundColor = SPTheme.backgroundColor;
+    _searchResults = @[];
+    _selectedTab = MAX(0, MIN(3, self.initialTab));
+    [self setupViews];
+    [[NSNotificationCenter defaultCenter] addObserver:self
+                                             selector:@selector(reloadDisplay)
+                                                 name:SPSocialStateDidUpdateNotification
+                                               object:nil];
+    [[SPSocialManager shared] refreshFriendsAndActivity:nil];
+}
+
+- (void)setupViews {
+    UIView *navBar = [UIView new];
+    [self.view addSubview:navBar];
+
+    SPScaleButton *backBtn = [SPScaleButton buttonWithType:UIButtonTypeSystem];
+    [backBtn sp_setSymbol:@"chevron.left" size:18 weight:UIImageSymbolWeightSemibold animated:NO];
+    backBtn.tintColor = SPTheme.textPrimaryColor;
+    [backBtn addTarget:self action:@selector(backTapped) forControlEvents:UIControlEventTouchUpInside];
+    [navBar addSubview:backBtn];
+
+    UILabel *titleLabel = [UILabel new];
+    titleLabel.text = @"好友与动态";
+    titleLabel.font = [SPTheme fontOfSize:17 weight:UIFontWeightBold];
+    titleLabel.textColor = SPTheme.textPrimaryColor;
+    [navBar addSubview:titleLabel];
+
+    // Search bar
+    UIView *searchBox = [UIView new];
+    searchBox.backgroundColor = SPTheme.elevatedColor;
+    searchBox.layer.cornerRadius = 11.0;
+    searchBox.layer.cornerCurve = kCACornerCurveContinuous;
+    searchBox.layer.borderWidth = 1.0 / UIScreen.mainScreen.scale;
+    searchBox.layer.borderColor = [SPTheme.separatorColor resolvedColorWithTraitCollection:[SPTheme resolvedTraitCollectionForView:self.view]].CGColor;
+    _searchBox = searchBox;
+    [self.view addSubview:searchBox];
+
+    UIImageView *sIcon = [[UIImageView alloc] initWithImage:[SPTheme symbol:@"magnifyingglass" size:15 weight:UIImageSymbolWeightMedium]];
+    sIcon.tintColor = SPTheme.textSecondaryColor;
+    [searchBox addSubview:sIcon];
+
+    _searchField = [UITextField new];
+    _searchField.placeholder = @"搜索用户名 @handle 或昵称，互相关注自动成为好友";
+    _searchField.font = [SPTheme fontOfSize:13.5 weight:UIFontWeightRegular];
+    _searchField.textColor = SPTheme.textPrimaryColor;
+    _searchField.tintColor = SPTheme.accentColor;
+    _searchField.clearButtonMode = UITextFieldViewModeWhileEditing;
+    _searchField.returnKeyType = UIReturnKeySearch;
+    _searchField.autocapitalizationType = UITextAutocapitalizationTypeNone;
+    _searchField.delegate = self;
+    [_searchField addTarget:self action:@selector(searchChanged) forControlEvents:UIControlEventEditingChanged];
+    [searchBox addSubview:_searchField];
+
+    // Filter chips
+    NSArray<NSString *> *titles = @[@"好友动态", @"互关好友", @"关注", @"粉丝"];
+    NSMutableArray<UIButton *> *btns = [NSMutableArray array];
+    for (NSInteger i = 0; i < (NSInteger)titles.count; i++) {
+        UIButtonConfiguration *cfg = [UIButtonConfiguration filledButtonConfiguration];
+        cfg.title = titles[i];
+        cfg.cornerStyle = UIButtonConfigurationCornerStyleCapsule;
+        cfg.contentInsets = NSDirectionalEdgeInsetsMake(6, 13, 6, 13);
+        cfg.titleTextAttributesTransformer = ^NSDictionary<NSAttributedStringKey, id> *(NSDictionary<NSAttributedStringKey, id> *inAttrs) {
+            NSMutableDictionary *d = [inAttrs mutableCopy];
+            d[NSFontAttributeName] = [SPTheme fontOfSize:12.5 weight:UIFontWeightMedium];
+            return d;
+        };
+        SPScaleButton *b = [SPScaleButton buttonWithConfiguration:cfg primaryAction:nil];
+        b.tag = i;
+        [b addTarget:self action:@selector(chipTapped:) forControlEvents:UIControlEventTouchUpInside];
+        [btns addObject:b];
+    }
+    _chipButtons = btns;
+    [self updateChipStyles];
+
+    UIStackView *chipStack = [[UIStackView alloc] initWithArrangedSubviews:btns];
+    chipStack.axis = UILayoutConstraintAxisHorizontal;
+    chipStack.spacing = 8;
+    [self.view addSubview:chipStack];
+
+    _tableView = [[UITableView alloc] initWithFrame:CGRectZero style:UITableViewStylePlain];
+    _tableView.backgroundColor = UIColor.clearColor;
+    _tableView.separatorStyle = UITableViewCellSeparatorStyleNone;
+    _tableView.keyboardDismissMode = UIScrollViewKeyboardDismissModeOnDrag;
+    _tableView.rowHeight = UITableViewAutomaticDimension;
+    _tableView.estimatedRowHeight = 96;
+    _tableView.contentInset = UIEdgeInsetsMake(4, 0, 24, 0);
+    _tableView.dataSource = self;
+    _tableView.delegate = self;
+    [_tableView registerClass:SPSocialUserCell.class forCellReuseIdentifier:[SPSocialUserCell reuseId]];
+    UIRefreshControl *rc = [UIRefreshControl new];
+    rc.tintColor = SPTheme.accentColor;
+    [rc addTarget:self action:@selector(pullRefresh:) forControlEvents:UIControlEventValueChanged];
+    _tableView.refreshControl = rc;
+    [self.view addSubview:_tableView];
+
+    _emptyLabel = [UILabel new];
+    _emptyLabel.font = [SPTheme fontOfSize:14 weight:UIFontWeightMedium];
+    _emptyLabel.textColor = SPTheme.textSecondaryColor;
+    _emptyLabel.textAlignment = NSTextAlignmentCenter;
+    _emptyLabel.numberOfLines = 0;
+    _emptyLabel.hidden = YES;
+    [self.view addSubview:_emptyLabel];
+
+    [navBar mas_makeConstraints:^(MASConstraintMaker *make) {
+        make.top.left.right.equalTo(self.view);
+        make.bottom.equalTo(self.view.mas_safeAreaLayoutGuideTop).offset(48);
+    }];
+    [backBtn mas_makeConstraints:^(MASConstraintMaker *make) {
+        make.left.equalTo(navBar).offset(8);
+        make.bottom.equalTo(navBar).offset(-2);
+        make.size.mas_equalTo(CGSizeMake(44, 44));
+    }];
+    [titleLabel mas_makeConstraints:^(MASConstraintMaker *make) {
+        make.centerX.equalTo(navBar);
+        make.centerY.equalTo(backBtn);
+    }];
+    [searchBox mas_makeConstraints:^(MASConstraintMaker *make) {
+        make.top.equalTo(navBar.mas_bottom).offset(6);
+        make.left.equalTo(self.view).offset(SPMarginHorizontal);
+        make.right.equalTo(self.view).offset(-SPMarginHorizontal);
+        make.height.mas_equalTo(40);
+    }];
+    [sIcon mas_makeConstraints:^(MASConstraintMaker *make) {
+        make.left.equalTo(searchBox).offset(12);
+        make.centerY.equalTo(searchBox);
+        make.size.mas_equalTo(CGSizeMake(16, 16));
+    }];
+    [_searchField mas_makeConstraints:^(MASConstraintMaker *make) {
+        make.left.equalTo(sIcon.mas_right).offset(8);
+        make.right.equalTo(searchBox).offset(-8);
+        make.top.bottom.equalTo(searchBox);
+    }];
+    [chipStack mas_makeConstraints:^(MASConstraintMaker *make) {
+        make.top.equalTo(searchBox.mas_bottom).offset(12);
+        make.left.equalTo(self.view).offset(SPMarginHorizontal);
+    }];
+    [_tableView mas_makeConstraints:^(MASConstraintMaker *make) {
+        make.top.equalTo(chipStack.mas_bottom).offset(8);
+        make.left.right.bottom.equalTo(self.view);
+    }];
+    [_emptyLabel mas_makeConstraints:^(MASConstraintMaker *make) {
+        make.center.equalTo(self.tableView);
+        make.left.equalTo(self.view).offset(32);
+        make.right.equalTo(self.view).offset(-32);
+    }];
+}
+
+- (void)updateChipStyles {
+    UIColor *selectedFg = [UIColor colorWithDynamicProvider:^UIColor *(UITraitCollection *tc) {
+        return (tc.userInterfaceStyle == UIUserInterfaceStyleLight) ? UIColor.whiteColor : [UIColor sp_colorWithHex:0x0E0E10];
+    }];
+    for (UIButton *b in self.chipButtons) {
+        BOOL sel = (b.tag == self.selectedTab);
+        UIButtonConfiguration *cfg = [b.configuration copy];
+        cfg.baseBackgroundColor = sel ? SPTheme.textPrimaryColor : SPTheme.highlightColor;
+        cfg.baseForegroundColor = sel ? selectedFg : SPTheme.textPrimaryColor;
+        b.configuration = cfg;
+    }
+}
+
+- (NSArray<SPSocialUser *> *)currentItems {
+    if (self.isSearching) return self.searchResults;
+    SPSocialManager *mgr = [SPSocialManager shared];
+    switch (self.selectedTab) {
+        case 1: return mgr.friends;
+        case 2: return mgr.following;
+        case 3: return mgr.followers;
+        default: return mgr.activityFeed;
+    }
+}
+
+- (void)reloadDisplay {
+    NSArray *items = [self currentItems];
+    self.emptyLabel.hidden = (items.count > 0);
+    if (![SPSocialManager shared].isCloudSessionActive) {
+        self.emptyLabel.text = @"请先登录云端社交账号以查看好友与动态";
+    } else if (self.isSearching) {
+        self.emptyLabel.text = @"未找到匹配的用户";
+    } else if (self.selectedTab == 1) {
+        self.emptyLabel.text = @"还没有互关好友\n在上方搜索用户名，双方互相关注即自动成为好友";
+    } else {
+        self.emptyLabel.text = @"暂无内容，去上方搜索栏关注你的第一个好友吧";
+    }
+    [self.tableView reloadData];
+}
+
+- (void)backTapped {
+    [SPHaptics light];
+    [self.navigationController popViewControllerAnimated:YES];
+}
+
+- (void)chipTapped:(UIButton *)sender {
+    [SPHaptics light];
+    self.selectedTab = sender.tag;
+    [self updateChipStyles];
+    [self reloadDisplay];
+}
+
+- (void)pullRefresh:(UIRefreshControl *)rc {
+    __weak typeof(self) weakSelf = self;
+    [[SPSocialManager shared] refreshFriendsAndActivity:^{
+        [rc endRefreshing];
+        [weakSelf reloadDisplay];
+    }];
+}
+
+- (void)textFieldDidBeginEditing:(UITextField *)textField {
+    UITraitCollection *tc = [SPTheme resolvedTraitCollectionForView:self.view];
+    self.searchBox.layer.borderWidth = 1.5;
+    self.searchBox.layer.borderColor = [SPTheme.accentColor resolvedColorWithTraitCollection:tc].CGColor;
+}
+
+- (void)textFieldDidEndEditing:(UITextField *)textField {
+    UITraitCollection *tc = [SPTheme resolvedTraitCollectionForView:self.view];
+    self.searchBox.layer.borderWidth = 1.0 / UIScreen.mainScreen.scale;
+    self.searchBox.layer.borderColor = [SPTheme.separatorColor resolvedColorWithTraitCollection:tc].CGColor;
+}
+
+- (void)searchChanged {
+    NSString *q = [self.searchField.text stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet] ?: @"";
+    self.isSearching = (q.length > 0);
+    self.searchToken += 1;
+    NSInteger myToken = self.searchToken;
+    if (!self.isSearching) {
+        self.searchResults = @[];
+        [self reloadDisplay];
+        return;
+    }
+    __weak typeof(self) weakSelf = self;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.25 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        __strong typeof(weakSelf) strongSelf = weakSelf;
+        if (!strongSelf || strongSelf.searchToken != myToken) return;
+        [[SPSocialAPIClient shared] searchUsersWithQuery:q completion:^(NSArray<SPSocialUser *> *users, NSError *error) {
+            if (strongSelf.searchToken != myToken) return;
+            if (!error && users) {
+                strongSelf.searchResults = users;
+                [strongSelf reloadDisplay];
+            }
+        }];
+    });
+}
+
+- (BOOL)textFieldShouldReturn:(UITextField *)textField {
+    [textField resignFirstResponder];
+    [self searchChanged];
+    return YES;
+}
+
+#pragma mark - UITableViewDataSource / Delegate
+
+- (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section {
+    return [self currentItems].count;
+}
+
+- (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)indexPath {
+    SPSocialUserCell *cell = [tableView dequeueReusableCellWithIdentifier:[SPSocialUserCell reuseId] forIndexPath:indexPath];
+    SPSocialUser *user = [self currentItems][indexPath.row];
+    [cell configureWithUser:user];
+
+    __weak typeof(self) weakSelf = self;
+    cell.onActionTap = ^{
+        [SPHaptics light];
+        if (user.isFriend) {
+            [[SPSocialAPIClient shared] openConversationWithPeerId:user.userId completion:^(SPSocialConversation *conv, NSError *err) {
+                if (conv && !err) {
+                    [weakSelf.navigationController pushViewController:[[SPChatViewController alloc] initWithConversation:conv] animated:YES];
+                } else {
+                    [SPToast showMessage:err.localizedDescription ?: @"无法打开私聊"];
+                }
+            }];
+        } else if (user.isFollowing) {
+            [[SPSocialAPIClient shared] unfollowUserId:user.userId completion:^(BOOL ok, NSError *err) {
+                if (!err) {
+                    [SPToast showMessage:@"已取消关注"];
+                    [[SPSocialManager shared] refreshFriendsAndActivity:nil];
+                    if (weakSelf.isSearching) [weakSelf searchChanged];
+                }
+            }];
+        } else {
+            [[SPSocialAPIClient shared] followUserId:user.userId completion:^(BOOL following, BOOL isFriend, NSString *msg, NSError *err) {
+                if (err) { [SPToast showMessage:err.localizedDescription]; return; }
+                [SPToast showMessage:msg ?: (isFriend ? @"已互关成为好友" : @"关注成功")];
+                [[SPSocialManager shared] refreshFriendsAndActivity:nil];
+                if (weakSelf.isSearching) [weakSelf searchChanged];
+            }];
+        }
+    };
+
+    cell.onNowPlayingTap = ^{
+        [SPHaptics medium];
+        if (user.activeRoomId.length > 0) {
+            [[SPSocialManager shared] joinRoomWithId:user.activeRoomId inviteCode:nil completion:^(SPSocialRoom *room, NSError *err) {
+                if (room && !err) {
+                    [weakSelf.navigationController pushViewController:[SPListenRoomViewController new] animated:YES];
+                } else {
+                    [SPToast showMessage:err.localizedDescription ?: @"加入房间失败"];
+                }
+            }];
+        } else if (user.nowPlaying.track) {
+            [[SPPlayerService shared] playTracks:@[user.nowPlaying.track]
+                                      startIndex:0
+                                    contextTitle:[NSString stringWithFormat:@"%@ 正在听", user.nickname]];
+            [SPToast showMessage:[NSString stringWithFormat:@"正在播放「%@」", user.nowPlaying.track.name]];
+        }
+    };
+    return cell;
+}
+
+- (void)tableView:(UITableView *)tableView didSelectRowAtIndexPath:(NSIndexPath *)indexPath {
+    SPSocialUser *user = [self currentItems][indexPath.row];
+    [self.navigationController pushViewController:[[SPUserProfileViewController alloc] initWithUser:user] animated:YES];
+}
+
+@end

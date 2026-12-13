@@ -7,7 +7,10 @@
 #import "SPGradientView.h"
 #import "SPScaleButton.h"
 #import "SPAuthService.h"
+#import "SPCloudAuthProvider.h"
 #import "SPLocalAuthProvider.h"
+#import "SPSocialAPIClient.h"
+#import "SPBottomSheetController.h"
 #import "SceneDelegate.h"
 #import "SPHaptics.h"
 #import "SPToast.h"
@@ -35,6 +38,7 @@
 @property (nonatomic, strong) UITextField *passwordField;
 @property (nonatomic, strong) UIView *passwordBox;
 @property (nonatomic, strong) SPScaleButton *eyeButton;
+@property (nonatomic, strong) UIView *forgotRow;
 @property (nonatomic, strong) UIView *strengthContainer;
 @property (nonatomic, copy) NSArray<UIView *> *strengthBars;
 @property (nonatomic, strong) UILabel *strengthLabel;
@@ -128,13 +132,16 @@
     [_contentView addGestureRecognizer:dismissTap];
 
     // 1. 账号组
-    _accountField = [self makeTextFieldWithPlaceholder:@"如 name@domain.com 或 13800138000"
+    BOOL isCloudAuth = [[SPAuthService shared].provider isKindOfClass:SPCloudAuthProvider.class];
+    _accountField = [self makeTextFieldWithPlaceholder:(isCloudAuth ? @"如 alice_music 或 name@domain.com" : @"如 name@domain.com 或 13800138000")
                                           keyboardType:UIKeyboardTypeEmailAddress
                                                 secure:NO];
     _accountField.returnKeyType = UIReturnKeyNext;
     _accountBox = [self wrapField:_accountField trailingView:nil];
-    UIView *accountGroup = [self fieldGroupWithTitle:@"邮箱或手机号"
-                                             caption:(self.mode == SPAuthModeRegister ? @"我们将通过短信/邮件验证码校验账号安全性" : nil)
+    UIView *accountGroup = [self fieldGroupWithTitle:(isCloudAuth ? @"用户名或邮箱" : @"邮箱或手机号")
+                                             caption:(self.mode == SPAuthModeRegister
+                                                      ? (isCloudAuth ? @"全局唯一用户名（@handle），好友可通过它搜索并关注你" : @"我们将通过短信/邮件验证码校验账号安全性")
+                                                      : nil)
                                                  box:_accountBox];
 
     // 2. 验证码组
@@ -219,6 +226,19 @@
 
     _passwordGroup = [self fieldGroupWithTitle:@"密码" caption:nil box:_passwordBox];
 
+    // 忘记密码入口（仅云端账号登录模式展示）
+    _forgotRow = [UIView new];
+    SPScaleButton *forgotBtn = [SPScaleButton buttonWithType:UIButtonTypeSystem];
+    [forgotBtn setTitle:@"忘记密码？通过恢复码找回" forState:UIControlStateNormal];
+    [forgotBtn setTitleColor:SPTheme.brandGreenColor forState:UIControlStateNormal];
+    forgotBtn.titleLabel.font = [SPTheme fontOfSize:13 weight:UIFontWeightSemibold];
+    [forgotBtn addTarget:self action:@selector(forgotPasswordTapped) forControlEvents:UIControlEventTouchUpInside];
+    [_forgotRow addSubview:forgotBtn];
+    [forgotBtn mas_makeConstraints:^(MASConstraintMaker *make) {
+        make.top.bottom.right.equalTo(self.forgotRow);
+        make.height.mas_equalTo(28);
+    }];
+
     // 4. 昵称组
     _nicknameField = [self makeTextFieldWithPlaceholder:@"将展示在你的个人主页"
                                             keyboardType:UIKeyboardTypeDefault
@@ -234,12 +254,12 @@
     _errorLabel.hidden = YES;
 
     UIStackView *formStack = [[UIStackView alloc] initWithArrangedSubviews:@[
-        accountGroup, _codeGroup, _codeHintButton, _passwordGroup, _strengthContainer, _nicknameGroup, _errorLabel
+        accountGroup, _codeGroup, _codeHintButton, _passwordGroup, _forgotRow, _strengthContainer, _nicknameGroup, _errorLabel
     ]];
     formStack.axis = UILayoutConstraintAxisVertical;
     formStack.spacing = 22;
     [formStack setCustomSpacing:8 afterView:_codeGroup];
-    [formStack setCustomSpacing:10 afterView:_passwordGroup];
+    [formStack setCustomSpacing:8 afterView:_passwordGroup];
     [_contentView addSubview:formStack];
 
     // 标志性白色胶囊按钮
@@ -402,8 +422,9 @@
 }
 
 - (void)configureForCurrentMode {
-    BOOL showCode = (self.mode == SPAuthModeCodeLogin || self.mode == SPAuthModeRegister);
-    BOOL showPassword = (self.mode == SPAuthModePasswordLogin || self.mode == SPAuthModeRegister);
+    BOOL isCloudAuth = [[SPAuthService shared].provider isKindOfClass:SPCloudAuthProvider.class];
+    BOOL showCode = !isCloudAuth && (self.mode == SPAuthModeCodeLogin || self.mode == SPAuthModeRegister);
+    BOOL showPassword = isCloudAuth || (self.mode == SPAuthModePasswordLogin || self.mode == SPAuthModeRegister);
     BOOL isRegister = (self.mode == SPAuthModeRegister);
 
     self.codeGroup.hidden = !showCode;
@@ -411,19 +432,20 @@
         self.codeHintButton.hidden = YES;
     }
     self.passwordGroup.hidden = !showPassword;
+    self.forgotRow.hidden = !(isCloudAuth && !isRegister);
     self.strengthContainer.hidden = !isRegister;
     self.nicknameGroup.hidden = !isRegister;
 
-    if (self.mode == SPAuthModePasswordLogin) {
-        self.navTitleLabel.text = @"登录";
+    if (self.mode == SPAuthModePasswordLogin || (isCloudAuth && self.mode == SPAuthModeCodeLogin)) {
+        self.navTitleLabel.text = isCloudAuth ? @"云端账号登录" : @"登录";
         [self.submitButton setTitle:@"登录" forState:UIControlStateNormal];
-        [self.switchModeButton setTitle:@"改用验证码登录" forState:UIControlStateNormal];
+        [self.switchModeButton setTitle:(isCloudAuth ? @"还没有账号？去注册" : @"改用验证码登录") forState:UIControlStateNormal];
     } else if (self.mode == SPAuthModeCodeLogin) {
         self.navTitleLabel.text = @"验证码登录";
         [self.submitButton setTitle:@"登录" forState:UIControlStateNormal];
         [self.switchModeButton setTitle:@"改用密码登录" forState:UIControlStateNormal];
     } else {
-        self.navTitleLabel.text = @"创建账号";
+        self.navTitleLabel.text = isCloudAuth ? @"创建云端社交账号" : @"创建账号";
         [self.submitButton setTitle:@"创建账号" forState:UIControlStateNormal];
         [self.switchModeButton setTitle:@"已有账号？去登录" forState:UIControlStateNormal];
     }
@@ -524,9 +546,15 @@
 
 - (void)switchModeTapped {
     [SPHaptics light];
-    SPAuthMode nextMode = (self.mode == SPAuthModeCodeLogin || self.mode == SPAuthModeRegister)
-        ? SPAuthModePasswordLogin
-        : SPAuthModeCodeLogin;
+    BOOL isCloudAuth = [[SPAuthService shared].provider isKindOfClass:SPCloudAuthProvider.class];
+    SPAuthMode nextMode;
+    if (isCloudAuth) {
+        nextMode = (self.mode == SPAuthModeRegister) ? SPAuthModePasswordLogin : SPAuthModeRegister;
+    } else {
+        nextMode = (self.mode == SPAuthModeCodeLogin || self.mode == SPAuthModeRegister)
+            ? SPAuthModePasswordLogin
+            : SPAuthModeCodeLogin;
+    }
     SPAuthViewController *replacement = [[SPAuthViewController alloc] initWithMode:nextMode context:self.context];
     replacement.prefilledAccount = self.accountField.text;
     replacement.authSuccessHandler = self.authSuccessHandler;
@@ -688,15 +716,34 @@
             return;
         }
         [SPToast showMessage:[NSString stringWithFormat:@"欢迎回来，%@", user.nickname]];
-        if (strongSelf.context == SPAuthPresentationContextGate) {
-            [[SceneDelegate shared] transitionToMainAppAnimated:YES];
+        void (^finishNav)(void) = ^{
+            if (strongSelf.context == SPAuthPresentationContextGate) {
+                [[SceneDelegate shared] transitionToMainAppAnimated:YES];
+            } else {
+                void (^handler)(void) = [strongSelf.authSuccessHandler copy];
+                [strongSelf.navigationController dismissViewControllerAnimated:YES completion:handler];
+            }
+        };
+
+        NSString *recoveryCode = [SPCloudAuthProvider consumeLastIssuedRecoveryCode];
+        BOOL inSelfTest = [NSProcessInfo.processInfo.arguments containsObject:@"-SPSelfTest"];
+        if (strongSelf.mode == SPAuthModeRegister && recoveryCode.length > 0 && !inSelfTest) {
+            SPBottomSheetController *sheet = [SPBottomSheetController confirmSheetWithTitle:@"请保存你的账户恢复码"
+                                                                                   subtitle:@"忘记密码时凭此恢复码可直接重置新密码。以后也可在「设置与隐私」随时重新生成。"
+                                                                                 headerIcon:@"key.fill"
+                                                                            headerIconColor:SPTheme.accentColor
+                                                                              highlightCode:recoveryCode
+                                                                               primaryTitle:@"我已保存，开始听歌"
+                                                                                destructive:NO
+                                                                                     action:finishNav];
+            [sheet presentFrom:strongSelf];
         } else {
-            void (^handler)(void) = [strongSelf.authSuccessHandler copy];
-            [strongSelf.navigationController dismissViewControllerAnimated:YES completion:handler];
+            finishNav();
         }
     };
 
-    if (self.mode == SPAuthModePasswordLogin) {
+    BOOL isCloudAuth = [[SPAuthService shared].provider isKindOfClass:SPCloudAuthProvider.class];
+    if (self.mode == SPAuthModePasswordLogin || (isCloudAuth && self.mode == SPAuthModeCodeLogin)) {
         [[SPAuthService shared] loginWithAccount:account password:password completion:done];
     } else if (self.mode == SPAuthModeCodeLogin) {
         [[SPAuthService shared] loginWithAccount:account verificationCode:code completion:done];
@@ -707,6 +754,60 @@
                                            nickname:nickname
                                          completion:done];
     }
+}
+
+- (void)forgotPasswordTapped {
+    [SPHaptics light];
+    [self dismissKeyboard];
+
+    SPBottomSheetField *accField = [SPBottomSheetField fieldWithLabel:@"用户名或邮箱"
+                                                          initialText:self.accountField.text
+                                                          placeholder:@"输入你注册时的用户名或邮箱"];
+    SPBottomSheetField *codeField = [SPBottomSheetField fieldWithLabel:@"12 位账户恢复码"
+                                                           initialText:nil
+                                                           placeholder:@"如：SPFY-8K4M-9X2P"];
+    codeField.monospaced = YES;
+    codeField.autocapitalizationType = UITextAutocapitalizationTypeAllCharacters;
+
+    SPBottomSheetField *pwdField = [SPBottomSheetField fieldWithLabel:@"设置新密码"
+                                                          initialText:nil
+                                                          placeholder:@"至少 6 位新密码"];
+    pwdField.secureTextEntry = YES;
+
+    __weak typeof(self) weakSelf = self;
+    SPBottomSheetController *sheet = [SPBottomSheetController formSheetWithTitle:@"重置云端账号密码"
+                                                                        subtitle:@"验证注册时保存的账户恢复码后即可直接设置新密码"
+                                                                      headerIcon:@"key.viewfinder"
+                                                                 headerIconColor:SPTheme.accentColor
+                                                                          fields:@[accField, codeField, pwdField]
+                                                                    primaryTitle:@"立即重置密码"
+                                                                        onSubmit:^(NSArray<NSString *> *values, NSInteger segIdx) {
+        NSString *acc = [values[0] stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+        NSString *rec = [values[1] stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+        NSString *npwd = values[2] ?: @"";
+        if (acc.length == 0 || rec.length < 6 || npwd.length < 6) {
+            [SPToast showMessage:@"请完整填写账号、恢复码与至少 6 位新密码"];
+            return;
+        }
+        [[SPSocialAPIClient shared] resetPasswordWithAccount:acc recoveryCode:rec newPassword:npwd completion:^(NSString *newCode, NSString *msg, NSError *err) {
+            if (err) {
+                [SPToast showMessage:err.localizedDescription ?: @"重置失败，请核对账号与恢复码"];
+                return;
+            }
+            weakSelf.accountField.text = acc;
+            weakSelf.passwordField.text = npwd;
+            SPBottomSheetController *okSheet = [SPBottomSheetController confirmSheetWithTitle:@"密码重置成功"
+                                                                                     subtitle:@"旧恢复码已作废，下方是你的全新账户恢复码，请轻触复制并妥善保存。"
+                                                                                   headerIcon:@"checkmark.shield.fill"
+                                                                              headerIconColor:SPTheme.accentColor
+                                                                                highlightCode:newCode
+                                                                                 primaryTitle:@"知道了，去登录"
+                                                                                  destructive:NO
+                                                                                       action:nil];
+            [okSheet presentFrom:weakSelf];
+        }];
+    }];
+    [sheet presentFrom:self];
 }
 
 @end

@@ -145,6 +145,30 @@ static UIColor *SPDynamicColor(UIColor *darkColor, UIColor *lightColor) {
     return [UIColor sp_colorWithHex:0x1ED760];
 }
 
++ (UIColor *)socialVioletColor {
+    return SPDynamicColor([UIColor sp_colorWithHex:0xA78BFA], [UIColor sp_colorWithHex:0x7C3AED]);
+}
+
++ (UIColor *)socialVioletFillColor {
+    return SPDynamicColor([UIColor sp_colorWithHex:0x7C6CF6], [UIColor sp_colorWithHex:0x6D5CE7]);
+}
+
++ (UIColor *)socialBlueColor {
+    return SPDynamicColor([UIColor sp_colorWithHex:0x38BDF8], [UIColor sp_colorWithHex:0x0284C7]);
+}
+
++ (UIColor *)socialAmberColor {
+    return SPDynamicColor([UIColor sp_colorWithHex:0xF59E0B], [UIColor sp_colorWithHex:0xD97706]);
+}
+
++ (UIColor *)twilightTopColor {
+    return SPDynamicColor([UIColor sp_colorWithHex:0x271D46], [UIColor sp_colorWithHex:0xECE8FA]);
+}
+
++ (UIColor *)oceanTopColor {
+    return SPDynamicColor([UIColor sp_colorWithHex:0x132B42], [UIColor sp_colorWithHex:0xE4F2FC]);
+}
+
 + (UIColor *)textPrimaryColor {
     return SPDynamicColor(UIColor.whiteColor, [UIColor sp_colorWithHex:0x111214]);
 }
@@ -187,6 +211,21 @@ static UIColor *SPDynamicColor(UIColor *darkColor, UIColor *lightColor) {
 + (UIFont *)sectionTitleFont { return [self fontOfSize:22 weight:UIFontWeightBold]; }
 + (UIFont *)bodyFont         { return [self fontOfSize:16 weight:UIFontWeightRegular]; }
 + (UIFont *)captionFont      { return [self fontOfSize:13 weight:UIFontWeightRegular]; }
+
++ (UIColor *)avatarColorForSeed:(nullable NSString *)seed {
+    // 取自启动引导页的雅致暮紫、靛蓝、星海蓝、兰紫、静谧青与暖霞色系
+    static NSArray<NSNumber *> *hexPalette = nil;
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{
+        hexPalette = @[@0x7C6CF6, @0x4F6AF6, @0x2B9ED8, @0x9B6BF2, @0x26A69A, @0x6366F1];
+    });
+    NSUInteger h = 0;
+    for (NSUInteger i = 0; i < seed.length; i++) {
+        h = h * 31 + [seed characterAtIndex:i];
+    }
+    uint32_t hex = hexPalette[h % hexPalette.count].unsignedIntValue;
+    return [UIColor sp_colorWithHex:hex];
+}
 
 + (UIImage *)symbol:(NSString *)name size:(CGFloat)size weight:(UIImageSymbolWeight)weight {
     UIImageSymbolConfiguration *config = [UIImageSymbolConfiguration configurationWithPointSize:size weight:weight];

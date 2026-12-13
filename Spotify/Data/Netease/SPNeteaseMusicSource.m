@@ -31,7 +31,7 @@
     NSNumber *port = self.client.baseURL.port;
     NSString *display = host.length > 0
         ? (port ? [NSString stringWithFormat:@"%@:%@", host, port] : host)
-        : @"127.0.0.1:3000";
+        : @"music.api.yezau.com";
     return [NSString stringWithFormat:@"网易云音乐 API (%@)", display];
 }
 

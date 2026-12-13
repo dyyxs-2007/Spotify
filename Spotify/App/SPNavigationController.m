@@ -28,9 +28,20 @@
 }
 
 - (void)navigationController:(UINavigationController *)navigationController
+      willShowViewController:(UIViewController *)viewController
+                    animated:(BOOL)animated {
+    if (self.onVisibleViewControllerChanged) {
+        self.onVisibleViewControllerChanged(viewController, animated);
+    }
+}
+
+- (void)navigationController:(UINavigationController *)navigationController
        didShowViewController:(UIViewController *)viewController
                     animated:(BOOL)animated {
     self.isTransitioning = NO;
+    if (self.onVisibleViewControllerChanged) {
+        self.onVisibleViewControllerChanged(viewController, NO);
+    }
 }
 
 - (BOOL)gestureRecognizerShouldBegin:(UIGestureRecognizer *)gestureRecognizer {
