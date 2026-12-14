@@ -524,19 +524,25 @@ static const CGFloat SPHomeRefreshTriggerHeight = 56.0;
 - (void)showSkeleton {
     if (self.skeletonView) return;
     self.skeletonView = [SPSkeletonView homeSkeletonView];
-    [self.view addSubview:self.skeletonView];
-    [self.skeletonView mas_makeConstraints:^(MASConstraintMaker *make) {
-        make.edges.equalTo(self.collectionView);
-    }];
+    self.skeletonView.frame = CGRectMake(0, 0, CGRectGetWidth(self.collectionView.bounds), CGRectGetHeight(self.collectionView.bounds));
+    // 放入 collectionView 内容坐标系 y=0 处（位于 refreshHeader 之下），加载阶段下拉时骨架屏随手势自然下移，圆环完全不被遮挡
+    [self.collectionView insertSubview:self.skeletonView belowSubview:self.refreshHeader];
 }
 
 - (void)viewDidLayoutSubviews {
     [super viewDidLayoutSubviews];
     CGFloat width = CGRectGetWidth(self.collectionView.bounds);
+    CGFloat height = CGRectGetHeight(self.collectionView.bounds);
     if (width > 0 && fabs(self.lastRefreshHeaderWidth - width) > 0.5) {
         self.lastRefreshHeaderWidth = width;
         // 固定负 Y 区域 [-56, 0]，滚动期间绝不修改 frame，彻底消除 120Hz 布局抖动与圆环裁剪
         self.refreshHeader.frame = CGRectMake(0, -SPHomeRefreshTriggerHeight, width, SPHomeRefreshTriggerHeight);
+    }
+    if (self.skeletonView && width > 0 && height > 0) {
+        CGRect targetFrame = CGRectMake(0, 0, width, height);
+        if (!CGRectEqualToRect(self.skeletonView.frame, targetFrame)) {
+            self.skeletonView.frame = targetFrame;
+        }
     }
     [self.collectionView bringSubviewToFront:self.refreshHeader];
     [self updateRefreshHeaderProgress];

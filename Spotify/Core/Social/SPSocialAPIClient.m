@@ -10,17 +10,15 @@
 
 NSErrorDomain const SPSocialAPIErrorDomain = @"com.dyyxs.spotify.social.api";
 
-#if TARGET_OS_SIMULATOR
-NSString * const SPSocialDefaultBaseURL = @"http://127.0.0.1:3100";
-#else
-// 真机优先匹配当前热点/局域网 IP，并自动并发扫描 iPhone 热点 (172.20.10.x) + Bonjour (.local) + 家用 Wi-Fi
-NSString * const SPSocialDefaultBaseURL = @"http://172.20.10.12:3100";
+// 默认直连已上线的 Sealos 北京公网后端（支持 HTTPS + wss:// 实时聊天/一起听 + 网易云中继，无需局域网或电脑开机）
+NSString * const SPSocialDefaultBaseURL = @"https://server-pysjgumj.sealosbja.site";
+#if !TARGET_OS_SIMULATOR
 static NSString * const SPSocialBonjourFallbackBaseURL = @"http://qiuyuwutongyeluoshideMacBook-Air.local:3100";
 static NSString * const SPSocialHomeWiFiFallbackBaseURL = @"http://192.168.1.2:3100";
 #endif
 
 static NSString * const SPSocialBaseURLDefaultsKey = @"sp_social_base_url_v1";
-static NSString * const SPSocialMigratedLANKey = @"sp_social_migrated_lan_v3";
+static NSString * const SPSocialMigratedCloudKey = @"sp_social_migrated_sealos_v1";
 
 @interface SPSocialAPIClient ()
 @property (nonatomic, strong) NSURLSession *session;
@@ -52,18 +50,11 @@ static NSString * const SPSocialMigratedLANKey = @"sp_social_migrated_lan_v3";
     NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
     NSString *saved = [defaults stringForKey:SPSocialBaseURLDefaultsKey];
     if (saved.length == 0) return SPSocialDefaultBaseURL;
-#if !TARGET_OS_SIMULATOR
-    NSString *lower = saved.lowercaseString;
-    if ([lower containsString:@"127.0.0.1"] || [lower containsString:@"localhost"]) {
-        return SPSocialDefaultBaseURL;
-    }
-    if (![defaults boolForKey:SPSocialMigratedLANKey]
-        && ([lower containsString:@".local"] || [lower containsString:@"192.168.1.2"])) {
-        [defaults setBool:YES forKey:SPSocialMigratedLANKey];
+    if (![defaults boolForKey:SPSocialMigratedCloudKey] && [self isLocalDevelopmentBaseURL:saved]) {
+        [defaults setBool:YES forKey:SPSocialMigratedCloudKey];
         [defaults setObject:SPSocialDefaultBaseURL forKey:SPSocialBaseURLDefaultsKey];
         return SPSocialDefaultBaseURL;
     }
-#endif
     return saved;
 }
 
@@ -81,7 +72,9 @@ static NSString * const SPSocialMigratedLANKey = @"sp_social_migrated_lan_v3";
                     || [lower hasPrefix:@"172."] || [lower containsString:@".local"];
         trimmed = [(isLocal ? @"http://" : @"https://") stringByAppendingString:trimmed];
     }
-    [[NSUserDefaults standardUserDefaults] setObject:trimmed forKey:SPSocialBaseURLDefaultsKey];
+    NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
+    [defaults setBool:YES forKey:SPSocialMigratedCloudKey];
+    [defaults setObject:trimmed forKey:SPSocialBaseURLDefaultsKey];
 }
 
 + (NSArray<NSString *> *)localDiscoveryCandidates {
@@ -94,7 +87,6 @@ static NSString * const SPSocialMigratedLANKey = @"sp_social_migrated_lan_v3";
         [set addObject:current];
     }
     [set addObject:SPSocialBonjourFallbackBaseURL];
-    [set addObject:SPSocialDefaultBaseURL];
     [set addObject:SPSocialHomeWiFiFallbackBaseURL];
 
     // 检测当前 iPhone 是否开启了个人热点 (bridge100 -> 172.20.10.1 /28)，若是则将热点网段全部 13 个客户端 IP 纳入并发探测

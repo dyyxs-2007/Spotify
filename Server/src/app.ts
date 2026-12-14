@@ -28,6 +28,13 @@ export async function buildApp(options?: { logger?: boolean; disableRateLimit?: 
 
   await app.register(websocket);
 
+  app.get('/', async () => ({
+    code: 200,
+    status: 'ok',
+    service: 'spotify-social-server',
+    serverTimeMs: Date.now(),
+  }));
+
   app.get('/health', async () => {
     await query('SELECT 1');
     return {
