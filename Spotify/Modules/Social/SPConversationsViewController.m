@@ -20,7 +20,9 @@
 @property (nonatomic, strong) UIView *onlineDot;
 @property (nonatomic, strong) UILabel *nameLabel;
 @property (nonatomic, strong) UILabel *previewLabel;
+@property (nonatomic, strong) UIView *unreadPill;
 @property (nonatomic, strong) UILabel *unreadBadge;
+@property (nonatomic, strong) MASConstraint *nameRightConstraint;
 + (NSString *)reuseId;
 - (void)configureWithConversation:(SPSocialConversation *)conv;
 @end
@@ -65,23 +67,33 @@
         _nameLabel = [UILabel new];
         _nameLabel.font = [SPTheme fontOfSize:15.5 weight:UIFontWeightBold];
         _nameLabel.textColor = SPTheme.textPrimaryColor;
+        [_nameLabel setContentHuggingPriority:UILayoutPriorityDefaultLow forAxis:UILayoutConstraintAxisHorizontal];
+        [_nameLabel setContentCompressionResistancePriority:UILayoutPriorityDefaultLow forAxis:UILayoutConstraintAxisHorizontal];
         [self.contentView addSubview:_nameLabel];
 
         _previewLabel = [UILabel new];
         _previewLabel.font = [SPTheme fontOfSize:13 weight:UIFontWeightRegular];
         _previewLabel.textColor = SPTheme.textSecondaryColor;
+        [_previewLabel setContentHuggingPriority:UILayoutPriorityDefaultLow forAxis:UILayoutConstraintAxisHorizontal];
+        [_previewLabel setContentCompressionResistancePriority:UILayoutPriorityDefaultLow forAxis:UILayoutConstraintAxisHorizontal];
         [self.contentView addSubview:_previewLabel];
 
+        _unreadPill = [UIView new];
+        _unreadPill.backgroundColor = SPTheme.socialBlueColor;
+        _unreadPill.layer.cornerRadius = 10.0;
+        _unreadPill.layer.cornerCurve = kCACornerCurveContinuous;
+        _unreadPill.clipsToBounds = YES;
+        [_unreadPill setContentHuggingPriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisHorizontal];
+        [_unreadPill setContentCompressionResistancePriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisHorizontal];
+        [self.contentView addSubview:_unreadPill];
+
         _unreadBadge = [UILabel new];
-        _unreadBadge.font = [SPTheme monospacedDigitFontOfSize:11.5 weight:UIFontWeightBold];
-        _unreadBadge.textColor = [UIColor colorWithDynamicProvider:^UIColor *(UITraitCollection *tc) {
-            return (tc.userInterfaceStyle == UIUserInterfaceStyleLight) ? UIColor.whiteColor : [UIColor sp_colorWithHex:0x0B0B0C];
-        }];
-        _unreadBadge.backgroundColor = SPTheme.accentColor;
+        _unreadBadge.font = [SPTheme monospacedDigitFontOfSize:11 weight:UIFontWeightBold];
+        _unreadBadge.textColor = UIColor.whiteColor;
         _unreadBadge.textAlignment = NSTextAlignmentCenter;
-        _unreadBadge.layer.cornerRadius = 10.0;
-        _unreadBadge.clipsToBounds = YES;
-        [self.contentView addSubview:_unreadBadge];
+        [_unreadBadge setContentHuggingPriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisHorizontal];
+        [_unreadBadge setContentCompressionResistancePriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisHorizontal];
+        [_unreadPill addSubview:_unreadBadge];
 
         [_avatarCircle mas_makeConstraints:^(MASConstraintMaker *make) {
             make.left.equalTo(self.contentView).offset(SPMarginHorizontal);
@@ -98,16 +110,22 @@
             make.right.bottom.equalTo(self.avatarCircle);
             make.size.mas_equalTo(CGSizeMake(12, 12));
         }];
-        [_unreadBadge mas_makeConstraints:^(MASConstraintMaker *make) {
+        [_unreadPill mas_makeConstraints:^(MASConstraintMaker *make) {
             make.right.equalTo(self.contentView).offset(-SPMarginHorizontal);
             make.centerY.equalTo(self.contentView);
             make.height.mas_equalTo(20);
             make.width.mas_greaterThanOrEqualTo(20);
+            make.width.mas_lessThanOrEqualTo(44);
+        }];
+        [_unreadBadge mas_makeConstraints:^(MASConstraintMaker *make) {
+            make.left.equalTo(self.unreadPill).offset(6);
+            make.right.equalTo(self.unreadPill).offset(-6);
+            make.centerY.equalTo(self.unreadPill);
         }];
         [_nameLabel mas_makeConstraints:^(MASConstraintMaker *make) {
             make.top.equalTo(self.avatarCircle).offset(3);
             make.left.equalTo(self.avatarCircle.mas_right).offset(12);
-            make.right.equalTo(self.unreadBadge.mas_left).offset(-10);
+            self.nameRightConstraint = make.right.equalTo(self.contentView).offset(-SPMarginHorizontal);
         }];
         [_previewLabel mas_makeConstraints:^(MASConstraintMaker *make) {
             make.top.equalTo(self.nameLabel.mas_bottom).offset(4);
@@ -150,10 +168,19 @@
     }
 
     if (conv.unreadCount > 0) {
-        self.unreadBadge.hidden = NO;
-        self.unreadBadge.text = conv.unreadCount > 99 ? @" 99+ " : [NSString stringWithFormat:@" %ld ", (long)conv.unreadCount];
+        self.unreadPill.hidden = NO;
+        self.unreadBadge.text = conv.unreadCount > 99 ? @"99+" : [NSString stringWithFormat:@"%ld", (long)conv.unreadCount];
+        [self.nameRightConstraint uninstall];
+        [self.nameLabel mas_updateConstraints:^(MASConstraintMaker *make) {
+            self.nameRightConstraint = make.right.equalTo(self.unreadPill.mas_left).offset(-10);
+        }];
     } else {
-        self.unreadBadge.hidden = YES;
+        self.unreadPill.hidden = YES;
+        self.unreadBadge.text = nil;
+        [self.nameRightConstraint uninstall];
+        [self.nameLabel mas_updateConstraints:^(MASConstraintMaker *make) {
+            self.nameRightConstraint = make.right.equalTo(self.contentView).offset(-SPMarginHorizontal);
+        }];
     }
 }
 

@@ -409,5 +409,107 @@ describe('Spotify Social Server Integration', () => {
       body: { account: 'alice_music', password: 'NewPassword999' },
     });
     expect(newLogin.status).toBe(200);
+    aliceToken = String(newLogin.json.accessToken);
+  });
+
+  it('Enhancements: Banner upload, status_hidden visibility, security question reset & cloud library sync', async () => {
+    // 1. Custom profile banner upload / binary fetch / delete
+    const fakeBanner = Buffer.from([0xff, 0xd8, 0xff, 0xe0, ...Array(96).fill(0x55), 0xff, 0xd9]);
+    const upBanner = await api('/api/users/me/banner', {
+      method: 'POST',
+      token: aliceToken,
+      body: { imageBase64: fakeBanner.toString('base64'), mimeType: 'image/jpeg' },
+    });
+    expect(upBanner.status).toBe(200);
+    const bannerUrl = String((upBanner.json.user as { bannerUrl: string }).bannerUrl);
+    expect(bannerUrl).toContain(`/api/users/${aliceId}/banner`);
+
+    const bannerResp = await fetch(`${baseUrl}${bannerUrl}`);
+    expect(bannerResp.status).toBe(200);
+    expect((await bannerResp.arrayBuffer()).byteLength).toBe(fakeBanner.length);
+
+    const delBanner = await api('/api/users/me/banner', { method: 'DELETE', token: aliceToken });
+    expect(delBanner.status).toBe(200);
+    expect((delBanner.json.user as { bannerUrl: string | null }).bannerUrl).toBeNull();
+
+    // 2. Hide personal status: self still sees status + statusHidden=true, Bob sees status=null
+    await api('/api/status', {
+      method: 'PUT',
+      token: aliceToken,
+      body: { emoji: '✨', text: '灵感爆发中', isBusy: false, clearAfter: 'never' },
+    });
+    const hideRes = await api('/api/status/visibility', {
+      method: 'PUT',
+      token: aliceToken,
+      body: { hidden: true },
+    });
+    expect(hideRes.status).toBe(200);
+    expect(hideRes.json.statusHidden).toBe(true);
+
+    const selfProfile = await api('/api/users/me', { token: aliceToken });
+    expect((selfProfile.json.user as { statusHidden: boolean }).statusHidden).toBe(true);
+    expect(((selfProfile.json.user as { status: { text: string } }).status).text).toBe('灵感爆发中');
+
+    const peerView = await api(`/api/users/${aliceId}`, { token: bobToken });
+    expect((peerView.json.user as { status: unknown }).status).toBeNull();
+
+    const unhideRes = await api('/api/status/visibility', {
+      method: 'PUT',
+      token: aliceToken,
+      body: { hidden: false },
+    });
+    expect(unhideRes.status).toBe(200);
+    const peerViewUnhidden = await api(`/api/users/${aliceId}`, { token: bobToken });
+    expect(((peerViewUnhidden.json.user as { status: { text: string } }).status).text).toBe('灵感爆发中');
+
+    // 3. Security question setup, lookup, and password reset
+    const setQ = await api('/api/auth/security-question', {
+      method: 'PUT',
+      token: aliceToken,
+      body: { password: 'NewPassword999', securityQuestion: '我最喜欢的歌手是谁？', securityAnswer: '  周杰伦  ' },
+    });
+    expect(setQ.status).toBe(200);
+    expect((setQ.json.user as { hasSecurityQuestion: boolean }).hasSecurityQuestion).toBe(true);
+
+    const opts = await api('/api/auth/recovery-options?account=alice_music');
+    expect(opts.status).toBe(200);
+    expect(opts.json.hasSecurityQuestion).toBe(true);
+    expect(opts.json.securityQuestion).toBe('我最喜欢的歌手是谁？');
+
+    const badReset = await api('/api/auth/reset-password', {
+      method: 'POST',
+      body: { account: 'alice_music', securityAnswer: '错答案', newPassword: 'AnotherPassword1' },
+    });
+    expect(badReset.status).toBe(401);
+
+    const okReset = await api('/api/auth/reset-password', {
+      method: 'POST',
+      body: { account: 'alice_music', securityAnswer: '周杰伦', newPassword: 'SecurityPass2026' },
+    });
+    expect(okReset.status).toBe(200);
+
+    const relogin = await api('/api/auth/login', {
+      method: 'POST',
+      body: { account: 'alice_music', password: 'SecurityPass2026' },
+    });
+    expect(relogin.status).toBe(200);
+    aliceToken = String(relogin.json.accessToken);
+
+    // 4. Cloud library sync (PUT + GET)
+    const sampleLib = {
+      likedTracks: [{ id: '12345', name: '夜曲', artistNames: '周杰伦' }],
+      userPlaylists: [{ id: 'pl_1', name: '深夜歌单', tracks: [] }],
+    };
+    const putLib = await api('/api/users/me/library', {
+      method: 'PUT',
+      token: aliceToken,
+      body: { library: sampleLib },
+    });
+    expect(putLib.status).toBe(200);
+    expect(typeof putLib.json.updatedAt).toBe('string');
+
+    const getLib = await api('/api/users/me/library', { token: aliceToken });
+    expect(getLib.status).toBe(200);
+    expect(((getLib.json.library as { likedTracks: Array<{ id: string }> }).likedTracks)[0].id).toBe('12345');
   });
 });

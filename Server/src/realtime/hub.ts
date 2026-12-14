@@ -103,18 +103,28 @@ class RealtimeHub {
     try {
       const { followerIds } = await this.getAudienceUserIds(userId);
       const statusRes = await query<{
-        emoji: string;
-        text: string;
-        is_busy: boolean;
+        emoji: string | null;
+        text: string | null;
+        is_busy: boolean | null;
         expires_at: Date | null;
-      }>(`SELECT emoji, text, is_busy, expires_at FROM user_status WHERE user_id = $1`, [userId]);
+        status_hidden: boolean;
+      }>(
+        `SELECT us.emoji, us.text, us.is_busy, us.expires_at, u.status_hidden
+         FROM users u
+         LEFT JOIN user_status us ON us.user_id = u.id
+         WHERE u.id = $1`,
+        [userId],
+      );
       const st = statusRes.rows[0];
       const activeStatus =
-        st && (st.emoji || st.text || st.is_busy) && (!st.expires_at || st.expires_at.getTime() > Date.now())
+        st &&
+        !st.status_hidden &&
+        (st.emoji || st.text || st.is_busy) &&
+        (!st.expires_at || st.expires_at.getTime() > Date.now())
           ? {
-              emoji: st.emoji,
-              text: st.text,
-              isBusy: st.is_busy,
+              emoji: st.emoji || '',
+              text: st.text || '',
+              isBusy: Boolean(st.is_busy),
               expiresAt: st.expires_at ? st.expires_at.toISOString() : null,
             }
           : null;

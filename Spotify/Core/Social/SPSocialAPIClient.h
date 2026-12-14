@@ -34,6 +34,14 @@ FOUNDATION_EXPORT NSString * const SPSocialDefaultBaseURL;
                        email:(nullable NSString *)email
                   completion:(void (^)(NSDictionary *_Nullable json, NSError *_Nullable error))completion;
 
+- (void)registerWithUsername:(NSString *)username
+                    password:(NSString *)password
+                    nickname:(nullable NSString *)nickname
+                       email:(nullable NSString *)email
+            securityQuestion:(nullable NSString *)securityQuestion
+              securityAnswer:(nullable NSString *)securityAnswer
+                  completion:(void (^)(NSDictionary *_Nullable json, NSError *_Nullable error))completion;
+
 - (void)loginWithAccount:(NSString *)account
                 password:(NSString *)password
               completion:(void (^)(NSDictionary *_Nullable json, NSError *_Nullable error))completion;
@@ -53,10 +61,34 @@ FOUNDATION_EXPORT NSString * const SPSocialDefaultBaseURL;
 
 - (void)deleteAvatarWithCompletion:(void (^)(SPSocialUser *_Nullable user, NSError *_Nullable error))completion;
 
+- (void)uploadBannerImageData:(NSData *)imageData
+                     mimeType:(NSString *)mimeType
+                   completion:(void (^)(SPSocialUser *_Nullable user, NSError *_Nullable error))completion;
+
+- (void)deleteBannerWithCompletion:(void (^)(SPSocialUser *_Nullable user, NSError *_Nullable error))completion;
+
+- (void)fetchRecoveryOptionsForAccount:(NSString *)account
+                            completion:(void (^)(BOOL hasSecurityQuestion, NSString *_Nullable securityQuestion, BOOL hasRecoveryCode, NSError *_Nullable error))completion;
+
+- (void)setSecurityQuestion:(NSString *)question
+                     answer:(NSString *)answer
+            currentPassword:(NSString *)currentPassword
+                 completion:(void (^)(SPSocialUser *_Nullable user, NSError *_Nullable error))completion;
+
 - (void)resetPasswordWithAccount:(NSString *)account
                     recoveryCode:(NSString *)recoveryCode
                      newPassword:(NSString *)newPassword
                       completion:(void (^)(NSString *_Nullable newRecoveryCode, NSString *_Nullable message, NSError *_Nullable error))completion;
+
+- (void)resetPasswordWithAccount:(NSString *)account
+                  securityAnswer:(nullable NSString *)securityAnswer
+                    recoveryCode:(nullable NSString *)recoveryCode
+                     newPassword:(NSString *)newPassword
+                      completion:(void (^)(NSString *_Nullable newRecoveryCode, NSString *_Nullable message, NSError *_Nullable error))completion;
+
+- (void)fetchCloudLibraryWithCompletion:(void (^)(NSDictionary *_Nullable library, NSError *_Nullable error))completion;
+- (void)uploadCloudLibrarySnapshot:(NSDictionary *)snapshot
+                        completion:(void (^ _Nullable)(NSError *_Nullable error))completion;
 
 - (void)changePasswordFromOldPassword:(NSString *)oldPassword
                           newPassword:(NSString *)newPassword
@@ -93,6 +125,9 @@ FOUNDATION_EXPORT NSString * const SPSocialDefaultBaseURL;
                completion:(void (^)(SPSocialStatus *_Nullable status, NSError *_Nullable error))completion;
 
 - (void)clearStatusWithCompletion:(void (^)(BOOL success, NSError *_Nullable error))completion;
+
+- (void)setStatusHidden:(BOOL)hidden
+             completion:(void (^)(BOOL statusHidden, NSError *_Nullable error))completion;
 
 - (void)reportNowPlayingTrack:(nullable SPTrack *)track
                     isPlaying:(BOOL)isPlaying

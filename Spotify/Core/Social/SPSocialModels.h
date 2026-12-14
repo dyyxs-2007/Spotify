@@ -33,10 +33,14 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, copy, nullable) NSString *email;
 @property (nonatomic, copy) NSString *nickname;
 @property (nonatomic, copy, nullable) NSString *avatarURL;
+@property (nonatomic, copy, nullable) NSString *bannerURL;
 @property (nonatomic, copy) NSString *bio;
 @property (nonatomic, assign) BOOL online;
 @property (nonatomic, copy, nullable) NSString *lastSeenAt;
 @property (nonatomic, strong, nullable) SPSocialStatus *status;
+@property (nonatomic, assign) BOOL statusHidden;
+@property (nonatomic, assign) BOOL hasSecurityQuestion;
+@property (nonatomic, copy, nullable) NSString *securityQuestion;
 @property (nonatomic, strong, nullable) SPSocialNowPlaying *nowPlaying;
 @property (nonatomic, copy, nullable) NSString *nowPlayingVisibility;
 @property (nonatomic, assign) BOOL incognito;

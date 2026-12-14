@@ -210,6 +210,7 @@ static NSString * const SPPlayerPreloadEnabledDefaultsKey = @"sp_preload_enabled
 }
 
 - (void)pause {
+    [self.systemController clearPendingInterruptionResume];
     if (!self.currentTrack) return;
     if (!self.currentTrackLoadedInEngine) {
         self.loadTicket += 1;
@@ -229,10 +230,14 @@ static NSString * const SPPlayerPreloadEnabledDefaultsKey = @"sp_preload_enabled
 }
 
 - (void)next {
+    [self switchToNextTrackAutoPlay:YES];
+}
+
+- (void)switchToNextTrackAutoPlay:(BOOL)autoPlay {
     if (![self.queue advanceToNextByAutoPlay:NO]) return;
     self.consecutiveFailures = 0;
     self.pendingSeekTime = -1;
-    [self startCurrentTrackWithAutoPlay:YES];
+    [self startCurrentTrackWithAutoPlay:autoPlay];
     [self notify:@selector(playerDidChangeQueue:)];
 }
 
@@ -246,16 +251,21 @@ static NSString * const SPPlayerPreloadEnabledDefaultsKey = @"sp_preload_enabled
 }
 
 - (void)skipToPreviousTrack {
+    [self switchToPreviousTrackAutoPlay:YES];
+}
+
+- (void)switchToPreviousTrackAutoPlay:(BOOL)autoPlay {
     if (![self.queue retreatToPrevious]) return;
     self.consecutiveFailures = 0;
     self.pendingSeekTime = -1;
-    [self startCurrentTrackWithAutoPlay:YES];
+    [self startCurrentTrackWithAutoPlay:autoPlay];
     [self notify:@selector(playerDidChangeQueue:)];
 }
 
 - (void)seekToTime:(NSTimeInterval)time {
     if (!self.currentTrack) return;
     NSTimeInterval target = MIN(MAX(time, 0), MAX(self.duration, 0));
+    [self notifySeekToTime:target];
     if (!self.currentTrackLoadedInEngine) {
         self.pendingSeekTime = target;
         [self notify:@selector(playerDidUpdateProgress:)];
@@ -266,6 +276,16 @@ static NSString * const SPPlayerPreloadEnabledDefaultsKey = @"sp_preload_enabled
     [self.engine seekToTime:target completion:^(BOOL finished) {
         [weakSelf syncNowPlayingInfoForce:YES];
     }];
+}
+
+- (void)notifySeekToTime:(NSTimeInterval)time {
+    [self compactObservers];
+    NSArray *snapshot = [self.observers allObjects];
+    for (id<SPPlayerObserver> observer in snapshot) {
+        if ([observer respondsToSelector:@selector(player:didSeekToTime:)]) {
+            [observer player:self didSeekToTime:time];
+        }
+    }
 }
 
 - (void)toggleShuffle {
@@ -515,6 +535,13 @@ didUpdateCurrentTime:(NSTimeInterval)currentTime
 }
 
 - (void)audioEngineDidFinishPlaying:(id<SPAudioEngine>)engine {
+    SPTrack *finishedTrack = self.currentTrack;
+    if (finishedTrack && self.onTrackDidFinishIntercept && self.onTrackDidFinishIntercept(finishedTrack)) {
+        [self.engine pause];
+        [[SPListeningStatsStore shared] recordPlaybackProgressForTrack:nil isPlaying:NO];
+        [self updateState:SPPlaybackStatePaused];
+        return;
+    }
     SPTrack *nextTrack = [self.queue advanceToNextByAutoPlay:YES];
     if (nextTrack) {
         self.consecutiveFailures = 0;

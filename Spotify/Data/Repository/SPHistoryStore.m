@@ -62,6 +62,44 @@ static const NSUInteger SPHistoryMaxCount = 50;
     if (NSThread.isMainThread) block(); else dispatch_async(dispatch_get_main_queue(), block);
 }
 
+- (BOOL)migrateGuestDataIntoCurrentUserIfNeeded {
+    BOOL imported = NO;
+    @synchronized (self) {
+        [self ensureScopeMatchesCurrentUserLocked];
+        if ([self.activeScopeKey isEqualToString:@"guest"]) return NO;
+        NSString *guestKey = [SPHistoryDefaultsKeyPrefix stringByAppendingString:@"guest"];
+        NSData *guestData = [[NSUserDefaults standardUserDefaults] dataForKey:guestKey];
+        if (!guestData) return NO;
+        id jsonObj = [NSJSONSerialization JSONObjectWithData:guestData options:0 error:nil];
+        if ([jsonObj isKindOfClass:NSArray.class]) {
+            NSArray<SPTrack *> *guestTracks = [NSArray yy_modelArrayWithClass:SPTrack.class json:jsonObj];
+            NSMutableSet<NSString *> *seen = [NSMutableSet set];
+            for (SPTrack *t in self.tracksStorage) if (t.identifier.length > 0) [seen addObject:t.identifier];
+            for (SPTrack *t in guestTracks) {
+                if (t.identifier.length > 0 && ![seen containsObject:t.identifier]) {
+                    [self.tracksStorage addObject:t];
+                    [seen addObject:t.identifier];
+                    imported = YES;
+                }
+            }
+            while (self.tracksStorage.count > SPHistoryMaxCount) {
+                [self.tracksStorage removeLastObject];
+            }
+            if (imported) {
+                [self saveToDefaults];
+            }
+        }
+        [[NSUserDefaults standardUserDefaults] removeObjectForKey:guestKey];
+    }
+    if (imported) {
+        dispatch_block_t block = ^{
+            [[NSNotificationCenter defaultCenter] postNotificationName:SPHistoryDidUpdateNotification object:self];
+        };
+        if (NSThread.isMainThread) block(); else dispatch_async(dispatch_get_main_queue(), block);
+    }
+    return imported;
+}
+
 - (void)authServiceDidChangeUser:(SPAuthService *)authService {
     @synchronized (self) {
         if ([self.activeScopeKey isEqualToString:[self currentScopeKey]]) {

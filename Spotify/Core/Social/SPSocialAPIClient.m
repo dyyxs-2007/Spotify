@@ -446,12 +446,32 @@ static NSString * const SPSocialMigratedCloudKey = @"sp_social_migrated_sealos_v
                     nickname:(nullable NSString *)nickname
                        email:(nullable NSString *)email
                   completion:(void (^)(NSDictionary * _Nullable, NSError * _Nullable))completion {
+    [self registerWithUsername:username
+                      password:password
+                      nickname:nickname
+                         email:email
+              securityQuestion:nil
+                securityAnswer:nil
+                    completion:completion];
+}
+
+- (void)registerWithUsername:(NSString *)username
+                    password:(NSString *)password
+                    nickname:(nullable NSString *)nickname
+                       email:(nullable NSString *)email
+            securityQuestion:(nullable NSString *)securityQuestion
+              securityAnswer:(nullable NSString *)securityAnswer
+                  completion:(void (^)(NSDictionary * _Nullable, NSError * _Nullable))completion {
     NSMutableDictionary *body = [NSMutableDictionary dictionary];
     body[@"username"] = username ?: @"";
     body[@"password"] = password ?: @"";
     body[@"deviceName"] = UIDevice.currentDevice.name ?: @"iOS";
     if (nickname.length > 0) body[@"nickname"] = nickname;
     if (email.length > 0) body[@"email"] = email;
+    if (securityQuestion.length > 0 && securityAnswer.length > 0) {
+        body[@"securityQuestion"] = securityQuestion;
+        body[@"securityAnswer"] = securityAnswer;
+    }
     [self requestMethod:@"POST" path:@"/api/auth/register" query:nil body:body requiresAuth:NO allowRetry:NO completion:completion];
 }
 
@@ -512,19 +532,102 @@ static NSString * const SPSocialMigratedCloudKey = @"sp_social_migrated_sealos_v
     }];
 }
 
+- (void)uploadBannerImageData:(NSData *)imageData
+                     mimeType:(NSString *)mimeType
+                   completion:(void (^)(SPSocialUser * _Nullable, NSError * _Nullable))completion {
+    NSString *b64 = [imageData base64EncodedStringWithOptions:0];
+    NSDictionary *body = @{
+        @"imageBase64": b64 ?: @"",
+        @"mimeType": mimeType.length > 0 ? mimeType : @"image/jpeg",
+    };
+    [self requestMethod:@"POST" path:@"/api/users/me/banner" query:nil body:body requiresAuth:YES allowRetry:YES completion:^(NSDictionary *json, NSError *error) {
+        if (completion) completion(error ? nil : [SPSocialUser fromDictionary:json[@"user"]], error);
+    }];
+}
+
+- (void)deleteBannerWithCompletion:(void (^)(SPSocialUser * _Nullable, NSError * _Nullable))completion {
+    [self requestMethod:@"DELETE" path:@"/api/users/me/banner" query:nil body:nil requiresAuth:YES allowRetry:YES completion:^(NSDictionary *json, NSError *error) {
+        if (completion) completion(error ? nil : [SPSocialUser fromDictionary:json[@"user"]], error);
+    }];
+}
+
+- (void)fetchRecoveryOptionsForAccount:(NSString *)account
+                            completion:(void (^)(BOOL, NSString * _Nullable, BOOL, NSError * _Nullable))completion {
+    [self requestMethod:@"GET"
+                   path:@"/api/auth/recovery-options"
+                  query:@{@"account": account ?: @""}
+                   body:nil
+           requiresAuth:NO
+             allowRetry:NO
+             completion:^(NSDictionary *json, NSError *error) {
+        if (error) {
+            if (completion) completion(NO, nil, NO, error);
+            return;
+        }
+        BOOL hasQ = [json[@"hasSecurityQuestion"] respondsToSelector:@selector(boolValue)] && [json[@"hasSecurityQuestion"] boolValue];
+        NSString *q = [json[@"securityQuestion"] isKindOfClass:NSString.class] ? json[@"securityQuestion"] : nil;
+        BOOL hasCode = [json[@"hasRecoveryCode"] respondsToSelector:@selector(boolValue)] && [json[@"hasRecoveryCode"] boolValue];
+        if (completion) completion(hasQ, q, hasCode, nil);
+    }];
+}
+
+- (void)setSecurityQuestion:(NSString *)question
+                     answer:(NSString *)answer
+            currentPassword:(NSString *)currentPassword
+                 completion:(void (^)(SPSocialUser * _Nullable, NSError * _Nullable))completion {
+    NSDictionary *body = @{
+        @"password": currentPassword ?: @"",
+        @"securityQuestion": question ?: @"",
+        @"securityAnswer": answer ?: @"",
+    };
+    [self requestMethod:@"PUT" path:@"/api/auth/security-question" query:nil body:body requiresAuth:YES allowRetry:YES completion:^(NSDictionary *json, NSError *error) {
+        if (completion) completion(error ? nil : [SPSocialUser fromDictionary:json[@"user"]], error);
+    }];
+}
+
 - (void)resetPasswordWithAccount:(NSString *)account
                     recoveryCode:(NSString *)recoveryCode
                      newPassword:(NSString *)newPassword
                       completion:(void (^)(NSString * _Nullable, NSString * _Nullable, NSError * _Nullable))completion {
-    NSDictionary *body = @{
-        @"account": account ?: @"",
-        @"recoveryCode": recoveryCode ?: @"",
-        @"newPassword": newPassword ?: @"",
-    };
+    [self resetPasswordWithAccount:account
+                    securityAnswer:nil
+                      recoveryCode:recoveryCode
+                       newPassword:newPassword
+                        completion:completion];
+}
+
+- (void)resetPasswordWithAccount:(NSString *)account
+                  securityAnswer:(nullable NSString *)securityAnswer
+                    recoveryCode:(nullable NSString *)recoveryCode
+                     newPassword:(NSString *)newPassword
+                      completion:(void (^)(NSString * _Nullable, NSString * _Nullable, NSError * _Nullable))completion {
+    NSMutableDictionary *body = [NSMutableDictionary dictionary];
+    body[@"account"] = account ?: @"";
+    body[@"newPassword"] = newPassword ?: @"";
+    if (securityAnswer.length > 0) body[@"securityAnswer"] = securityAnswer;
+    if (recoveryCode.length > 0) body[@"recoveryCode"] = recoveryCode;
     [self requestMethod:@"POST" path:@"/api/auth/reset-password" query:nil body:body requiresAuth:NO allowRetry:NO completion:^(NSDictionary *json, NSError *error) {
         NSString *nextCode = [json[@"recoveryCode"] isKindOfClass:NSString.class] ? json[@"recoveryCode"] : nil;
         NSString *msg = [json[@"message"] isKindOfClass:NSString.class] ? json[@"message"] : nil;
         if (completion) completion(nextCode, msg, error);
+    }];
+}
+
+- (void)fetchCloudLibraryWithCompletion:(void (^)(NSDictionary * _Nullable, NSError * _Nullable))completion {
+    [self requestMethod:@"GET" path:@"/api/users/me/library" query:nil body:nil requiresAuth:YES allowRetry:YES completion:^(NSDictionary *json, NSError *error) {
+        NSDictionary *lib = [json[@"library"] isKindOfClass:NSDictionary.class] ? json[@"library"] : nil;
+        if (completion) completion(error ? nil : lib, error);
+    }];
+}
+
+- (void)uploadCloudLibrarySnapshot:(NSDictionary *)snapshot
+                        completion:(void (^ _Nullable)(NSError * _Nullable))completion {
+    if (!snapshot) {
+        if (completion) completion(nil);
+        return;
+    }
+    [self requestMethod:@"PUT" path:@"/api/users/me/library" query:nil body:@{@"library": snapshot} requiresAuth:YES allowRetry:YES completion:^(NSDictionary *json, NSError *error) {
+        if (completion) completion(error);
     }];
 }
 
@@ -641,6 +744,13 @@ static NSString * const SPSocialMigratedCloudKey = @"sp_social_migrated_sealos_v
 - (void)clearStatusWithCompletion:(void (^)(BOOL, NSError * _Nullable))completion {
     [self requestMethod:@"DELETE" path:@"/api/status" query:nil body:nil requiresAuth:YES allowRetry:YES completion:^(NSDictionary *json, NSError *error) {
         if (completion) completion(error == nil, error);
+    }];
+}
+
+- (void)setStatusHidden:(BOOL)hidden completion:(void (^)(BOOL, NSError * _Nullable))completion {
+    [self requestMethod:@"PUT" path:@"/api/status/visibility" query:nil body:@{@"hidden": @(hidden)} requiresAuth:YES allowRetry:YES completion:^(NSDictionary *json, NSError *error) {
+        BOOL val = [json[@"statusHidden"] respondsToSelector:@selector(boolValue)] ? [json[@"statusHidden"] boolValue] : hidden;
+        if (completion) completion(val, error);
     }];
 }
 

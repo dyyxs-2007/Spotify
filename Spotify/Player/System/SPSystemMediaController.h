@@ -17,6 +17,7 @@ NS_ASSUME_NONNULL_BEGIN
 - (instancetype)initWithPlayerService:(SPPlayerService *)playerService;
 
 - (void)activateAudioSession;
+- (void)clearPendingInterruptionResume;
 - (void)updateNowPlayingInfo;
 - (void)clearNowPlayingInfo;
 

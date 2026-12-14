@@ -167,17 +167,176 @@ static NSString * const SPDefaultUserPlaylistId = @"user_pl_default";
     [self saveToDisk];
 }
 
-- (void)saveToDisk {
+- (NSDictionary *)buildPayloadLocked {
     id likedJson = [self.likedStorage yy_modelToJSONObject] ?: @[];
     id playlistsJson = [self.playlistsStorage yy_modelToJSONObject] ?: @[];
     id artistsJson = [self.followedArtistsStorage yy_modelToJSONObject] ?: @[];
 
-    NSDictionary *payload = @{
+    return @{
         @"likedTracks": [likedJson isKindOfClass:NSArray.class] ? likedJson : @[],
         @"userPlaylists": [playlistsJson isKindOfClass:NSArray.class] ? playlistsJson : @[],
         @"followedArtists": [artistsJson isKindOfClass:NSArray.class] ? artistsJson : @[],
         @"savedCollectionIds": self.savedCollectionIdsStorage.allObjects ?: @[],
     };
+}
+
+- (NSDictionary *)exportLibrarySnapshot {
+    @synchronized (self) {
+        [self ensureScopeMatchesCurrentUserLocked];
+        return [self buildPayloadLocked];
+    }
+}
+
+- (BOOL)mergeDictionaryLocked:(NSDictionary *)dict {
+    if (![dict isKindOfClass:NSDictionary.class]) return NO;
+    BOOL changed = NO;
+
+    NSArray<SPTrack *> *incomingLiked = [NSArray yy_modelArrayWithClass:SPTrack.class json:dict[@"likedTracks"]];
+    if (incomingLiked.count > 0) {
+        NSMutableSet<NSString *> *existingIds = [NSMutableSet set];
+        for (SPTrack *t in self.likedStorage) {
+            if (t.identifier.length > 0) [existingIds addObject:t.identifier];
+        }
+        for (SPTrack *t in incomingLiked) {
+            if (t.identifier.length > 0 && ![existingIds containsObject:t.identifier]) {
+                [self.likedStorage addObject:t];
+                [existingIds addObject:t.identifier];
+                changed = YES;
+            }
+        }
+    }
+
+    NSArray<SPPlaylist *> *incomingPlaylists = [NSArray yy_modelArrayWithClass:SPPlaylist.class json:dict[@"userPlaylists"]];
+    if (incomingPlaylists.count > 0) {
+        NSMutableDictionary<NSString *, SPPlaylist *> *byId = [NSMutableDictionary dictionary];
+        for (SPPlaylist *pl in self.playlistsStorage) {
+            if (pl.identifier.length > 0) byId[pl.identifier] = pl;
+        }
+        for (SPPlaylist *pl in incomingPlaylists) {
+            if (pl.identifier.length == 0) continue;
+            // 跳过空的游客默认空歌单，避免重复产生两个「我的收藏歌单」
+            BOOL isStarterEmpty = [pl.identifier hasPrefix:SPDefaultUserPlaylistId] && pl.tracks.count == 0;
+            if (isStarterEmpty) continue;
+            SPPlaylist *existing = byId[pl.identifier];
+            if (!existing) {
+                if ([pl.identifier hasPrefix:SPDefaultUserPlaylistId]) {
+                    // 将有曲目的默认歌单并入当前账号的默认歌单
+                    SPPlaylist *curStarter = nil;
+                    for (SPPlaylist *mine in self.playlistsStorage) {
+                        if ([mine.identifier hasPrefix:SPDefaultUserPlaylistId]) { curStarter = mine; break; }
+                    }
+                    if (curStarter) {
+                        NSMutableSet<NSString *> *tids = [NSMutableSet set];
+                        for (SPTrack *t in curStarter.tracks) if (t.identifier.length > 0) [tids addObject:t.identifier];
+                        NSMutableArray<SPTrack *> *merged = [NSMutableArray arrayWithArray:curStarter.tracks ?: @[]];
+                        for (SPTrack *t in pl.tracks) {
+                            if (t.identifier.length > 0 && ![tids containsObject:t.identifier]) {
+                                [merged addObject:t];
+                                [tids addObject:t.identifier];
+                                changed = YES;
+                            }
+                        }
+                        curStarter.tracks = merged;
+                        if (curStarter.coverURL.length == 0 && pl.coverURL.length > 0) curStarter.coverURL = pl.coverURL;
+                        continue;
+                    }
+                }
+                [self.playlistsStorage insertObject:pl atIndex:0];
+                byId[pl.identifier] = pl;
+                changed = YES;
+            } else if (pl.tracks.count > 0) {
+                NSMutableSet<NSString *> *tids = [NSMutableSet set];
+                for (SPTrack *t in existing.tracks) if (t.identifier.length > 0) [tids addObject:t.identifier];
+                NSMutableArray<SPTrack *> *merged = [NSMutableArray arrayWithArray:existing.tracks ?: @[]];
+                for (SPTrack *t in pl.tracks) {
+                    if (t.identifier.length > 0 && ![tids containsObject:t.identifier]) {
+                        [merged addObject:t];
+                        [tids addObject:t.identifier];
+                        changed = YES;
+                    }
+                }
+                existing.tracks = merged;
+            }
+        }
+    }
+
+    NSArray<SPArtist *> *incomingArtists = [NSArray yy_modelArrayWithClass:SPArtist.class json:dict[@"followedArtists"]];
+    if (incomingArtists.count > 0) {
+        NSMutableSet<NSString *> *aids = [NSMutableSet set];
+        for (SPArtist *a in self.followedArtistsStorage) if (a.identifier.length > 0) [aids addObject:a.identifier];
+        for (SPArtist *a in incomingArtists) {
+            if (a.identifier.length > 0 && ![aids containsObject:a.identifier]) {
+                [self.followedArtistsStorage addObject:a];
+                [aids addObject:a.identifier];
+                changed = YES;
+            }
+        }
+    }
+
+    NSArray *incomingSaved = [dict[@"savedCollectionIds"] isKindOfClass:NSArray.class] ? dict[@"savedCollectionIds"] : nil;
+    for (id item in incomingSaved) {
+        if ([item isKindOfClass:NSString.class] && ![self.savedCollectionIdsStorage containsObject:item]) {
+            [self.savedCollectionIdsStorage addObject:item];
+            changed = YES;
+        }
+    }
+
+    return changed;
+}
+
+- (BOOL)migrateGuestAndLegacyDataIntoCurrentUserIfNeeded {
+    BOOL imported = NO;
+    @synchronized (self) {
+        [self ensureScopeMatchesCurrentUserLocked];
+        if ([self.activeScopeKey isEqualToString:@"guest"]) return NO;
+
+        NSFileManager *fm = [NSFileManager defaultManager];
+        NSString *docs = NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, YES).firstObject;
+        NSArray<NSString *> *sources = @[
+            [self storageFilePathForScopeKey:@"guest"],
+            [docs stringByAppendingPathComponent:SPLibraryLegacyFileName],
+        ];
+        for (NSString *srcPath in sources) {
+            NSData *data = [NSData dataWithContentsOfFile:srcPath];
+            if (data.length == 0) continue;
+            id json = [NSJSONSerialization JSONObjectWithData:data options:0 error:nil];
+            if ([json isKindOfClass:NSDictionary.class]) {
+                if ([self mergeDictionaryLocked:(NSDictionary *)json]) {
+                    imported = YES;
+                }
+            }
+            // 迁移完成后移除游客/旧版副本，防止泄露到后续切换的其他账号
+            [fm removeItemAtPath:srcPath error:nil];
+        }
+        if (imported) {
+            [self saveToDisk];
+        }
+    }
+    if (imported) {
+        [self postDidUpdate];
+    }
+    return imported;
+}
+
+- (BOOL)mergeCloudLibrarySnapshot:(nullable NSDictionary *)snapshot {
+    if (![snapshot isKindOfClass:NSDictionary.class]) return NO;
+    BOOL changed = NO;
+    @synchronized (self) {
+        [self ensureScopeMatchesCurrentUserLocked];
+        if ([self.activeScopeKey isEqualToString:@"guest"]) return NO;
+        changed = [self mergeDictionaryLocked:snapshot];
+        if (changed) {
+            [self saveToDisk];
+        }
+    }
+    if (changed) {
+        [self postDidUpdate];
+    }
+    return changed;
+}
+
+- (void)saveToDisk {
+    NSDictionary *payload = [self buildPayloadLocked];
     NSData *data = [NSJSONSerialization dataWithJSONObject:payload options:0 error:nil];
     if (data) {
         [data writeToFile:[self storageFilePath] atomically:YES];

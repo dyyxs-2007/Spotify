@@ -111,6 +111,47 @@ static NSString * const SPListeningStatsDefaultsKeyPrefix = @"com.dyyxs.spotify.
     [self postUpdateNotification];
 }
 
+- (BOOL)migrateGuestDataIntoCurrentUserIfNeeded {
+    __block BOOL imported = NO;
+    @synchronized (self) {
+        [self ensureScopeMatchesCurrentUserLocked];
+        if ([self.activeScopeKey isEqualToString:@"guest"]) return NO;
+        NSString *guestKey = [SPListeningStatsDefaultsKeyPrefix stringByAppendingString:@"guest"];
+        NSData *guestData = [[NSUserDefaults standardUserDefaults] dataForKey:guestKey];
+        if (!guestData) return NO;
+        NSDictionary *root = [NSJSONSerialization JSONObjectWithData:guestData options:0 error:nil];
+        if ([root isKindOfClass:NSDictionary.class]) {
+            void (^mergeBucketMap)(NSDictionary *, NSMutableDictionary *) = ^(NSDictionary *src, NSMutableDictionary *dst) {
+                if (![src isKindOfClass:NSDictionary.class]) return;
+                [src enumerateKeysAndObjectsUsingBlock:^(id key, id obj, BOOL *stop) {
+                    if (![key isKindOfClass:NSString.class] || ![obj isKindOfClass:NSDictionary.class]) return;
+                    NSDictionary *inc = (NSDictionary *)obj;
+                    NSMutableDictionary *cur = dst[key];
+                    if (!cur) {
+                        dst[key] = [inc mutableCopy];
+                    } else {
+                        cur[@"sec"] = @([cur[@"sec"] doubleValue] + [inc[@"sec"] doubleValue]);
+                        cur[@"plays"] = @([cur[@"plays"] unsignedIntegerValue] + [inc[@"plays"] unsignedIntegerValue]);
+                    }
+                    imported = YES;
+                }];
+            };
+            mergeBucketMap(root[@"daily"], self.dailyBuckets);
+            mergeBucketMap(root[@"hourly"], self.hourlyBuckets);
+            mergeBucketMap(root[@"tracks"], self.trackBuckets);
+            mergeBucketMap(root[@"artists"], self.artistBuckets);
+            if (imported) {
+                [self saveToDefaultsLocked];
+            }
+        }
+        [[NSUserDefaults standardUserDefaults] removeObjectForKey:guestKey];
+    }
+    if (imported) {
+        [self postUpdateNotification];
+    }
+    return imported;
+}
+
 - (void)authServiceDidChangeUser:(SPAuthService *)authService {
     @synchronized (self) {
         if ([self.activeScopeKey isEqualToString:[self currentScopeKey]]) {

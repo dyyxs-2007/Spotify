@@ -50,8 +50,11 @@
 #import "SPUserProfileViewController.h"
 #import "SPRoomsLobbyViewController.h"
 #import "SPChatViewController.h"
+#import "SPConversationsViewController.h"
 #import "SPListenRoomViewController.h"
+#import "SPRoomSongPickerSheet.h"
 #import "SPStatusEditorSheet.h"
+#import "SPAudioRouteHelper.h"
 #import "SPPlayerService.h"
 #import "SPPlaylist.h"
 #import "SPToast.h"
@@ -456,7 +459,10 @@ static CGFloat SPDockScrimBottomLuminance(SPRootViewController *rootVC) {
                     if (player.isShuffleEnabled) [player toggleShuffle];
                     [player playTracks:orderedPlayable startIndex:0 contextTitle:playlist.name];
 
-                    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(2.2 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+                    [self pollOnMainWithInterval:0.25 maxAttempts:24 condition:^BOOL{
+                        return [[SPAudioCacheManager shared] hasCachedTrack:track1]
+                            && [[SPHistoryStore shared].recentTracks.firstObject isEqual:track0];
+                    } completion:^{
                         NSUInteger playsBeforeReplayTap = [[SPListeningStatsStore shared] currentSnapshot].totalPlayCount;
                         [player playTracks:orderedPlayable startIndex:0 contextTitle:playlist.name];
                         BOOL replayTapDeduped = ([[SPListeningStatsStore shared] currentSnapshot].totalPlayCount == playsBeforeReplayTap);
@@ -522,7 +528,7 @@ static CGFloat SPDockScrimBottomLuminance(SPRootViewController *rootVC) {
                                 }];
                             }];
                         });
-                    });
+                    }];
                 });
             });
         }];
@@ -585,6 +591,24 @@ static CGFloat SPDockScrimBottomLuminance(SPRootViewController *rootVC) {
                     sampleTrack:(SPTrack *)sampleTrack
                     assertCheck:(void (^)(BOOL, NSString *))assertCheck
                      completion:(void (^)(void))completion {
+    NSString *savedSocialBase = [SPSocialAPIClient baseURLString];
+    [SPSocialAPIClient setBaseURLString:@"http://127.0.0.1:3100"];
+    void (^finishAndRestore)(void) = ^{
+        [SPSocialAPIClient setBaseURLString:savedSocialBase];
+        if (completion) completion();
+    };
+
+    // 额外验证 #4 精简 Cookie 压缩与 #12 音频路由检测
+    NSString *bloatCookie = @"MUSIC_A=abc123; Max-Age=2147483647; Expires=Fri, 14 Dec 2035 00:00:00 GMT; Path=/;; NMTID=xyz789; Expires=Fri, 14 Dec 2035 00:00:00 GMT; Path=/;; __csrf=tok111; Path=/";
+    NSString *compactCookie = [SPNeteaseSession compactCookieStringFromRaw:bloatCookie];
+    assertCheck(compactCookie.length > 0 && compactCookie.length < 80
+                && [compactCookie containsString:@"MUSIC_A=abc123"]
+                && [compactCookie containsString:@"NMTID=xyz789"]
+                && ![compactCookie containsString:@"Expires="],
+                @"网易云冗长 Set-Cookie 自动精简为紧凑认证字段 (#4)");
+    assertCheck([SPAudioRouteHelper currentOutputName].length > 0 && [SPAudioRouteHelper currentOutputSymbolName].length > 0,
+                @"音频输出路由实时检测返回有效设备名与图标 (#12)");
+
     SPAuthService *auth = [SPAuthService shared];
     auth.provider = [SPCloudAuthProvider new];
     SPSocialAPIClient *api = [SPSocialAPIClient shared];
@@ -600,7 +624,7 @@ static CGFloat SPDockScrimBottomLuminance(SPRootViewController *rootVC) {
         NSString *bobAccess = bobJson[@"accessToken"];
         assertCheck(!bobErr && bobId.length > 0 && bobAccess.length > 0, @"云端社交后端注册测试账号 Bob 成功");
         if (bobErr || bobId.length == 0) {
-            if (completion) completion();
+            finishAndRestore();
             return;
         }
         api.accessToken = bobAccess;
@@ -615,7 +639,7 @@ static CGFloat SPDockScrimBottomLuminance(SPRootViewController *rootVC) {
                     assertCheck(!aliceErr && aliceSPUser != nil && mgr.isCloudSessionActive,
                                 @"SPCloudAuthProvider 注册登录并激活 SPSocialManager + SQLite 会话");
                     if (aliceErr || !aliceSPUser) {
-                        if (completion) completion();
+                        finishAndRestore();
                         return;
                     }
                     NSString *aliceId = aliceSPUser.userId;
@@ -651,7 +675,7 @@ static CGFloat SPDockScrimBottomLuminance(SPRootViewController *rootVC) {
                                         [api openConversationWithPeerId:bobId completion:^(SPSocialConversation *conv, NSError *convErr) {
                                             assertCheck(!convErr && conv.conversationId.length > 0, @"与互关好友建立私聊会话成功");
                                             if (!conv) {
-                                                if (completion) completion();
+                                                finishAndRestore();
                                                 return;
                                             }
                                             [api sendMessageToConversationId:conv.conversationId
@@ -689,6 +713,25 @@ static CGFloat SPDockScrimBottomLuminance(SPRootViewController *rootVC) {
                                                                                 && weakMgr.meProfile.incognito,
                                                                                 @"个人主页播放可见范围与隐身听歌设置实时生效不回弹");
 
+                                                                    // 验证 #7 隐藏个人状态开关实时生效
+                                                                    [weakMgr setStatusHidden:YES completion:^(NSError *hideErr) {
+                                                                        assertCheck(!hideErr && weakMgr.statusHidden && weakMgr.meProfile.statusHidden,
+                                                                                    @"隐藏个人状态设置同步成功 (#7)");
+                                                                        [weakMgr setStatusHidden:NO completion:nil];
+                                                                    }];
+
+                                                                    // 让 Bob 发一条未读消息给 Alice，便于截图核验私聊列表未读胶囊 (#14)
+                                                                    api.accessToken = bobAccess;
+                                                                    [api sendMessageToConversationId:conv.conversationId
+                                                                                         clientMsgId:NSUUID.UUID.UUIDString
+                                                                                                type:@"text"
+                                                                                                body:@"刚发的新消息，看看未读角标"
+                                                                                             payload:nil
+                                                                                          completion:^(SPSocialMessage *bm, NSError *be) {
+                                                                        api.accessToken = aliceAccess;
+                                                                        [weakMgr refreshConversations:nil];
+                                                                    }];
+
                                                                     // 捕获核心社交界面截图供视觉审查
                                                                     UIWindow *win = [SceneDelegate shared].window ?: rootVC.view.window;
                                                                     SPRootViewController *activeRoot = [win.rootViewController isKindOfClass:SPRootViewController.class]
@@ -702,53 +745,61 @@ static CGFloat SPDockScrimBottomLuminance(SPRootViewController *rootVC) {
                                                                         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.65 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
                                                                             [self captureWindow:win named:@"snap_room_dark.png"];
 
-                                                                            // 截图 2: 一起听房间（浅色模式对比审查）
-                                                                            UIUserInterfaceStyle savedStyle = SPTheme.interfaceStyle;
-                                                                            [SPTheme applyInterfaceStyle:UIUserInterfaceStyleLight animated:NO];
-                                                                            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.25 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-                                                                                [self captureWindow:win named:@"snap_room_light.png"];
-                                                                                [SPTheme applyInterfaceStyle:savedStyle animated:NO];
+                                                                            // 截图 2: 一体化单页点歌面板 (#5)
+                                                                            [SPRoomSongPickerSheet presentFromViewController:roomVC];
+                                                                            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.35 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+                                                                                [self captureWindow:win named:@"snap_room_picker.png"];
+                                                                                [roomVC dismissViewControllerAnimated:NO completion:^{
+                                                                                    // 截图 3: 一起听房间（浅色模式对比审查）
+                                                                                    UIUserInterfaceStyle savedStyle = SPTheme.interfaceStyle;
+                                                                                    [SPTheme applyInterfaceStyle:UIUserInterfaceStyleLight animated:NO];
+                                                                                    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.25 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+                                                                                        [self captureWindow:win named:@"snap_room_light.png"];
+                                                                                        [SPTheme applyInterfaceStyle:savedStyle animated:NO];
 
-                                                                                // 截图 3: 一起听大厅（星海氛围 + 活跃房间微光胶囊）
-                                                                                SPRoomsLobbyViewController *lobbyVC = [SPRoomsLobbyViewController new];
-                                                                                [nav pushViewController:lobbyVC animated:NO];
-                                                                                dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.35 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-                                                                                    [self captureWindow:win named:@"snap_lobby_ocean.png"];
-
-                                                                                    // 截图 4: 优化后的私聊页（午夜靛蓝气泡）
-                                                                                    SPChatViewController *chatVC = [[SPChatViewController alloc] initWithConversation:conv];
-                                                                                    [nav pushViewController:chatVC animated:NO];
-                                                                                    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.40 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-                                                                                        [self captureWindow:win named:@"snap_chat_polished.png"];
-
-                                                                                        // 截图 5: 暮紫氛围个人主页
-                                                                                        SPUserProfileViewController *profileVC = [[SPUserProfileViewController alloc] initWithUserId:nil];
-                                                                                        [nav pushViewController:profileVC animated:NO];
+                                                                                        // 截图 4: 首页悬浮「同听中」返回条 (#10)
+                                                                                        [nav popToRootViewControllerAnimated:NO];
                                                                                         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.35 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-                                                                                            [self captureWindow:win named:@"snap_profile_twilight.png"];
+                                                                                            [self captureWindow:win named:@"snap_home_room_banner.png"];
 
-                                                                                            // 截图 6: 好友与动态页（克制黑白胶囊 + 清晰播放条）
-                                                                                            SPFriendsHubViewController *friendsVC = [SPFriendsHubViewController new];
-                                                                                            [nav pushViewController:friendsVC animated:NO];
+                                                                                            // 截图 5: 私聊会话列表未读胶囊 (#14)
+                                                                                            SPConversationsViewController *convsVC = [SPConversationsViewController new];
+                                                                                            [nav pushViewController:convsVC animated:NO];
                                                                                             dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.35 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-                                                                                                [self captureWindow:win named:@"snap_friends_hub.png"];
+                                                                                                [self captureWindow:win named:@"snap_conversations_unread.png"];
 
-                                                                                                // 截图 7: 社交登录态侧边抽屉（主色绿 + 同听中星海蓝微标）
-                                                                                                [nav popToRootViewControllerAnimated:NO];
-                                                                                                [activeRoot openSideDrawer];
-                                                                                                dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.40 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-                                                                                                    [self captureWindow:win named:@"snap_drawer_social.png"];
-                                                                                                    [activeRoot closeSideDrawerAnimated:NO completion:nil];
-                                                                                                    [weakMgr leaveActiveRoomWithCompletion:^{
-                                                                                                        assertCheck(weakMgr.activeRoom == nil, @"离开一起听房间并自动清理状态成功");
-                                                                                                        [[SPPlayerService shared] pause];
-                                                                                                        if (completion) completion();
-                                                                                                    }];
+                                                                                                // 截图 6: 个人主页（新顶部背景按钮 + 精简展示与隐私单行入口 #7/#8/#9）
+                                                                                                SPUserProfileViewController *profileVC = [[SPUserProfileViewController alloc] initWithUserId:nil];
+                                                                                                [nav pushViewController:profileVC animated:NO];
+                                                                                                dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.35 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+                                                                                                    [self captureWindow:win named:@"snap_profile_twilight.png"];
+
+                                                                                                    // 截图 7: 好友动态 vs 互关好友紧凑列表 (#6)
+                                                                                                    SPFriendsHubViewController *friendsActVC = [SPFriendsHubViewController new];
+                                                                                                    friendsActVC.initialTab = 0;
+                                                                                                    [nav pushViewController:friendsActVC animated:NO];
+                                                                                                    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.30 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+                                                                                                        [self captureWindow:win named:@"snap_friends_hub.png"];
+
+                                                                                                        SPFriendsHubViewController *friendsCompactVC = [SPFriendsHubViewController new];
+                                                                                                        friendsCompactVC.initialTab = 1;
+                                                                                                        [nav pushViewController:friendsCompactVC animated:NO];
+                                                                                                        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.30 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+                                                                                                            [self captureWindow:win named:@"snap_friends_compact.png"];
+
+                                                                                                            [nav popToRootViewControllerAnimated:NO];
+                                                                                                            [weakMgr leaveActiveRoomWithCompletion:^{
+                                                                                                                assertCheck(weakMgr.activeRoom == nil, @"离开一起听房间并自动清理状态成功");
+                                                                                                                [[SPPlayerService shared] pause];
+                                                                                                                finishAndRestore();
+                                                                                                            }];
+                                                                                                        });
+                                                                                                    });
                                                                                                 });
                                                                                             });
                                                                                         });
                                                                                     });
-                                                                                });
+                                                                                }];
                                                                             });
                                                                         });
                                                                     }];

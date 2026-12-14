@@ -1092,39 +1092,69 @@
             if (completion) completion(nil, [NSError errorWithDomain:SPMusicErrorDomain code:SPMusicErrorNetwork userInfo:@{NSLocalizedDescriptionKey: @"数据源已切换"}]);
             return;
         }
-        [strongSelf.client GET:@"/song/url/v1"
-                    parameters:@{@"id": track.identifier, @"level": @"standard"}
-                        cookie:cookie
-                   bypassCache:YES
-                    completion:^(NSDictionary *json, NSError *error) {
-            __strong typeof(weakSelf) innerSelf = weakSelf;
-            if (!innerSelf) {
-                if (completion) completion(nil, [NSError errorWithDomain:SPMusicErrorDomain code:SPMusicErrorNetwork userInfo:@{NSLocalizedDescriptionKey: @"数据源已切换"}]);
-                return;
-            }
-            NSURL *resolved = [innerSelf extractURLFromSongURLPayload:json];
-            if (resolved) {
-                completion(resolved, nil);
-                return;
-            }
-            // 兜底请求旧版 /song/url
-            [innerSelf.client GET:@"/song/url"
-                       parameters:@{@"id": track.identifier, @"br": @320000}
-                           cookie:cookie
-                      bypassCache:YES
-                       completion:^(NSDictionary *fallbackJson, NSError *fallbackErr) {
-                __strong typeof(weakSelf) finalSelf = weakSelf;
-                NSURL *fallbackURL = [finalSelf extractURLFromSongURLPayload:fallbackJson];
-                if (fallbackURL) {
-                    completion(fallbackURL, nil);
+        [strongSelf requestPlayURLForTrack:track cookie:cookie allowAnonRefresh:YES completion:completion];
+    }];
+}
+
+- (void)requestPlayURLForTrack:(SPTrack *)track
+                        cookie:(nullable NSString *)cookie
+              allowAnonRefresh:(BOOL)allowAnonRefresh
+                    completion:(void (^)(NSURL *, NSError *))completion {
+    __weak typeof(self) weakSelf = self;
+    // 使用 POST 携带紧凑 Cookie，避免 GET URL 超长被代理/网关截断导致 0 秒无法播放
+    [self.client POST:@"/song/url/v1"
+           parameters:@{@"id": track.identifier, @"level": @"standard"}
+               cookie:cookie
+           completion:^(NSDictionary *json, NSError *error) {
+        __strong typeof(weakSelf) innerSelf = weakSelf;
+        if (!innerSelf) {
+            if (completion) completion(nil, [NSError errorWithDomain:SPMusicErrorDomain code:SPMusicErrorNetwork userInfo:@{NSLocalizedDescriptionKey: @"数据源已切换"}]);
+            return;
+        }
+        NSURL *resolved = [innerSelf extractURLFromSongURLPayload:json];
+        if (resolved) {
+            completion(resolved, nil);
+            return;
+        }
+        // 匿名态首次拿不到 URL（例如匿名 Cookie 失效或尚未成功初始化）时自动刷新一次匿名 Cookie 再试
+        if (allowAnonRefresh && [SPNeteaseSession shared].userCookie.length == 0) {
+            [[SPNeteaseSession shared] refreshAnonymousCookieWithClient:innerSelf.client completion:^(NSString *freshCookie) {
+                __strong typeof(weakSelf) retrySelf = weakSelf;
+                if (!retrySelf) return;
+                if (freshCookie.length > 0 && ![freshCookie isEqualToString:(cookie ?: @"")]) {
+                    [retrySelf requestPlayURLForTrack:track cookie:freshCookie allowAnonRefresh:NO completion:completion];
                 } else {
-                    NSError *outErr = finalSelf
-                        ? [finalSelf musicErrorFrom:(fallbackErr ?: error) fallbackCode:SPMusicErrorNoCopyright fallbackMessage:@"该歌曲暂无播放版权"]
-                        : [NSError errorWithDomain:SPMusicErrorDomain code:SPMusicErrorNoCopyright userInfo:@{NSLocalizedDescriptionKey: @"该歌曲暂无播放版权"}];
-                    completion(nil, outErr);
+                    [retrySelf fallbackLegacySongURLForTrack:track cookie:(freshCookie ?: cookie) primaryError:error completion:completion];
                 }
             }];
-        }];
+            return;
+        }
+        [innerSelf fallbackLegacySongURLForTrack:track cookie:cookie primaryError:error completion:completion];
+    }];
+}
+
+- (void)fallbackLegacySongURLForTrack:(SPTrack *)track
+                               cookie:(nullable NSString *)cookie
+                         primaryError:(nullable NSError *)primaryError
+                           completion:(void (^)(NSURL *, NSError *))completion {
+    __weak typeof(self) weakSelf = self;
+    [self.client POST:@"/song/url"
+           parameters:@{@"id": track.identifier, @"br": @320000}
+               cookie:cookie
+           completion:^(NSDictionary *fallbackJson, NSError *fallbackErr) {
+        __strong typeof(weakSelf) finalSelf = weakSelf;
+        NSURL *fallbackURL = [finalSelf extractURLFromSongURLPayload:fallbackJson];
+        if (fallbackURL) {
+            completion(fallbackURL, nil);
+        } else {
+            NSString *tip = ([SPNeteaseSession shared].userCookie.length == 0)
+                ? @"该歌曲版权受限（可在设置扫码登录网易云解锁完整曲库）"
+                : @"该歌曲暂无播放版权";
+            NSError *outErr = finalSelf
+                ? [finalSelf musicErrorFrom:(fallbackErr ?: primaryError) fallbackCode:SPMusicErrorNoCopyright fallbackMessage:tip]
+                : [NSError errorWithDomain:SPMusicErrorDomain code:SPMusicErrorNoCopyright userInfo:@{NSLocalizedDescriptionKey: tip}];
+            completion(nil, outErr);
+        }
     }];
 }
 

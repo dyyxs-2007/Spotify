@@ -1048,6 +1048,16 @@ typedef NS_ENUM(NSInteger, SPSettingsSheetMode) {
         logoutRow.action = ^{ [weakSelf confirmLogout]; };
 
         if ([SPSocialManager shared].isCloudSessionActive) {
+            SPSocialUser *me = [SPSocialManager shared].meProfile;
+            SPSettingsRow *secQRow = [SPSettingsRow rowWithIcon:@"shield.lefthalf.filled"
+                                                      iconColor:SPTheme.socialVioletColor
+                                                          title:@"密保问题（找回密码）"
+                                                       subtitle:(me.hasSecurityQuestion && me.securityQuestion.length > 0
+                                                                 ? [NSString stringWithFormat:@"已设置：%@", me.securityQuestion]
+                                                                 : @"未设置 · 配置后忘记密码可直接回答找回")];
+            secQRow.accessoryType = SPSettingsAccessoryTypeDisclosure;
+            secQRow.action = ^{ [weakSelf promptConfigureSecurityQuestion]; };
+
             SPSettingsRow *chgPwdRow = [SPSettingsRow rowWithIcon:@"lock.rotation"
                                                         iconColor:[UIColor sp_colorWithHex:0x38BDF8]
                                                             title:@"修改登录密码"
@@ -1057,12 +1067,12 @@ typedef NS_ENUM(NSInteger, SPSettingsSheetMode) {
 
             SPSettingsRow *recoveryRow = [SPSettingsRow rowWithIcon:@"key.viewfinder"
                                                           iconColor:[UIColor sp_colorWithHex:0xF59E0B]
-                                                              title:@"生成新的账户恢复码"
-                                                           subtitle:@"忘记密码时用于重置密码，请妥善保存"];
+                                                              title:@"备用账户恢复码"
+                                                           subtitle:@"仅在未设置密保问题时作为备用找回方式"];
             recoveryRow.accessoryType = SPSettingsAccessoryTypeDisclosure;
             recoveryRow.action = ^{ [weakSelf promptRegenerateRecoveryCode]; };
 
-            secAuth.rows = @[profileRow, chgPwdRow, recoveryRow, logoutRow];
+            secAuth.rows = @[profileRow, secQRow, chgPwdRow, recoveryRow, logoutRow];
         } else {
             secAuth.rows = @[profileRow, logoutRow];
         }
@@ -1380,6 +1390,68 @@ typedef NS_ENUM(NSInteger, SPSettingsSheetMode) {
         [SPToast showMessage:[NSString stringWithFormat:@"社交服务地址已更新：%@", resolved]];
     }];
     [self presentSheet:sheet];
+}
+
+- (void)promptConfigureSecurityQuestion {
+    [SPHaptics light];
+    NSArray<NSString *> *presets = @[
+        @"我最喜欢的歌手或乐队是？",
+        @"我最喜欢的一首歌是？",
+        @"我最喜欢的城市是？",
+        @"我的第一只宠物叫什么？",
+    ];
+    __weak typeof(self) weakSelf = self;
+    NSString *currentQ = [SPSocialManager shared].meProfile.securityQuestion;
+    NSMutableArray<SPBottomSheetOption *> *opts = [NSMutableArray array];
+    for (NSString *q in presets) {
+        [opts addObject:[SPBottomSheetOption optionWithIcon:@"shield.lefthalf.filled"
+                                                  iconColor:SPTheme.socialVioletColor
+                                                      title:q
+                                                   subtitle:nil
+                                                   selected:[currentQ isEqualToString:q]
+                                                     action:^{
+            [weakSelf promptSecurityQuestionAnswerForQuestion:q];
+        }]];
+    }
+    SPBottomSheetController *picker = [SPBottomSheetController optionsSheetWithTitle:@"设置密保问题"
+                                                                            subtitle:@"选择一个你最容易记住的问题，忘记密码时无需恢复码即可重置"
+                                                                          headerIcon:@"shield.lefthalf.filled"
+                                                                     headerIconColor:SPTheme.socialVioletColor
+                                                                             options:opts];
+    [picker presentFrom:self];
+}
+
+- (void)promptSecurityQuestionAnswerForQuestion:(NSString *)question {
+    SPBottomSheetField *pwdF = [SPBottomSheetField fieldWithLabel:@"当前登录密码" initialText:nil placeholder:@"验证你的账号身份"];
+    pwdF.secureTextEntry = YES;
+    SPBottomSheetField *ansF = [SPBottomSheetField fieldWithLabel:@"密保答案" initialText:nil placeholder:@"输入密保答案（不区分大小写）"];
+
+    __weak typeof(self) weakSelf = self;
+    SPBottomSheetController *sheet = [SPBottomSheetController formSheetWithTitle:@"填写密保答案"
+                                                                        subtitle:[NSString stringWithFormat:@"问题：%@", question]
+                                                                      headerIcon:@"shield.lefthalf.filled"
+                                                                 headerIconColor:SPTheme.socialVioletColor
+                                                                          fields:@[pwdF, ansF]
+                                                                    primaryTitle:@"保存密保"
+                                                                        onSubmit:^(NSArray<NSString *> *values, NSInteger segIdx) {
+        NSString *pwd = values[0] ?: @"";
+        NSString *ans = [values[1] stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+        if (pwd.length == 0 || ans.length == 0) {
+            [SPToast showMessage:@"请填写当前密码与密保答案"];
+            return;
+        }
+        [[SPSocialAPIClient shared] setSecurityQuestion:question answer:ans currentPassword:pwd completion:^(SPSocialUser *updated, NSError *err) {
+            if (err) {
+                [SPToast showMessage:err.localizedDescription ?: @"设置密保失败"];
+                return;
+            }
+            [[SPSocialManager shared] refreshProfileAndCounts:^(SPSocialUser *me) {
+                [weakSelf rebuildSections];
+            }];
+            [SPToast showMessage:@"密保问题设置成功"];
+        }];
+    }];
+    [sheet presentFrom:self];
 }
 
 - (void)promptChangePassword {

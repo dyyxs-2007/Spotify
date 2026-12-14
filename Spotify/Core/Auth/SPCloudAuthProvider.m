@@ -8,8 +8,15 @@
 
 static NSErrorDomain const SPCloudAuthErrorDomain = @"com.dyyxs.spotify.auth.cloud";
 static NSString *SPLastIssuedRecoveryCode = nil;
+static NSString *SPPendingSecurityQuestion = nil;
+static NSString *SPPendingSecurityAnswer = nil;
 
 @implementation SPCloudAuthProvider
+
++ (void)setPendingSecurityQuestion:(nullable NSString *)question answer:(nullable NSString *)answer {
+    SPPendingSecurityQuestion = [question copy];
+    SPPendingSecurityAnswer = [answer copy];
+}
 
 + (nullable NSString *)consumeLastIssuedRecoveryCode {
     NSString *code = SPLastIssuedRecoveryCode;
@@ -75,11 +82,18 @@ static NSString *SPLastIssuedRecoveryCode = nil;
         username = cleaned.length >= 3 ? cleaned : [NSString stringWithFormat:@"u_%@", cleaned];
     }
 
+    NSString *secQ = SPPendingSecurityQuestion;
+    NSString *secA = SPPendingSecurityAnswer;
+    SPPendingSecurityQuestion = nil;
+    SPPendingSecurityAnswer = nil;
+
     __weak typeof(self) weakSelf = self;
     [[SPSocialAPIClient shared] registerWithUsername:username
                                             password:password
                                             nickname:nickname
                                                email:email
+                                    securityQuestion:secQ
+                                      securityAnswer:secA
                                           completion:^(NSDictionary *json, NSError *error) {
         if (error || !json) {
             if (completion) completion(nil, error ?: [weakSelf errorWithMessage:@"注册失败" code:-203]);

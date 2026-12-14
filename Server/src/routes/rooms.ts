@@ -112,10 +112,30 @@ async function fetchFullRoom(roomId: string) {
 
   const nowMs = Date.now();
   const startedAtServerMs = room.started_at_server_ms ? Number(room.started_at_server_ms) : null;
-  const computedPositionMs =
-    room.is_playing && startedAtServerMs !== null
-      ? Math.max(0, nowMs - startedAtServerMs)
-      : Number(room.paused_position_ms || 0);
+  let effectiveIsPlaying = room.is_playing;
+  let effectiveStartedAt = startedAtServerMs;
+  let effectivePausedMs = Number(room.paused_position_ms || 0);
+  let computedPositionMs =
+    effectiveIsPlaying && effectiveStartedAt !== null
+      ? Math.max(0, nowMs - effectiveStartedAt)
+      : effectivePausedMs;
+
+  // Prevent stale rooms whose song finished long ago from endlessly reporting isPlaying = true
+  const trackDurationMs =
+    room.current_track && room.current_track.duration && room.current_track.duration > 0
+      ? Math.round(room.current_track.duration * 1000)
+      : 0;
+  if (effectiveIsPlaying && trackDurationMs > 0 && computedPositionMs >= trackDurationMs + 2500) {
+    effectiveIsPlaying = false;
+    effectiveStartedAt = null;
+    effectivePausedMs = trackDurationMs;
+    computedPositionMs = trackDurationMs;
+    void query(
+      `UPDATE rooms SET is_playing = FALSE, paused_position_ms = $1, started_at_server_ms = NULL, updated_at = NOW()
+       WHERE id = $2 AND version = $3`,
+      [trackDurationMs, room.id, room.version],
+    ).catch(() => {});
+  }
 
   return {
     id: room.id,
@@ -126,10 +146,10 @@ async function fetchFullRoom(roomId: string) {
     controlMode: room.control_mode,
     inviteCode: room.invite_code,
     currentTrack: room.current_track || null,
-    startedAtServerMs,
-    pausedPositionMs: Number(room.paused_position_ms || 0),
+    startedAtServerMs: effectiveStartedAt,
+    pausedPositionMs: effectivePausedMs,
     computedPositionMs,
-    isPlaying: room.is_playing,
+    isPlaying: effectiveIsPlaying,
     version: room.version,
     closed: Boolean(room.closed_at),
     serverTimeMs: nowMs,

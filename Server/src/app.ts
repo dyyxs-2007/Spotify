@@ -15,6 +15,7 @@ export async function buildApp(options?: { logger?: boolean; disableRateLimit?: 
   const app = Fastify({
     logger: options?.logger ?? false,
     trustProxy: true,
+    bodyLimit: 2 * 1024 * 1024,
   });
 
   await app.register(cors, { origin: true, credentials: true });

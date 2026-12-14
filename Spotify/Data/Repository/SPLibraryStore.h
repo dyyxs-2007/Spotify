@@ -24,6 +24,12 @@ FOUNDATION_EXPORT NSNotificationName const SPLibraryDidUpdateNotification;
 @property (nonatomic, copy, readonly) NSString *currentStorageFilePath;
 /// 当登录态或当前账号切换时重新加载对应账号的独立音乐库
 - (void)reloadForCurrentUser;
+/// 登录/注册后将游客态及旧版本地音乐库数据无缝合并至当前账号（合并后清理游客副本，保持多账号隔离）
+- (BOOL)migrateGuestAndLegacyDataIntoCurrentUserIfNeeded;
+/// 导出当前账号音乐库 JSON 快照（供云端同步）
+- (NSDictionary *)exportLibrarySnapshot;
+/// 将云端音乐库快照增量合并到本地（返回是否有新增内容）
+- (BOOL)mergeCloudLibrarySnapshot:(nullable NSDictionary *)snapshot;
 
 #pragma mark - Liked Songs
 @property (nonatomic, copy, readonly) NSArray<SPTrack *> *likedTracks;

@@ -11,7 +11,9 @@
 #import "SPGradientView.h"
 #import "SPScaleButton.h"
 #import "SPPlayerService.h"
+#import "SPAudioRouteHelper.h"
 #import "SPSocialManager.h"
+#import <AVFoundation/AVFoundation.h>
 #import "SPAuthService.h"
 #import "SPRootViewController.h"
 #import "SPListenRoomViewController.h"
@@ -204,6 +206,8 @@
 @property (nonatomic, strong) SPScaleButton *nextButton;
 @property (nonatomic, strong) SPScaleButton *repeatButton;
 @property (nonatomic, strong) UIView *repeatDot;
+@property (nonatomic, strong) SPScaleButton *deviceButton;
+@property (nonatomic, strong) UILabel *audioRouteLabel;
 @property (nonatomic, strong) SPScaleButton *lyricsHintButton;
 @property (nonatomic, strong) SPLyricsCardView *lyricsCardView;
 
@@ -251,7 +255,12 @@
                                              selector:@selector(libraryDidUpdate)
                                                  name:SPLibraryDidUpdateNotification
                                                object:nil];
+    [[NSNotificationCenter defaultCenter] addObserver:self
+                                             selector:@selector(handleAudioRouteChanged)
+                                                 name:AVAudioSessionRouteChangeNotification
+                                               object:nil];
     [self reloadAllAnimated:NO];
+    [self updateAudioRouteUI];
 }
 
 - (void)libraryDidUpdate {
@@ -490,8 +499,14 @@
     _repeatDot.hidden = YES;
     [_playerStageView addSubview:_repeatDot];
 
-    // 底部工具行（设备 · 歌词锚点胶囊 · 队列）
-    SPScaleButton *deviceBtn = [self iconButton:@"hifispeaker" size:19 weight:UIImageSymbolWeightRegular action:@selector(deviceTapped)];
+    // 底部工具行（真实输出设备 · 歌词锚点胶囊 · 队列）
+    _deviceButton = [self iconButton:@"hifispeaker" size:19 weight:UIImageSymbolWeightRegular action:@selector(deviceTapped)];
+    _audioRouteLabel = [UILabel new];
+    _audioRouteLabel.font = [SPTheme fontOfSize:11 weight:UIFontWeightSemibold];
+    _audioRouteLabel.textColor = SPTheme.brandGreenColor;
+    _audioRouteLabel.lineBreakMode = NSLineBreakByTruncatingTail;
+    _audioRouteLabel.userInteractionEnabled = YES;
+    [_audioRouteLabel addGestureRecognizer:[[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(deviceTapped)]];
     SPScaleButton *queueBtn = [self iconButton:@"list.bullet" size:20 weight:UIImageSymbolWeightMedium action:@selector(queueTapped)];
 
     UIButtonConfiguration *lyricsPillCfg = [UIButtonConfiguration plainButtonConfiguration];
@@ -512,7 +527,8 @@
     _lyricsHintButton.layer.cornerCurve = kCACornerCurveContinuous;
     [_lyricsHintButton addTarget:self action:@selector(scrollToLyricsTapped) forControlEvents:UIControlEventTouchUpInside];
 
-    [_playerStageView addSubview:deviceBtn];
+    [_playerStageView addSubview:_deviceButton];
+    [_playerStageView addSubview:_audioRouteLabel];
     [_playerStageView addSubview:_lyricsHintButton];
     [_playerStageView addSubview:queueBtn];
 
@@ -623,20 +639,25 @@
         make.size.mas_equalTo(CGSizeMake(4, 4));
     }];
 
-    [deviceBtn mas_makeConstraints:^(MASConstraintMaker *make) {
+    [_deviceButton mas_makeConstraints:^(MASConstraintMaker *make) {
         make.top.equalTo(controlsStack.mas_bottom).offset(16);
         make.left.equalTo(self.playerStageView).offset(24);
         make.size.mas_equalTo(CGSizeMake(40, 40));
         make.bottom.equalTo(self.playerStageView).offset(-12);
     }];
+    [_audioRouteLabel mas_makeConstraints:^(MASConstraintMaker *make) {
+        make.left.equalTo(self.deviceButton.mas_right).offset(2);
+        make.centerY.equalTo(self.deviceButton);
+        make.right.lessThanOrEqualTo(self.lyricsHintButton.mas_left).offset(-8);
+    }];
     [_lyricsHintButton mas_makeConstraints:^(MASConstraintMaker *make) {
         make.centerX.equalTo(self.playerStageView);
-        make.centerY.equalTo(deviceBtn);
+        make.centerY.equalTo(self.deviceButton);
         make.height.mas_equalTo(30);
     }];
     [queueBtn mas_makeConstraints:^(MASConstraintMaker *make) {
         make.right.equalTo(self.playerStageView).offset(-24);
-        make.centerY.equalTo(deviceBtn);
+        make.centerY.equalTo(self.deviceButton);
         make.size.mas_equalTo(CGSizeMake(40, 40));
     }];
 
@@ -1182,11 +1203,12 @@ shouldBeRequiredToFailByGestureRecognizer:(UIGestureRecognizer *)otherGestureRec
     [scrollView setContentOffset:CGPointMake(self.lastPagerWidth, 0) animated:NO];
     self.ignorePagerScrollEvents = NO;
 
+    BOOL shouldAutoPlay = player.isPlaying;
     [SPHaptics selection];
     if (isNext) {
-        [player next];
+        [player switchToNextTrackAutoPlay:shouldAutoPlay];
     } else {
-        [player skipToPreviousTrack];
+        [player switchToPreviousTrackAutoPlay:shouldAutoPlay];
     }
 }
 
@@ -1207,7 +1229,27 @@ shouldBeRequiredToFailByGestureRecognizer:(UIGestureRecognizer *)otherGestureRec
         if (handler) handler(2);
     }];
 }
-- (void)deviceTapped { [SPHaptics light]; [SPToast showMessage:@"当前输出：本机扬声器"]; }
+- (void)handleAudioRouteChanged {
+    dispatch_async(dispatch_get_main_queue(), ^{
+        [self updateAudioRouteUI];
+    });
+}
+
+- (void)updateAudioRouteUI {
+    NSString *symbol = [SPAudioRouteHelper currentOutputSymbolName];
+    NSString *name = [SPAudioRouteHelper currentOutputName];
+    BOOL external = [SPAudioRouteHelper isExternalOutputConnected];
+    [self.deviceButton sp_setSymbol:symbol size:19 weight:UIImageSymbolWeightRegular animated:NO];
+    self.deviceButton.tintColor = external ? SPTheme.brandGreenColor : [UIColor colorWithWhite:1 alpha:0.86];
+    self.deviceButton.accessibilityLabel = name;
+    self.audioRouteLabel.text = external ? name : @"";
+    self.audioRouteLabel.hidden = !external;
+}
+
+- (void)deviceTapped {
+    [SPHaptics light];
+    [SPAudioRouteHelper presentSystemRoutePickerFromView:self.deviceButton];
+}
 
 - (void)scrollToLyricsTapped {
     [SPHaptics light];

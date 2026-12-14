@@ -138,6 +138,7 @@
 #pragma mark - SPRootViewController
 
 static const CGFloat SPDockTabBarHeight = 52.0;
+static const CGFloat SPRoomFloatingBannerHeight = 36.0;
 
 @interface SPRootViewController () <SPPlayerObserver, UIGestureRecognizerDelegate>
 @property (nonatomic, strong) UIView *contentContainer;
@@ -148,6 +149,12 @@ static const CGFloat SPDockTabBarHeight = 52.0;
 @property (nonatomic, strong) UIView *customTabBar;
 @property (nonatomic, copy) NSArray<SPTabItemButton *> *tabButtons;
 @property (nonatomic, strong) SPMiniPlayerView *miniPlayer;
+@property (nonatomic, strong) SPScaleButton *roomFloatingBanner;
+@property (nonatomic, strong) UIView *roomBannerPulseDot;
+@property (nonatomic, strong) UILabel *roomBannerTitleLabel;
+@property (nonatomic, strong) UILabel *roomBannerActionLabel;
+@property (nonatomic, strong) MASConstraint *dockScrimTopConstraint;
+@property (nonatomic, assign) BOOL roomBannerVisible;
 
 @property (nonatomic, strong) UIView *drawerDimView;
 @property (nonatomic, strong) UIView *drawerContainerView;
@@ -182,10 +189,19 @@ static const CGFloat SPDockTabBarHeight = 52.0;
                                              selector:@selector(themeDidChange)
                                                  name:SPThemeDidChangeNotification
                                                object:nil];
+    [[NSNotificationCenter defaultCenter] addObserver:self
+                                             selector:@selector(roomBannerStateDidChange)
+                                                 name:SPSocialRoomDidUpdateNotification
+                                               object:nil];
+    [[NSNotificationCenter defaultCenter] addObserver:self
+                                             selector:@selector(roomBannerStateDidChange)
+                                                 name:SPSocialStateDidUpdateNotification
+                                               object:nil];
     [UIView performWithoutAnimation:^{
         [self.view layoutIfNeeded];
     }];
     [self updateMiniPlayerVisibilityAnimated:NO];
+    [self updateRoomFloatingBannerAnimated:NO];
 }
 
 - (void)viewWillAppear:(BOOL)animated {
@@ -291,6 +307,36 @@ static const CGFloat SPDockTabBarHeight = 52.0;
     self.miniPlayer.tapHandler = ^{ [weakSelf presentNowPlaying]; };
     [self.contentContainer addSubview:self.miniPlayer];
 
+    // 一起听常驻悬浮回入口胶囊条（位于 MiniPlayer 正上方，离开房间页后仍可一眼识别并一键返回）
+    _roomFloatingBanner = [SPScaleButton buttonWithType:UIButtonTypeCustom];
+    _roomFloatingBanner.layer.cornerRadius = 11.0;
+    _roomFloatingBanner.layer.cornerCurve = kCACornerCurveContinuous;
+    _roomFloatingBanner.layer.borderWidth = 1.0 / UIScreen.mainScreen.scale;
+    _roomFloatingBanner.clipsToBounds = YES;
+    _roomFloatingBanner.hidden = YES;
+    _roomFloatingBanner.alpha = 0.0;
+    [_roomFloatingBanner addTarget:self action:@selector(roomBannerTapped) forControlEvents:UIControlEventTouchUpInside];
+    [self.contentContainer addSubview:_roomFloatingBanner];
+
+    _roomBannerPulseDot = [UIView new];
+    _roomBannerPulseDot.layer.cornerRadius = 3.5;
+    _roomBannerPulseDot.userInteractionEnabled = NO;
+    [_roomFloatingBanner addSubview:_roomBannerPulseDot];
+
+    _roomBannerTitleLabel = [UILabel new];
+    _roomBannerTitleLabel.font = [SPTheme fontOfSize:12.5 weight:UIFontWeightSemibold];
+    _roomBannerTitleLabel.lineBreakMode = NSLineBreakByTruncatingTail;
+    _roomBannerTitleLabel.userInteractionEnabled = NO;
+    [_roomFloatingBanner addSubview:_roomBannerTitleLabel];
+
+    _roomBannerActionLabel = [UILabel new];
+    _roomBannerActionLabel.font = [SPTheme fontOfSize:12 weight:UIFontWeightSemibold];
+    _roomBannerActionLabel.text = @"返回房间 ›";
+    _roomBannerActionLabel.userInteractionEnabled = NO;
+    [_roomBannerActionLabel setContentHuggingPriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisHorizontal];
+    [_roomBannerActionLabel setContentCompressionResistancePriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisHorizontal];
+    [_roomFloatingBanner addSubview:_roomBannerActionLabel];
+
     [_customTabBar mas_makeConstraints:^(MASConstraintMaker *make) {
         make.left.right.equalTo(self.contentContainer);
         make.height.mas_equalTo(SPDockTabBarHeight);
@@ -313,9 +359,29 @@ static const CGFloat SPDockTabBarHeight = 52.0;
         make.height.mas_equalTo(SPMiniPlayerHeight);
         make.bottom.equalTo(self.customTabBar.mas_top).offset(-8);
     }];
+    [_roomFloatingBanner mas_makeConstraints:^(MASConstraintMaker *make) {
+        make.left.equalTo(self.contentContainer).offset(8);
+        make.right.equalTo(self.contentContainer).offset(-8);
+        make.height.mas_equalTo(SPRoomFloatingBannerHeight);
+        make.bottom.equalTo(self.miniPlayer.mas_top).offset(-6);
+    }];
+    [_roomBannerPulseDot mas_makeConstraints:^(MASConstraintMaker *make) {
+        make.left.equalTo(self.roomFloatingBanner).offset(12);
+        make.centerY.equalTo(self.roomFloatingBanner);
+        make.size.mas_equalTo(CGSizeMake(7, 7));
+    }];
+    [_roomBannerTitleLabel mas_makeConstraints:^(MASConstraintMaker *make) {
+        make.left.equalTo(self.roomBannerPulseDot.mas_right).offset(8);
+        make.centerY.equalTo(self.roomFloatingBanner);
+        make.right.lessThanOrEqualTo(self.roomBannerActionLabel.mas_left).offset(-10);
+    }];
+    [_roomBannerActionLabel mas_makeConstraints:^(MASConstraintMaker *make) {
+        make.right.equalTo(self.roomFloatingBanner).offset(-12);
+        make.centerY.equalTo(self.roomFloatingBanner);
+    }];
     [_dockFadeScrim mas_makeConstraints:^(MASConstraintMaker *make) {
         make.left.right.equalTo(self.contentContainer);
-        make.top.equalTo(self.miniPlayer.mas_top).offset(-16);
+        self.dockScrimTopConstraint = make.top.equalTo(self.miniPlayer.mas_top).offset(-16);
         make.bottom.equalTo(self.customTabBar.mas_top);
     }];
 
@@ -355,6 +421,8 @@ static const CGFloat SPDockTabBarHeight = 52.0;
 - (void)setBottomDockHidden:(BOOL)hidden animated:(BOOL)animated {
     self.bottomDockHidden = hidden;
     [self updateTabDockMetrics];
+    BOOL showRoomBar = (!hidden && [SPSocialManager shared].activeRoom != nil);
+    self.roomBannerVisible = showRoomBar;
     void (^apply)(void) = ^{
         CGFloat a = hidden ? 0.0 : 1.0;
         self.dockFadeScrim.alpha = a;
@@ -367,6 +435,9 @@ static const CGFloat SPDockTabBarHeight = 52.0;
         self.miniPlayer.hidden = hidden;
         self.customTabBar.userInteractionEnabled = !hidden;
         self.miniPlayer.userInteractionEnabled = !hidden;
+        self.roomFloatingBanner.alpha = showRoomBar ? 1.0 : 0.0;
+        self.roomFloatingBanner.hidden = !showRoomBar;
+        self.roomFloatingBanner.userInteractionEnabled = showRoomBar;
     };
     if (animated && !UIAccessibilityIsReduceMotionEnabled()) {
         if (!hidden) {
@@ -374,6 +445,7 @@ static const CGFloat SPDockTabBarHeight = 52.0;
             self.tabBarOpaqueBackdrop.hidden = NO;
             self.customTabBar.hidden = NO;
             self.miniPlayer.hidden = NO;
+            if (showRoomBar) self.roomFloatingBanner.hidden = NO;
         }
         [UIView animateWithDuration:0.22 delay:0 options:UIViewAnimationOptionCurveEaseOut animations:^{
             CGFloat a = hidden ? 0.0 : 1.0;
@@ -381,6 +453,50 @@ static const CGFloat SPDockTabBarHeight = 52.0;
             self.tabBarOpaqueBackdrop.alpha = a;
             self.customTabBar.alpha = a;
             self.miniPlayer.alpha = a;
+            self.roomFloatingBanner.alpha = showRoomBar ? 1.0 : 0.0;
+        } completion:^(BOOL finished) {
+            apply();
+        }];
+    } else {
+        apply();
+    }
+    [self updateTabDockMetrics];
+}
+
+- (void)roomBannerStateDidChange {
+    [self updateRoomFloatingBannerAnimated:YES];
+}
+
+- (void)updateRoomFloatingBannerAnimated:(BOOL)animated {
+    SPSocialManager *mgr = [SPSocialManager shared];
+    SPSocialRoom *room = mgr.activeRoom;
+    BOOL shouldShow = (room != nil && !self.bottomDockHidden);
+    self.roomBannerVisible = shouldShow;
+
+    if (room) {
+        NSString *prefix = mgr.roomLocallyDetached ? @"已暂离同步" : @"同听中";
+        self.roomBannerTitleLabel.text = [NSString stringWithFormat:@"%@ · %@ (%lu人)",
+                                          prefix,
+                                          room.name ?: @"一起听房间",
+                                          (unsigned long)MAX((NSUInteger)1, room.members.count)];
+        self.roomBannerActionLabel.text = mgr.roomLocallyDetached ? @"恢复同步 ›" : @"返回房间 ›";
+        self.roomBannerPulseDot.backgroundColor = mgr.roomLocallyDetached
+            ? SPTheme.socialAmberColor
+            : (room.isPlaying ? SPTheme.brandGreenColor : SPTheme.socialBlueColor);
+    }
+
+    [self updateBottomDockTheme];
+    [self updateTabDockMetrics];
+
+    void (^apply)(void) = ^{
+        self.roomFloatingBanner.alpha = shouldShow ? 1.0 : 0.0;
+        self.roomFloatingBanner.hidden = !shouldShow;
+        self.roomFloatingBanner.userInteractionEnabled = shouldShow;
+    };
+    if (animated && !UIAccessibilityIsReduceMotionEnabled()) {
+        if (shouldShow) self.roomFloatingBanner.hidden = NO;
+        [UIView animateWithDuration:0.22 animations:^{
+            self.roomFloatingBanner.alpha = shouldShow ? 1.0 : 0.0;
         } completion:^(BOOL finished) {
             apply();
         }];
@@ -389,8 +505,27 @@ static const CGFloat SPDockTabBarHeight = 52.0;
     }
 }
 
+- (void)roomBannerTapped {
+    [SPHaptics light];
+    if (![SPSocialManager shared].activeRoom) return;
+    UINavigationController *nav = (UINavigationController *)self.tabController.selectedViewController;
+    if ([nav isKindOfClass:UINavigationController.class] && [nav.topViewController isKindOfClass:SPListenRoomViewController.class]) {
+        return;
+    }
+    [self pushOnCurrentTab:[SPListenRoomViewController new]];
+}
+
 - (void)updateTabDockMetrics {
-    CGFloat inset = self.bottomDockHidden ? 0.0 : (SPDockTabBarHeight + SPMiniPlayerHeight + 16.0);
+    CGFloat roomExtra = self.roomBannerVisible ? (SPRoomFloatingBannerHeight + 6.0) : 0.0;
+    CGFloat inset = self.bottomDockHidden ? 0.0 : (SPDockTabBarHeight + SPMiniPlayerHeight + 16.0 + roomExtra);
+    [self.dockScrimTopConstraint uninstall];
+    [self.dockFadeScrim mas_updateConstraints:^(MASConstraintMaker *make) {
+        if (self.roomBannerVisible) {
+            self.dockScrimTopConstraint = make.top.equalTo(self.roomFloatingBanner.mas_top).offset(-14);
+        } else {
+            self.dockScrimTopConstraint = make.top.equalTo(self.miniPlayer.mas_top).offset(-16);
+        }
+    }];
     for (UIViewController *vc in self.tabController.viewControllers) {
         UIEdgeInsets insets = vc.additionalSafeAreaInsets;
         insets.bottom = inset;
@@ -418,6 +553,16 @@ static const CGFloat SPDockTabBarHeight = 52.0;
         return [[SPTheme.backgroundColor resolvedColorWithTraitCollection:innerTC] colorWithAlphaComponent:0.86];
     }];
     self.dockFadeScrim.colors = @[clearBg, midBg, SPTheme.backgroundColor];
+
+    UITraitCollection *tc = [SPTheme resolvedTraitCollectionForView:self.view];
+    BOOL isLight = (tc.userInterfaceStyle == UIUserInterfaceStyleLight);
+    UIColor *blue = [SPTheme.socialBlueColor resolvedColorWithTraitCollection:tc];
+    self.roomFloatingBanner.backgroundColor = isLight
+        ? [UIColor colorWithRed:0.93 green:0.96 blue:1.0 alpha:0.97]
+        : [UIColor colorWithRed:0.10 green:0.13 blue:0.22 alpha:0.96];
+    self.roomFloatingBanner.layer.borderColor = [blue colorWithAlphaComponent:(isLight ? 0.28 : 0.42)].CGColor;
+    self.roomBannerTitleLabel.textColor = isLight ? [UIColor sp_colorWithHex:0x1E293B] : UIColor.whiteColor;
+    self.roomBannerActionLabel.textColor = blue;
 }
 
 #pragma mark - Overlay Drawer

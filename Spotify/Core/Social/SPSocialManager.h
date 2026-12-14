@@ -34,12 +34,15 @@ FOUNDATION_EXPORT NSNotificationName const SPSocialTypingDidUpdateNotification;
 
 @property (nonatomic, copy, readonly) NSString *nowPlayingVisibility; ///< friends | public | private
 @property (nonatomic, assign, readonly) BOOL incognitoListening;
+@property (nonatomic, assign, readonly) BOOL statusHidden;
 
 #pragma mark - Listen Together Active Room
 @property (nonatomic, strong, readonly, nullable) SPSocialRoom *activeRoom;
 @property (nonatomic, copy, readonly) NSArray<SPSocialMessage *> *activeRoomMessages;
 @property (nonatomic, assign, readonly) BOOL isActiveRoomHost;
 @property (nonatomic, assign, readonly) BOOL canControlActiveRoom;
+/// 用户在房外自行切歌/暂停后暂离房间同步，期间房间推送不会强行打断当前播放
+@property (nonatomic, assign, readonly) BOOL roomLocallyDetached;
 @property (nonatomic, copy, readonly, nullable) NSString *roomPlaybackWarning;
 
 #pragma mark - Session Sync
@@ -53,6 +56,9 @@ FOUNDATION_EXPORT NSNotificationName const SPSocialTypingDidUpdateNotification;
 - (void)setNowPlayingVisibility:(NSString *)visibility
                       incognito:(BOOL)incognito
                      completion:(void (^ _Nullable)(NSError *_Nullable error))completion;
+
+- (void)setStatusHidden:(BOOL)hidden
+             completion:(void (^ _Nullable)(NSError *_Nullable error))completion;
 
 #pragma mark - Direct Messages Helpers
 - (NSArray<SPSocialMessage *> *)cachedMessagesForConversationId:(NSString *)conversationId;
@@ -76,6 +82,8 @@ FOUNDATION_EXPORT NSNotificationName const SPSocialTypingDidUpdateNotification;
             completion:(void (^)(SPSocialRoom *_Nullable room, NSError *_Nullable error))completion;
 
 - (void)leaveActiveRoomWithCompletion:(void (^ _Nullable)(void))completion;
+/// 从暂离同步状态重新对齐到房间最新播放进度
+- (void)resyncWithActiveRoom;
 
 - (void)roomSwitchToTrack:(SPTrack *)track completion:(void (^ _Nullable)(NSError *_Nullable error))completion;
 - (void)roomTogglePlayPause:(void (^ _Nullable)(NSError *_Nullable error))completion;

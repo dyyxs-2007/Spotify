@@ -26,8 +26,8 @@ export async function areMutualFriends(a: string, b: string): Promise<boolean> {
 }
 
 const USER_PROFILE_SELECT = `
-  SELECT u.id::text AS id, u.username, u.email, u.nickname, u.avatar_url, u.bio,
-         u.last_seen_at, u.created_at,
+  SELECT u.id::text AS id, u.username, u.email, u.nickname, u.avatar_url, u.banner_url, u.bio,
+         u.status_hidden, u.last_seen_at, u.created_at,
          us.emoji AS status_emoji, us.text AS status_text, us.is_busy AS status_is_busy, us.expires_at AS status_expires_at,
          np.track AS np_track, np.is_playing AS np_is_playing, np.position_ms AS np_position_ms,
          np.visibility AS np_visibility, np.incognito AS np_incognito, np.updated_at AS np_updated_at,

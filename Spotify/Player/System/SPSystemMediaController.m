@@ -12,6 +12,7 @@
 @interface SPSystemMediaController ()
 @property (nonatomic, weak) SPPlayerService *playerService;
 @property (nonatomic, assign) BOOL shouldResumeAfterInterruption;
+@property (nonatomic, assign) CFAbsoluteTime interruptionBeganTimestamp;
 @property (nonatomic, copy, nullable) NSString *artworkTrackId;
 @property (nonatomic, strong, nullable) MPMediaItemArtwork *cachedArtwork;
 @property (nonatomic, strong, nullable) id<SDWebImageOperation> artworkOperation;
@@ -69,20 +70,34 @@
     [session setActive:YES error:&error];
 }
 
+- (void)clearPendingInterruptionResume {
+    self.shouldResumeAfterInterruption = NO;
+    self.interruptionBeganTimestamp = 0;
+}
+
 - (void)handleInterruption:(NSNotification *)note {
     NSDictionary *info = note.userInfo;
     AVAudioSessionInterruptionType type = [info[AVAudioSessionInterruptionTypeKey] unsignedIntegerValue];
     dispatch_async(dispatch_get_main_queue(), ^{
         if (type == AVAudioSessionInterruptionTypeBegan) {
-            self.shouldResumeAfterInterruption = self.playerService.isPlaying;
+            BOOL wasPlaying = self.playerService.isPlaying;
             [self.playerService pause];
+            // 必须在 pause 之后写入标记，确保后续用户手动 pause 可以清除自动恢复意图
+            self.shouldResumeAfterInterruption = wasPlaying;
+            self.interruptionBeganTimestamp = wasPlaying ? CFAbsoluteTimeGetCurrent() : 0;
         } else if (type == AVAudioSessionInterruptionTypeEnded) {
             AVAudioSessionInterruptionOptions options = [info[AVAudioSessionInterruptionOptionKey] unsignedIntegerValue];
-            if ((options & AVAudioSessionInterruptionOptionShouldResume) && self.shouldResumeAfterInterruption) {
+            NSTimeInterval elapsed = self.interruptionBeganTimestamp > 0
+                ? (CFAbsoluteTimeGetCurrent() - self.interruptionBeganTimestamp)
+                : 9999.0;
+            // 仅在 60 秒内的短暂中断（如 Siri/短提示音）且系统明确允许恢复时自动续播，杜绝长时间后莫名自播
+            if ((options & AVAudioSessionInterruptionOptionShouldResume) &&
+                self.shouldResumeAfterInterruption &&
+                elapsed <= 60.0) {
                 [self activateAudioSession];
                 [self.playerService play];
             }
-            self.shouldResumeAfterInterruption = NO;
+            [self clearPendingInterruptionResume];
         }
     });
 }

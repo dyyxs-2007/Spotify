@@ -25,11 +25,18 @@ FOUNDATION_EXPORT NSString * const SPNeteaseDefaultBaseURL;
 @property (nonatomic, copy, nullable) NSString *userId;
 @property (nonatomic, copy, nullable) NSString *anonymousCookie;
 
+/// 将接口返回的冗长 Set-Cookie 精简为仅含核心字段（MUSIC_A/MUSIC_U/NMTID/__csrf）的紧凑 Cookie
++ (nullable NSString *)compactCookieStringFromRaw:(nullable NSString *)rawCookie;
+
 - (nullable NSString *)activeCookie;
 
 /// 确保存在可用 Cookie（优先用户登录态，其次缓存的游客态，必要时合并并发获取 /register/anonimous）
 - (void)ensureCookieWithClient:(SPHTTPClient *)client
                     completion:(void (^)(NSString *_Nullable cookie))completion;
+
+/// 强制刷新免登游客 Cookie（用于试听/播放地址返回空时自动续签）
+- (void)refreshAnonymousCookieWithClient:(SPHTTPClient *)client
+                              completion:(void (^)(NSString *_Nullable cookie))completion;
 
 - (void)clearUserSession;
 

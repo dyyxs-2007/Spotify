@@ -6,10 +6,12 @@
 #import "SPMiniPlayerView.h"
 #import "SPScaleButton.h"
 #import "SPPlayerService.h"
+#import "SPAudioRouteHelper.h"
 #import "UIImage+SPDominantColor.h"
 #import "SPPlaylist.h"
 #import "SPHaptics.h"
 #import "SPToast.h"
+#import <AVFoundation/AVFoundation.h>
 
 #pragma mark - Track Slot Subview
 
@@ -105,6 +107,7 @@
 @property (nonatomic, copy, nullable) NSString *dragStartTrackId;
 @property (nonatomic, assign) BOOL didInitialStateRender;
 @property (nonatomic, assign) BOOL ignoreScrollEvents;
+@property (nonatomic, assign) BOOL userInitiatedDrag;
 @property (nonatomic, assign) CGFloat lastPagerWidth;
 @property (nonatomic, assign) CGFloat lastPagerHeight;
 @property (nonatomic, assign) BOOL lastHasAdjacent;
@@ -128,8 +131,13 @@
                                                  selector:@selector(updateElevationAppearance)
                                                      name:SPThemeDidChangeNotification
                                                    object:nil];
+        [[NSNotificationCenter defaultCenter] addObserver:self
+                                                 selector:@selector(handleAudioRouteChanged)
+                                                     name:AVAudioSessionRouteChangeNotification
+                                                   object:nil];
         [self reloadTrackSlots];
         [self reloadState];
+        [self updateAudioRouteAppearance];
         self.didInitialStateRender = YES;
 
         UITapGestureRecognizer *tap = [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(handleTap)];
@@ -527,6 +535,7 @@
 
 - (void)scrollViewWillBeginDragging:(UIScrollView *)scrollView {
     [self setMiniBarPressed:NO];
+    self.userInitiatedDrag = YES;
     self.dragStartTrackId = [SPPlayerService shared].currentTrack.identifier;
 }
 
@@ -554,7 +563,9 @@
 }
 
 - (void)finalizeTrackPagerSettle:(UIScrollView *)scrollView {
-    if (!self.lastHasAdjacent || self.lastPagerWidth <= 0) return;
+    BOOL wasUserDrag = self.userInitiatedDrag;
+    self.userInitiatedDrag = NO;
+    if (!wasUserDrag || !self.lastHasAdjacent || self.lastPagerWidth <= 0) return;
     NSInteger page = (NSInteger)llround(scrollView.contentOffset.x / self.lastPagerWidth);
 
     if (page == 1) {
@@ -606,11 +617,12 @@
     [scrollView setContentOffset:CGPointMake(self.lastPagerWidth, 0) animated:NO];
     self.ignoreScrollEvents = NO;
 
+    BOOL shouldAutoPlay = player.isPlaying;
     [SPHaptics selection];
     if (isNext) {
-        [player next];
+        [player switchToNextTrackAutoPlay:shouldAutoPlay];
     } else {
-        [player skipToPreviousTrack];
+        [player switchToPreviousTrackAutoPlay:shouldAutoPlay];
     }
 }
 
@@ -661,6 +673,23 @@
     [SPHaptics medium];
     [[SPPlayerService shared] togglePlayPause];
 }
-- (void)deviceTapped { [SPHaptics light]; [SPToast showMessage:@"当前输出：本机扬声器"]; }
+- (void)handleAudioRouteChanged {
+    dispatch_async(dispatch_get_main_queue(), ^{
+        [self updateAudioRouteAppearance];
+    });
+}
+
+- (void)updateAudioRouteAppearance {
+    NSString *symbol = [SPAudioRouteHelper currentOutputSymbolName];
+    BOOL external = [SPAudioRouteHelper isExternalOutputConnected];
+    [self.deviceButton sp_setSymbol:symbol size:18 weight:UIImageSymbolWeightRegular animated:NO];
+    self.deviceButton.tintColor = external ? SPTheme.brandGreenColor : UIColor.whiteColor;
+    self.deviceButton.accessibilityLabel = [SPAudioRouteHelper currentOutputName];
+}
+
+- (void)deviceTapped {
+    [SPHaptics light];
+    [SPAudioRouteHelper presentSystemRoutePickerFromView:self.deviceButton];
+}
 
 @end

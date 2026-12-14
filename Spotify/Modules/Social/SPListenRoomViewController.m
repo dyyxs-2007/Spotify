@@ -10,6 +10,7 @@
 //
 
 #import "SPListenRoomViewController.h"
+#import "SPRoomSongPickerSheet.h"
 #import "SPUserProfileViewController.h"
 #import "SPCoverPreviewViewController.h"
 #import "SPSocialManager.h"
@@ -540,6 +541,8 @@ static UIImage *SPMakeSliderThumbImage(CGFloat diameter, UIColor *color) {
     _syncPill.layer.cornerRadius = 10.5;
     _syncPill.layer.cornerCurve = kCACornerCurveContinuous;
     _syncPill.layer.borderWidth = 1.0 / UIScreen.mainScreen.scale;
+    _syncPill.userInteractionEnabled = YES;
+    [_syncPill addGestureRecognizer:[[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(syncPillTapped)]];
     [_stageCard addSubview:_syncPill];
 
     _livePulseRing = [UIView new];
@@ -991,8 +994,14 @@ static UIImage *SPMakeSliderThumbImage(CGFloat diameter, UIColor *color) {
     self.stageCard.layer.shadowOpacity = isLight ? 0.09f : 0.36f;
 
     // 同步胶囊样式刷新
-    BOOL isPlaying = [SPSocialManager shared].activeRoom.isPlaying && ([SPSocialManager shared].activeRoom.currentTrack != nil);
-    if (isPlaying) {
+    SPSocialManager *mgr = [SPSocialManager shared];
+    BOOL detached = mgr.roomLocallyDetached;
+    BOOL isPlaying = mgr.activeRoom.isPlaying && (mgr.activeRoom.currentTrack != nil);
+    if (detached) {
+        UIColor *amber = [SPTheme.socialAmberColor resolvedColorWithTraitCollection:tc];
+        self.syncPill.backgroundColor = [amber colorWithAlphaComponent:(isLight ? 0.13 : 0.18)];
+        self.syncPill.layer.borderColor = [amber colorWithAlphaComponent:0.42].CGColor;
+    } else if (isPlaying) {
         UIColor *emerald = [SPTheme.accentColor resolvedColorWithTraitCollection:tc];
         self.syncPill.backgroundColor = [emerald colorWithAlphaComponent:(isLight ? 0.10 : 0.14)];
         self.syncPill.layer.borderColor = [emerald colorWithAlphaComponent:0.32].CGColor;
@@ -1171,10 +1180,17 @@ static UIImage *SPMakeSliderThumbImage(CGFloat diameter, UIColor *color) {
         }
         self.trackNameLabel.text = room.currentTrack.name;
         self.artistLabel.text = [room.currentTrack artistNames];
-        self.syncBadgeLabel.text = room.isPlaying ? @"实时同步播放中" : @"房间已暂停";
-        self.syncBadgeLabel.textColor = room.isPlaying ? SPTheme.accentColor : SPTheme.textSecondaryColor;
-        self.livePulseDot.backgroundColor = room.isPlaying ? SPTheme.accentColor : SPTheme.socialBlueColor;
-        [self updatePulseAnimationPlaying:room.isPlaying];
+        if (mgr.roomLocallyDetached) {
+            self.syncBadgeLabel.text = @"已暂离同步 · 点此恢复";
+            self.syncBadgeLabel.textColor = SPTheme.socialAmberColor;
+            self.livePulseDot.backgroundColor = SPTheme.socialAmberColor;
+            [self updatePulseAnimationPlaying:NO];
+        } else {
+            self.syncBadgeLabel.text = room.isPlaying ? @"实时同步播放中" : @"房间已暂停";
+            self.syncBadgeLabel.textColor = room.isPlaying ? SPTheme.accentColor : SPTheme.textSecondaryColor;
+            self.livePulseDot.backgroundColor = room.isPlaying ? SPTheme.accentColor : SPTheme.socialBlueColor;
+            [self updatePulseAnimationPlaying:room.isPlaying];
+        }
     } else {
         self.lastCoverURL = nil;
         self.currentThemeColor = nil;
@@ -1328,6 +1344,16 @@ static UIImage *SPMakeSliderThumbImage(CGFloat diameter, UIColor *color) {
 - (void)backTapped {
     [SPHaptics light];
     [self.navigationController popViewControllerAnimated:YES];
+}
+
+- (void)syncPillTapped {
+    SPSocialManager *mgr = [SPSocialManager shared];
+    if (!mgr.activeRoom) return;
+    if (mgr.roomLocallyDetached) {
+        [SPHaptics medium];
+        [mgr resyncWithActiveRoom];
+        [SPToast showMessage:@"已恢复与房间实时同步"];
+    }
 }
 
 - (void)leaveTapped {
@@ -1487,52 +1513,7 @@ static UIImage *SPMakeSliderThumbImage(CGFloat diameter, UIColor *color) {
 - (void)pickSongTapped {
     [SPHaptics light];
     [self.view endEditing:YES];
-    SPBottomSheetField *kwField = [SPBottomSheetField fieldWithLabel:@"搜索网易云曲库"
-                                                         initialText:nil
-                                                         placeholder:@"输入歌名或歌手，如：晴天 / 稻香"];
-    __weak typeof(self) weakSelf = self;
-    SPBottomSheetController *searchSheet = [SPBottomSheetController formSheetWithTitle:@"搜索点歌 / 切歌"
-                                                                              subtitle:@"选择搜索结果将同步到当前一起听房间"
-                                                                            headerIcon:@"magnifyingglass"
-                                                                       headerIconColor:SPTheme.accentColor
-                                                                                fields:@[kwField]
-                                                                          primaryTitle:@"搜索歌曲"
-                                                                              onSubmit:^(NSArray<NSString *> *values, NSInteger segIdx) {
-        NSString *kw = [(values.firstObject ?: @"") stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
-        if (kw.length == 0) return;
-        [[SPMusicRepository shared] searchWithKeyword:kw completion:^(SPSearchResult *result, NSError *err) {
-            if (err || result.tracks.count == 0) {
-                [SPToast showMessage:@"未找到匹配歌曲"];
-                return;
-            }
-            NSMutableArray<SPBottomSheetOption *> *opts = [NSMutableArray array];
-            NSInteger count = MIN((NSInteger)result.tracks.count, 6);
-            for (NSInteger i = 0; i < count; i++) {
-                SPTrack *t = result.tracks[i];
-                [opts addObject:[SPBottomSheetOption optionWithIcon:@"music.note"
-                                                          iconColor:SPTheme.accentColor
-                                                              title:t.name
-                                                           subtitle:[t artistNames]
-                                                           selected:NO
-                                                             action:^{
-                    if ([SPSocialManager shared].canControlActiveRoom && ![SPSocialManager shared].activeRoom.currentTrack) {
-                        [[SPSocialManager shared] roomSwitchToTrack:t completion:nil];
-                    } else {
-                        [[SPSocialManager shared] roomAddTrackToQueue:t completion:^(NSError *qErr) {
-                            [SPToast showMessage:qErr ? qErr.localizedDescription : [NSString stringWithFormat:@"已将「%@」加入共享队列", t.name]];
-                        }];
-                    }
-                }]];
-            }
-            SPBottomSheetController *picker = [SPBottomSheetController optionsSheetWithTitle:[NSString stringWithFormat:@"搜索「%@」", kw]
-                                                                                    subtitle:@"选择歌曲立即播放或加入房间共享队列"
-                                                                                  headerIcon:@"music.note.list"
-                                                                             headerIconColor:SPTheme.accentColor
-                                                                                     options:opts];
-            [picker presentFrom:weakSelf];
-        }];
-    }];
-    [searchSheet presentFrom:self];
+    [SPRoomSongPickerSheet presentFromViewController:self];
 }
 
 - (void)chatInputChanged {

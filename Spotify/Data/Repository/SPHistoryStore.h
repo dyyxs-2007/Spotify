@@ -21,6 +21,7 @@ FOUNDATION_EXPORT NSNotificationName const SPHistoryDidUpdateNotification;
 - (void)recordTrack:(SPTrack *)track;
 - (void)clearHistory;
 - (void)reloadForCurrentUser;
+- (BOOL)migrateGuestDataIntoCurrentUserIfNeeded;
 
 @end
 

@@ -38,12 +38,17 @@ export interface NowPlayingDTO {
   updatedAt: string;
 }
 
-export function formatActiveStatus(row: {
-  status_emoji?: string | null;
-  status_text?: string | null;
-  status_is_busy?: boolean | null;
-  status_expires_at?: Date | string | null;
-}): UserStatusDTO | null {
+export function formatActiveStatus(
+  row: {
+    status_emoji?: string | null;
+    status_text?: string | null;
+    status_is_busy?: boolean | null;
+    status_expires_at?: Date | string | null;
+    status_hidden?: boolean | null;
+  },
+  viewerIsSelf = true,
+): UserStatusDTO | null {
+  if (!viewerIsSelf && row.status_hidden) return null;
   const emoji = row.status_emoji || '';
   const text = row.status_text || '';
   const isBusy = Boolean(row.status_is_busy);

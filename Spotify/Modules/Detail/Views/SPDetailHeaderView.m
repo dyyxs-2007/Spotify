@@ -100,7 +100,8 @@
     [_followButton addTarget:self action:@selector(followTapped) forControlEvents:UIControlEventTouchUpInside];
     _followButton.hidden = YES;
 
-    _likeButton = [self iconButton:@"heart" size:21 action:@selector(likeTapped)];
+    _likeButton = [self iconButton:@"plus.circle" size:22 action:@selector(likeTapped)];
+    _likeButton.accessibilityLabel = @"收藏到音乐库";
     _shareButton = [self iconButton:@"square.and.arrow.up" size:20 action:@selector(shareTapped)];
     _moreButton = [self iconButton:@"ellipsis" size:20 action:@selector(moreTapped)];
     _shuffleButton = [self iconButton:@"shuffle" size:20 action:@selector(shuffleTapped)];
@@ -203,9 +204,10 @@
     self.currentItemId = item.identifier;
     self.titleLabel.text = item.title;
     BOOL isArtist = (item.mediaType == SPMediaTypeArtist);
+    BOOL isOwnOrLikedPlaylist = ([item.identifier isEqualToString:SPLikedSongsPlaylistId] || [item.identifier hasPrefix:@"user_pl_"]);
     self.circularCover = isArtist;
     self.followButton.hidden = !isArtist;
-    self.likeButton.hidden = isArtist;
+    self.likeButton.hidden = (isArtist || isOwnOrLikedPlaylist);
     self.coverView.layer.cornerRadius = self.circularCover ? 100 : 6;
     [self setNeedsLayout];
 
@@ -225,7 +227,7 @@
         isPodcast = pl.isPodcast;
         desc = pl.desc;
         if (pl.followerCount > 0) {
-            NSString *unit = isPodcast ? @"人订阅" : @"次点赞";
+            NSString *unit = isPodcast ? @"人订阅" : @"人收藏";
             owner = [NSString stringWithFormat:@"%@ · %@ %@", pl.creatorName ?: @"Spotify", [SPFormatter countString:pl.followerCount], unit];
         } else {
             owner = pl.creatorName ?: @"你";
@@ -290,9 +292,9 @@
 
 - (void)updateLikeState:(BOOL)liked animated:(BOOL)animated {
     self.liked = liked;
-    NSString *symbol = liked ? @"heart.fill" : @"heart";
+    NSString *symbol = liked ? @"checkmark.circle.fill" : @"plus.circle";
     self.likeButton.tintColor = liked ? SPTheme.accentColor : SPTheme.textSecondaryColor;
-    [self.likeButton sp_setSymbol:symbol size:21 weight:UIImageSymbolWeightMedium animated:animated];
+    [self.likeButton sp_setSymbol:symbol size:22 weight:UIImageSymbolWeightMedium animated:animated];
 }
 
 - (void)traitCollectionDidChange:(UITraitCollection *)previousTraitCollection {

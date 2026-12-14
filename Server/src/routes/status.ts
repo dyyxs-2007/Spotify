@@ -10,6 +10,11 @@ const StatusSchema = z.object({
   text: z.string().trim().max(80).default(''),
   isBusy: z.boolean().default(false),
   clearAfter: z.enum(['never', '30m', '1h', '4h', 'today', 'week']).optional().default('never'),
+  hidden: z.boolean().optional(),
+});
+
+const StatusVisibilitySchema = z.object({
+  hidden: z.boolean(),
 });
 
 const NowPlayingSchema = z.object({
@@ -66,6 +71,13 @@ export async function registerStatusRoutes(app: FastifyInstance): Promise<void> 
       [uid, emoji, text, isBusy, expiresAt],
     );
 
+    if (parsed.data.hidden !== undefined) {
+      await query(`UPDATE users SET status_hidden = $1, updated_at = NOW() WHERE id = $2`, [parsed.data.hidden, uid]);
+    }
+
+    const visRes = await query<{ status_hidden: boolean }>(`SELECT status_hidden FROM users WHERE id = $1`, [uid]);
+    const statusHidden = Boolean(visRes.rows[0]?.status_hidden);
+
     const status =
       emoji || text || isBusy
         ? { emoji, text, isBusy, expiresAt: expiresAt ? expiresAt.toISOString() : null }
@@ -76,10 +88,45 @@ export async function registerStatusRoutes(app: FastifyInstance): Promise<void> 
       userId: uid,
       online: realtimeHub.isUserOnline(uid),
       lastSeenAt: new Date().toISOString(),
-      status,
+      status: statusHidden ? null : status,
     });
 
-    return reply.send({ code: 200, status });
+    return reply.send({ code: 200, status, statusHidden });
+  });
+
+  app.put('/api/status/visibility', { preHandler: requireAuth }, async (request, reply) => {
+    const parsed = StatusVisibilitySchema.safeParse(request.body);
+    if (!parsed.success) {
+      return reply.code(400).send({ code: 400, message: '参数无效' });
+    }
+    const uid = request.authUser!.id;
+    const hidden = parsed.data.hidden;
+    await query(`UPDATE users SET status_hidden = $1, updated_at = NOW() WHERE id = $2`, [hidden, uid]);
+
+    const stRes = await query<{ emoji: string; text: string; is_busy: boolean; expires_at: Date | null }>(
+      `SELECT emoji, text, is_busy, expires_at FROM user_status WHERE user_id = $1`,
+      [uid],
+    );
+    const st = stRes.rows[0];
+    const activeStatus =
+      st && (st.emoji || st.text || st.is_busy) && (!st.expires_at || st.expires_at.getTime() > Date.now())
+        ? {
+            emoji: st.emoji,
+            text: st.text,
+            isBusy: st.is_busy,
+            expiresAt: st.expires_at ? st.expires_at.toISOString() : null,
+          }
+        : null;
+
+    const { followerIds } = await realtimeHub.getAudienceUserIds(uid);
+    realtimeHub.sendToUsers(followerIds, 'presence.update', {
+      userId: uid,
+      online: realtimeHub.isUserOnline(uid),
+      lastSeenAt: new Date().toISOString(),
+      status: hidden ? null : activeStatus,
+    });
+
+    return reply.send({ code: 200, statusHidden: hidden, status: activeStatus });
   });
 
   app.delete('/api/status', { preHandler: requireAuth }, async (request, reply) => {

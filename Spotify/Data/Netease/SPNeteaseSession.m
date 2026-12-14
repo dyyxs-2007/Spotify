@@ -74,15 +74,54 @@ static const NSTimeInterval SPAnonCookieTTL = 12 * 3600.0;
     [[NSUserDefaults standardUserDefaults] setObject:trimmed forKey:SPNeteaseBaseURLDefaultsKey];
 }
 
++ (nullable NSString *)compactCookieStringFromRaw:(nullable NSString *)rawCookie {
+    if (rawCookie.length == 0) return nil;
+    static NSSet<NSString *> *wantedKeys;
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{
+        wantedKeys = [NSSet setWithArray:@[@"MUSIC_A", @"MUSIC_U", @"NMTID", @"__csrf"]];
+    });
+
+    NSString *normalized = [rawCookie stringByReplacingOccurrencesOfString:@";;" withString:@";"];
+    NSArray<NSString *> *parts = [normalized componentsSeparatedByString:@";"];
+    NSMutableDictionary<NSString *, NSString *> *kept = [NSMutableDictionary dictionary];
+    NSMutableArray<NSString *> *order = [NSMutableArray array];
+    for (NSString *part in parts) {
+        NSString *trimmed = [part stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+        if (trimmed.length == 0) continue;
+        NSRange eq = [trimmed rangeOfString:@"="];
+        if (eq.location == NSNotFound || eq.location == 0) continue;
+        NSString *key = [[trimmed substringToIndex:eq.location] stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+        NSString *val = [[trimmed substringFromIndex:eq.location + 1] stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+        if ([wantedKeys containsObject:key] && val.length > 0) {
+            if (!kept[key]) [order addObject:key];
+            kept[key] = val;
+        }
+    }
+    if (order.count == 0) {
+        return rawCookie.length <= 512 ? rawCookie : nil;
+    }
+    NSMutableArray<NSString *> *pairs = [NSMutableArray arrayWithCapacity:order.count];
+    for (NSString *k in order) {
+        [pairs addObject:[NSString stringWithFormat:@"%@=%@", k, kept[k]]];
+    }
+    return [pairs componentsJoinedByString:@"; "];
+}
+
 - (instancetype)init {
     if (self = [super init]) {
         _pendingWaiters = [NSMutableArray array];
-        _userCookie = [SPKeychainStore stringForKey:SPNeteaseUserCookieKeychainKey];
+        NSString *savedUserCookie = [SPKeychainStore stringForKey:SPNeteaseUserCookieKeychainKey];
+        _userCookie = [SPNeteaseSession compactCookieStringFromRaw:savedUserCookie];
         _userId = [SPKeychainStore stringForKey:SPNeteaseUserIdKeychainKey];
 
         NSTimeInterval ts = [[NSUserDefaults standardUserDefaults] doubleForKey:SPNeteaseAnonTimestampDefaultsKey];
         if (ts > 0 && (CFAbsoluteTimeGetCurrent() - ts) < SPAnonCookieTTL) {
-            _anonymousCookie = [[NSUserDefaults standardUserDefaults] stringForKey:SPNeteaseAnonCookieDefaultsKey];
+            NSString *savedAnon = [[NSUserDefaults standardUserDefaults] stringForKey:SPNeteaseAnonCookieDefaultsKey];
+            _anonymousCookie = [SPNeteaseSession compactCookieStringFromRaw:savedAnon];
+            if (_anonymousCookie.length > 0 && savedAnon.length > _anonymousCookie.length) {
+                [[NSUserDefaults standardUserDefaults] setObject:_anonymousCookie forKey:SPNeteaseAnonCookieDefaultsKey];
+            }
         }
     }
     return self;
@@ -95,10 +134,11 @@ static const NSTimeInterval SPAnonCookieTTL = 12 * 3600.0;
 }
 
 - (void)setUserCookie:(NSString *)userCookie {
+    NSString *compact = [SPNeteaseSession compactCookieStringFromRaw:userCookie];
     @synchronized (self) {
-        _userCookie = [userCookie copy];
-        if (userCookie.length > 0) {
-            [SPKeychainStore setString:userCookie forKey:SPNeteaseUserCookieKeychainKey];
+        _userCookie = [compact copy];
+        if (compact.length > 0) {
+            [SPKeychainStore setString:compact forKey:SPNeteaseUserCookieKeychainKey];
         } else {
             [SPKeychainStore deleteValueForKey:SPNeteaseUserCookieKeychainKey];
         }
@@ -129,10 +169,11 @@ static const NSTimeInterval SPAnonCookieTTL = 12 * 3600.0;
 }
 
 - (void)setAnonymousCookie:(NSString *)anonymousCookie {
+    NSString *compact = [SPNeteaseSession compactCookieStringFromRaw:anonymousCookie];
     @synchronized (self) {
-        _anonymousCookie = [anonymousCookie copy];
-        if (anonymousCookie.length > 0) {
-            [[NSUserDefaults standardUserDefaults] setObject:anonymousCookie forKey:SPNeteaseAnonCookieDefaultsKey];
+        _anonymousCookie = [compact copy];
+        if (compact.length > 0) {
+            [[NSUserDefaults standardUserDefaults] setObject:compact forKey:SPNeteaseAnonCookieDefaultsKey];
             [[NSUserDefaults standardUserDefaults] setDouble:CFAbsoluteTimeGetCurrent() forKey:SPNeteaseAnonTimestampDefaultsKey];
         } else {
             [[NSUserDefaults standardUserDefaults] removeObjectForKey:SPNeteaseAnonCookieDefaultsKey];
@@ -174,7 +215,8 @@ static const NSTimeInterval SPAnonCookieTTL = 12 * 3600.0;
 
     __weak typeof(self) weakSelf = self;
     [client GET:@"/register/anonimous" parameters:nil cookie:nil bypassCache:YES completion:^(NSDictionary *json, NSError *error) {
-        NSString *cookie = [json[@"cookie"] isKindOfClass:NSString.class] ? json[@"cookie"] : nil;
+        NSString *rawCookie = [json[@"cookie"] isKindOfClass:NSString.class] ? json[@"cookie"] : nil;
+        NSString *cookie = [SPNeteaseSession compactCookieStringFromRaw:rawCookie];
         NSArray<void (^)(NSString *)> *waiters = nil;
         @synchronized (weakSelf) {
             if (cookie.length > 0) {
@@ -189,6 +231,16 @@ static const NSTimeInterval SPAnonCookieTTL = 12 * 3600.0;
             block(resolved);
         }
     }];
+}
+
+- (void)refreshAnonymousCookieWithClient:(SPHTTPClient *)client
+                              completion:(void (^)(NSString * _Nullable))completion {
+    if (self.userCookie.length > 0) {
+        if (completion) completion(self.userCookie);
+        return;
+    }
+    self.anonymousCookie = nil;
+    [self ensureCookieWithClient:client completion:completion];
 }
 
 - (void)clearUserSession {

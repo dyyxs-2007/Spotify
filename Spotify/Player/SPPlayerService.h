@@ -38,6 +38,7 @@ typedef NS_ENUM(NSInteger, SPRepeatMode) {
 - (void)playerDidUpdateProgress:(SPPlayerService *)player;
 - (void)playerDidChangeQueue:(SPPlayerService *)player;
 - (void)playerDidChangeMode:(SPPlayerService *)player;
+- (void)player:(SPPlayerService *)player didSeekToTime:(NSTimeInterval)time;
 @end
 
 @interface SPPlayerService : NSObject
@@ -63,6 +64,8 @@ typedef NS_ENUM(NSInteger, SPRepeatMode) {
 @property (nonatomic, copy, readonly) NSArray<SPTrack *> *upNextTracks;
 @property (nonatomic, strong, readonly, nullable) SPTrack *previousTrack;
 @property (nonatomic, strong, readonly, nullable) SPTrack *nextTrack;
+/// 当曲目播放完毕时，若外部协调器（如一起听房间）接管切歌/暂停，返回 YES 以阻止本地队列自动循环
+@property (nonatomic, copy, nullable) BOOL (^onTrackDidFinishIntercept)(SPTrack *finishedTrack);
 
 #pragma mark - Observers
 - (void)addObserver:(id<SPPlayerObserver>)observer;
@@ -81,6 +84,9 @@ typedef NS_ENUM(NSInteger, SPRepeatMode) {
 - (void)previous;
 /// 直接切换到队列中的上一首（不触发 3 秒后重头播放逻辑，用于左右滑动预览提交）
 - (void)skipToPreviousTrack;
+/// 切到上一首/下一首，由调用方显式控制是否自动起播（防止暂停状态下滑动预览误触发播音）
+- (void)switchToNextTrackAutoPlay:(BOOL)autoPlay;
+- (void)switchToPreviousTrackAutoPlay:(BOOL)autoPlay;
 - (void)seekToTime:(NSTimeInterval)time;
 - (void)toggleShuffle;
 - (void)cycleRepeatMode;

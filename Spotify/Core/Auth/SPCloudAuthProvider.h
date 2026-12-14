@@ -12,6 +12,8 @@
 NS_ASSUME_NONNULL_BEGIN
 
 @interface SPCloudAuthProvider : NSObject <SPAuthProvider>
+/// 注册时可选附带的密保问题与答案（将在一次 register 调用后自动清空）
++ (void)setPendingSecurityQuestion:(nullable NSString *)question answer:(nullable NSString *)answer;
 /// 读取并清空刚刚注册云端账号时服务器下发的一次性 12 位账户恢复码
 + (nullable NSString *)consumeLastIssuedRecoveryCode;
 @end

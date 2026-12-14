@@ -69,7 +69,9 @@ export async function registerDMRoutes(app: FastifyInstance): Promise<void> {
       peer_username: string;
       peer_nickname: string;
       peer_avatar_url: string | null;
+      peer_banner_url: string | null;
       peer_last_seen_at: Date;
+      status_hidden: boolean | null;
       status_emoji: string | null;
       status_text: string | null;
       status_is_busy: boolean | null;
@@ -91,7 +93,9 @@ export async function registerDMRoutes(app: FastifyInstance): Promise<void> {
               u.username AS peer_username,
               u.nickname AS peer_nickname,
               u.avatar_url AS peer_avatar_url,
+              u.banner_url AS peer_banner_url,
               u.last_seen_at AS peer_last_seen_at,
+              u.status_hidden AS status_hidden,
               us.emoji AS status_emoji,
               us.text AS status_text,
               us.is_busy AS status_is_busy,
@@ -139,9 +143,10 @@ export async function registerDMRoutes(app: FastifyInstance): Promise<void> {
           username: r.peer_username,
           nickname: r.peer_nickname,
           avatarUrl: r.peer_avatar_url,
+          bannerUrl: r.peer_banner_url,
           online: realtimeHub.isUserOnline(r.peer_id),
           lastSeenAt: r.peer_last_seen_at ? new Date(r.peer_last_seen_at).toISOString() : null,
-          status: formatActiveStatus(r),
+          status: formatActiveStatus(r, false),
         },
         lastMessage: r.last_msg_id
           ? {

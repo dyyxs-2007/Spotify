@@ -73,6 +73,7 @@ typedef NS_ENUM(NSInteger, SPListeningChartRange) {
                      countPlay:(BOOL)countPlay;
 
 - (void)reloadForCurrentUser;
+- (BOOL)migrateGuestDataIntoCurrentUserIfNeeded;
 - (void)clearCurrentUserStats;
 
 - (SPListeningStatsSnapshot *)currentSnapshot;

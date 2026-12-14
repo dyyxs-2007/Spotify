@@ -494,17 +494,28 @@
 
 #pragma mark - Notifications & Actions
 
+- (BOOL)upsertMessage:(SPSocialMessage *)incoming scrollAnimated:(BOOL)animated {
+    if (!incoming) return NO;
+    for (NSUInteger i = 0; i < self.messages.count; i++) {
+        SPSocialMessage *m = self.messages[i];
+        BOOL sameId = (incoming.messageId.length > 0 && [m.messageId isEqualToString:incoming.messageId]);
+        BOOL sameClientId = (incoming.clientMsgId.length > 0 && [m.clientMsgId isEqualToString:incoming.clientMsgId]);
+        if (sameId || sameClientId) {
+            self.messages[i] = incoming;
+            [self.tableView reloadData];
+            return NO;
+        }
+    }
+    [self.messages addObject:incoming];
+    [self.tableView reloadData];
+    [self scrollToBottomAnimated:animated];
+    return YES;
+}
+
 - (void)messageNotification:(NSNotification *)note {
     SPSocialMessage *incoming = note.userInfo[@"message"];
     if (incoming && [incoming.conversationId isEqualToString:self.conversation.conversationId]) {
-        BOOL exists = NO;
-        for (SPSocialMessage *m in self.messages) {
-            if ([m.messageId isEqualToString:incoming.messageId]) { exists = YES; break; }
-        }
-        if (!exists) {
-            [self.messages addObject:incoming];
-            [self.tableView reloadData];
-            [self scrollToBottomAnimated:YES];
+        if ([self upsertMessage:incoming scrollAnimated:YES]) {
             [self markLatestRead];
         }
     }
@@ -575,15 +586,7 @@
         if (error) { [SPToast showMessage:error.localizedDescription ?: @"发送失败"]; return; }
         if (message) {
             [[SPSocialDatabase shared] saveMessages:@[message] forConversationId:weakSelf.conversation.conversationId];
-            BOOL exists = NO;
-            for (SPSocialMessage *m in weakSelf.messages) {
-                if ([m.messageId isEqualToString:message.messageId]) { exists = YES; break; }
-            }
-            if (!exists) {
-                [weakSelf.messages addObject:message];
-                [weakSelf.tableView reloadData];
-                [weakSelf scrollToBottomAnimated:YES];
-            }
+            [weakSelf upsertMessage:message scrollAnimated:YES];
             [[SPSocialManager shared] refreshConversations:nil];
         }
     }];
@@ -617,9 +620,8 @@
                 if (err) { [SPToast showMessage:err.localizedDescription]; return; }
                 if (message) {
                     [[SPSocialDatabase shared] saveMessages:@[message] forConversationId:weakSelf.conversation.conversationId];
-                    [weakSelf.messages addObject:message];
-                    [weakSelf.tableView reloadData];
-                    [weakSelf scrollToBottomAnimated:YES];
+                    [weakSelf upsertMessage:message scrollAnimated:YES];
+                    [[SPSocialManager shared] refreshConversations:nil];
                 }
             }];
         }]];

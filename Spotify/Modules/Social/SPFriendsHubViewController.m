@@ -32,7 +32,7 @@
 @property (nonatomic, copy, nullable) void (^onActionTap)(void);
 @property (nonatomic, copy, nullable) void (^onNowPlayingTap)(void);
 + (NSString *)reuseId;
-- (void)configureWithUser:(SPSocialUser *)user;
+- (void)configureWithUser:(SPSocialUser *)user showActivity:(BOOL)showActivity;
 @end
 
 @implementation SPSocialUserCell
@@ -174,7 +174,7 @@
     return self;
 }
 
-- (void)configureWithUser:(SPSocialUser *)user {
+- (void)configureWithUser:(SPSocialUser *)user showActivity:(BOOL)showActivity {
     UITraitCollection *tc = [SPTheme resolvedTraitCollectionForView:self];
     BOOL isLight = (tc.userInterfaceStyle == UIUserInterfaceStyleLight);
     self.cardView.layer.borderWidth = isLight ? (1.0 / UIScreen.mainScreen.scale) : 0;
@@ -195,13 +195,19 @@
     self.onlineDot.layer.borderColor = [SPTheme.elevatedColor resolvedColorWithTraitCollection:[SPTheme resolvedTraitCollectionForView:self]].CGColor;
 
     self.nameLabel.text = user.nickname;
-    if (user.status.displayText.length > 0) {
-        self.statusLabel.text = [NSString stringWithFormat:@"%@%@ · @%@",
-                                 user.status.displayText,
-                                 user.status.isBusy ? @" (忙碌)" : @"",
-                                 user.username];
+    if (showActivity) {
+        if (user.status.displayText.length > 0) {
+            self.statusLabel.text = [NSString stringWithFormat:@"%@%@ · @%@",
+                                     user.status.displayText,
+                                     user.status.isBusy ? @" (忙碌)" : @"",
+                                     user.username];
+        } else {
+            self.statusLabel.text = [NSString stringWithFormat:@"@%@ · %@", user.username, user.online ? @"在线" : @"离线"];
+        }
     } else {
-        self.statusLabel.text = [NSString stringWithFormat:@"@%@ · %@", user.username, user.online ? @"在线" : @"离线"];
+        // 互关好友 / 关注 / 粉丝 / 搜索结果保持清爽联系人样式，仅在「好友动态」展示心情状态与当前听歌
+        NSString *relTag = user.isFriend ? @"互关好友" : (user.isFollowedBy ? @"关注了你" : (user.online ? @"在线" : @"离线"));
+        self.statusLabel.text = [NSString stringWithFormat:@"@%@ · %@", user.username, relTag];
     }
 
     UIColor *inversePrimary = [UIColor colorWithDynamicProvider:^UIColor *(UITraitCollection *tc) {
@@ -222,8 +228,8 @@
         [self.actionButton setTitleColor:inversePrimary forState:UIControlStateNormal];
     }
 
-    BOOL hasRoom = user.activeRoomId.length > 0;
-    BOOL hasNP = (user.nowPlaying != nil && user.nowPlaying.track != nil);
+    BOOL hasRoom = showActivity && user.activeRoomId.length > 0;
+    BOOL hasNP = showActivity && (user.nowPlaying != nil && user.nowPlaying.track != nil);
     if (hasRoom) {
         self.nowPlayingStrip.hidden = NO;
         self.nowPlayingStrip.backgroundColor = [SPTheme.socialBlueColor colorWithAlphaComponent:0.12];
@@ -568,7 +574,8 @@
 - (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)indexPath {
     SPSocialUserCell *cell = [tableView dequeueReusableCellWithIdentifier:[SPSocialUserCell reuseId] forIndexPath:indexPath];
     SPSocialUser *user = [self currentItems][indexPath.row];
-    [cell configureWithUser:user];
+    BOOL showActivity = (!self.isSearching && self.selectedTab == 0);
+    [cell configureWithUser:user showActivity:showActivity];
 
     __weak typeof(self) weakSelf = self;
     cell.onActionTap = ^{

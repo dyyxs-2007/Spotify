@@ -28,6 +28,10 @@ function normalizeRecoveryCode(code: string): string {
   return code.toUpperCase().replace(/[^A-Z0-9]/g, '');
 }
 
+function normalizeSecurityAnswer(answer: string): string {
+  return answer.trim().toLowerCase().replace(/\s+/g, ' ');
+}
+
 const RegisterSchema = z.object({
   username: z
     .string()
@@ -39,6 +43,8 @@ const RegisterSchema = z.object({
   nickname: z.string().trim().min(1).max(32).optional(),
   email: z.string().trim().email('邮箱格式不正确').optional().or(z.literal('')),
   deviceName: z.string().trim().max(64).optional(),
+  securityQuestion: z.string().trim().max(120).optional().or(z.literal('')),
+  securityAnswer: z.string().trim().max(120).optional().or(z.literal('')),
 });
 
 const LoginSchema = z.object({
@@ -59,7 +65,10 @@ interface FullUserRow {
   email: string | null;
   nickname: string;
   avatar_url: string | null;
+  banner_url: string | null;
   bio: string;
+  status_hidden?: boolean | null;
+  security_question?: string | null;
   last_seen_at: Date;
   created_at: Date;
   status_emoji: string | null;
@@ -109,11 +118,15 @@ export function formatUserProfile(row: FullUserRow, viewerId: string) {
     email: isSelf ? row.email : undefined,
     nickname: row.nickname,
     avatarUrl: row.avatar_url || null,
+    bannerUrl: row.banner_url || null,
     bio: row.bio || '',
     online,
     lastSeenAt: row.last_seen_at ? new Date(row.last_seen_at).toISOString() : null,
     createdAt: row.created_at ? new Date(row.created_at).toISOString() : null,
-    status: formatActiveStatus(row),
+    status: formatActiveStatus(row, isSelf),
+    statusHidden: isSelf ? Boolean(row.status_hidden) : undefined,
+    hasSecurityQuestion: isSelf ? Boolean(row.security_question && row.security_question.trim().length > 0) : undefined,
+    securityQuestion: isSelf ? (row.security_question || null) : undefined,
     nowPlaying,
     nowPlayingVisibility: isSelf ? row.np_visibility || 'friends' : undefined,
     incognito: isSelf ? Boolean(row.np_incognito) : undefined,
@@ -131,7 +144,8 @@ export function formatUserProfile(row: FullUserRow, viewerId: string) {
 
 export async function fetchUserWithProfile(targetId: string, viewerId: string): Promise<FullUserRow | null> {
   const res = await query<FullUserRow>(
-    `SELECT u.id::text AS id, u.username, u.email, u.nickname, u.avatar_url, u.bio,
+    `SELECT u.id::text AS id, u.username, u.email, u.nickname, u.avatar_url, u.banner_url, u.bio,
+            u.status_hidden, u.security_question,
             u.last_seen_at, u.created_at,
             us.emoji AS status_emoji, us.text AS status_text, us.is_busy AS status_is_busy, us.expires_at AS status_expires_at,
             np.track AS np_track, np.is_playing AS np_is_playing, np.position_ms AS np_position_ms,
@@ -180,12 +194,26 @@ export async function registerAuthRoutes(app: FastifyInstance): Promise<void> {
     const passwordHash = await hashPassword(password);
     const recoveryCode = generateRecoveryCode();
     const recoveryCodeHash = hashToken(normalizeRecoveryCode(recoveryCode));
+    const secQuestion = parsed.data.securityQuestion ? sanitizeText(parsed.data.securityQuestion) : '';
+    const secAnswer = parsed.data.securityAnswer ? normalizeSecurityAnswer(parsed.data.securityAnswer) : '';
+    const securityQuestionVal = secQuestion && secAnswer ? secQuestion : null;
+    const securityAnswerHashVal = secQuestion && secAnswer ? await hashPassword(secAnswer) : null;
+
     const created = await withTransaction(async (client) => {
       const ins = await client.query<{ id: string; username: string }>(
-        `INSERT INTO users (username, username_lower, email, password_hash, nickname, recovery_code_hash)
-         VALUES ($1, $2, $3, $4, $5, $6)
+        `INSERT INTO users (username, username_lower, email, password_hash, nickname, recovery_code_hash, security_question, security_answer_hash)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
          RETURNING id::text AS id, username`,
-        [username, usernameLower, email, passwordHash, nickname, recoveryCodeHash],
+        [
+          username,
+          usernameLower,
+          email,
+          passwordHash,
+          nickname,
+          recoveryCodeHash,
+          securityQuestionVal,
+          securityAnswerHashVal,
+        ],
       );
       const userId = ins.rows[0].id;
       await client.query(`INSERT INTO user_status (user_id) VALUES ($1) ON CONFLICT DO NOTHING`, [userId]);
@@ -263,12 +291,74 @@ export async function registerAuthRoutes(app: FastifyInstance): Promise<void> {
     return reply.send({ code: 200, message: '已退出登录' });
   });
 
-  // Reset password using 12-char recovery code (for forgotten password)
-  const ResetPasswordSchema = z.object({
-    account: z.string().trim().min(1, '请输入用户名或邮箱'),
-    recoveryCode: z.string().trim().min(6, '请输入账户恢复码'),
-    newPassword: z.string().min(6, '新密码至少 6 位').max(100),
+  // Lookup password recovery options (security question vs legacy recovery code)
+  app.get('/api/auth/recovery-options', async (request, reply) => {
+    const account = String(((request.query || {}) as { account?: string }).account || '').trim();
+    if (!account) {
+      return reply.code(400).send({ code: 400, message: '请输入用户名或邮箱' });
+    }
+    const accountLower = account.toLowerCase();
+    const res = await query<{ security_question: string | null; recovery_code_hash: string | null }>(
+      `SELECT security_question, recovery_code_hash FROM users WHERE username_lower = $1 OR LOWER(email) = $1`,
+      [accountLower],
+    );
+    const user = res.rows[0];
+    if (!user) {
+      return reply.code(404).send({ code: 404, message: '未找到该账号，请检查用户名或邮箱' });
+    }
+    return reply.send({
+      code: 200,
+      exists: true,
+      hasSecurityQuestion: Boolean(user.security_question && user.security_question.trim().length > 0),
+      securityQuestion: user.security_question || null,
+      hasRecoveryCode: Boolean(user.recovery_code_hash),
+    });
   });
+
+  // Set or update security question while logged in
+  const SecurityQuestionSchema = z.object({
+    password: z.string().min(1, '请输入当前密码'),
+    securityQuestion: z.string().trim().min(2, '请选择或输入密保问题').max(120),
+    securityAnswer: z.string().trim().min(1, '请输入密保答案').max(120),
+  });
+
+  app.put('/api/auth/security-question', { preHandler: requireAuth }, async (request, reply) => {
+    const parsed = SecurityQuestionSchema.safeParse(request.body);
+    if (!parsed.success) {
+      return reply.code(400).send({ code: 400, message: parsed.error.issues[0]?.message || '参数无效' });
+    }
+    const uid = request.authUser!.id;
+    const res = await query<{ password_hash: string }>(`SELECT password_hash FROM users WHERE id = $1`, [uid]);
+    const row = res.rows[0];
+    if (!row || !(await verifyPassword(parsed.data.password, row.password_hash))) {
+      return reply.code(401).send({ code: 401, message: '当前密码不正确' });
+    }
+    const question = sanitizeText(parsed.data.securityQuestion);
+    const answerHash = await hashPassword(normalizeSecurityAnswer(parsed.data.securityAnswer));
+    await query(
+      `UPDATE users SET security_question = $1, security_answer_hash = $2, updated_at = NOW() WHERE id = $3`,
+      [question, answerHash, uid],
+    );
+    const updated = await fetchUserWithProfile(uid, uid);
+    return reply.send({
+      code: 200,
+      message: '密保问题已设置',
+      user: updated ? formatUserProfile(updated, uid) : null,
+    });
+  });
+
+  // Reset password using EITHER security question answer OR legacy recovery code
+  const ResetPasswordSchema = z
+    .object({
+      account: z.string().trim().min(1, '请输入用户名或邮箱'),
+      securityAnswer: z.string().trim().max(120).optional(),
+      recoveryCode: z.string().trim().max(40).optional(),
+      newPassword: z.string().min(6, '新密码至少 6 位').max(100),
+    })
+    .refine(
+      (data) => Boolean((data.securityAnswer && data.securityAnswer.length > 0) || (data.recoveryCode && data.recoveryCode.length >= 6)),
+      { message: '请输入密保答案或恢复码' },
+    );
 
   app.post('/api/auth/reset-password', async (request, reply) => {
     const parsed = ResetPasswordSchema.safeParse(request.body);
@@ -276,14 +366,29 @@ export async function registerAuthRoutes(app: FastifyInstance): Promise<void> {
       return reply.code(400).send({ code: 400, message: parsed.error.issues[0]?.message || '参数无效' });
     }
     const accountLower = parsed.data.account.toLowerCase();
-    const res = await query<{ id: string; recovery_code_hash: string | null }>(
-      `SELECT id::text AS id, recovery_code_hash FROM users WHERE username_lower = $1 OR LOWER(email) = $1`,
+    const res = await query<{ id: string; recovery_code_hash: string | null; security_answer_hash: string | null }>(
+      `SELECT id::text AS id, recovery_code_hash, security_answer_hash FROM users WHERE username_lower = $1 OR LOWER(email) = $1`,
       [accountLower],
     );
     const user = res.rows[0];
-    const submittedHash = hashToken(normalizeRecoveryCode(parsed.data.recoveryCode));
-    if (!user || !user.recovery_code_hash || user.recovery_code_hash !== submittedHash) {
-      return reply.code(401).send({ code: 401, message: '账号或恢复码不正确' });
+    if (!user) {
+      return reply.code(401).send({ code: 401, message: '账号或验证信息不正确' });
+    }
+
+    let verified = false;
+    if (parsed.data.securityAnswer && parsed.data.securityAnswer.length > 0) {
+      if (user.security_answer_hash) {
+        verified = await verifyPassword(normalizeSecurityAnswer(parsed.data.securityAnswer), user.security_answer_hash);
+      }
+      if (!verified) {
+        return reply.code(401).send({ code: 401, message: '密保答案不正确' });
+      }
+    } else if (parsed.data.recoveryCode && parsed.data.recoveryCode.length >= 6) {
+      const submittedHash = hashToken(normalizeRecoveryCode(parsed.data.recoveryCode));
+      verified = Boolean(user.recovery_code_hash && user.recovery_code_hash === submittedHash);
+      if (!verified) {
+        return reply.code(401).send({ code: 401, message: '账号或恢复码不正确' });
+      }
     }
 
     const nextHash = await hashPassword(parsed.data.newPassword);
@@ -300,7 +405,7 @@ export async function registerAuthRoutes(app: FastifyInstance): Promise<void> {
     });
     return reply.send({
       code: 200,
-      message: '密码已重置，请妥善保存新的恢复码',
+      message: '密码已重置，请使用新密码登录',
       recoveryCode: newRecoveryCode,
     });
   });
@@ -390,6 +495,93 @@ export async function registerAuthRoutes(app: FastifyInstance): Promise<void> {
     return reply.send(row.avatar_bytes);
   });
 
+  // Upload custom profile header banner (base64 JPEG/PNG/WebP <= 900KB)
+  app.post('/api/users/me/banner', { preHandler: requireAuth }, async (request, reply) => {
+    const parsed = UploadAvatarSchema.safeParse(request.body);
+    if (!parsed.success) {
+      return reply.code(400).send({ code: 400, message: parsed.error.issues[0]?.message || '背景图数据无效' });
+    }
+    const rawB64 = parsed.data.imageBase64.replace(/^data:image\/[a-zA-Z0-9.+-]+;base64,/, '');
+    const buf = Buffer.from(rawB64, 'base64');
+    if (buf.length < 32 || buf.length > 900 * 1024) {
+      return reply.code(400).send({ code: 400, message: '背景图片大小需在 900KB 以内' });
+    }
+    const uid = request.authUser!.id;
+    const bannerUrl = `/api/users/${uid}/banner?v=${Date.now()}`;
+    await query(
+      `UPDATE users SET banner_bytes = $1, banner_mime = $2, banner_url = $3, updated_at = NOW() WHERE id = $4`,
+      [buf, parsed.data.mimeType, bannerUrl, uid],
+    );
+    const row = await fetchUserWithProfile(uid, uid);
+    return reply.send({ code: 200, user: row ? formatUserProfile(row, uid) : null });
+  });
+
+  app.delete('/api/users/me/banner', { preHandler: requireAuth }, async (request, reply) => {
+    const uid = request.authUser!.id;
+    await query(
+      `UPDATE users SET banner_bytes = NULL, banner_mime = NULL, banner_url = NULL, updated_at = NOW() WHERE id = $1`,
+      [uid],
+    );
+    const row = await fetchUserWithProfile(uid, uid);
+    return reply.send({ code: 200, user: row ? formatUserProfile(row, uid) : null });
+  });
+
+  app.get('/api/users/:id/banner', async (request, reply) => {
+    const targetId = String((request.params as { id: string }).id || '');
+    if (!/^\d+$/.test(targetId)) {
+      return reply.code(400).send({ code: 400, message: '无效的用户 ID' });
+    }
+    const res = await query<{ banner_bytes: Buffer | null; banner_mime: string | null }>(
+      `SELECT banner_bytes, banner_mime FROM users WHERE id = $1`,
+      [targetId],
+    );
+    const row = res.rows[0];
+    if (!row || !row.banner_bytes) {
+      return reply.code(404).send({ code: 404, message: '未设置主页背景' });
+    }
+    reply.header('Content-Type', row.banner_mime || 'image/jpeg');
+    reply.header('Cache-Control', 'public, max-age=86400');
+    return reply.send(row.banner_bytes);
+  });
+
+  // Cloud library snapshot sync (liked tracks, playlists, followed artists, saved collections)
+  app.get('/api/users/me/library', { preHandler: requireAuth }, async (request, reply) => {
+    const uid = request.authUser!.id;
+    const res = await query<{ library_snapshot: unknown; library_updated_at: Date | null }>(
+      `SELECT library_snapshot, library_updated_at FROM users WHERE id = $1`,
+      [uid],
+    );
+    const row = res.rows[0];
+    return reply.send({
+      code: 200,
+      library: row?.library_snapshot || null,
+      updatedAt: row?.library_updated_at ? new Date(row.library_updated_at).toISOString() : null,
+    });
+  });
+
+  app.put('/api/users/me/library', { preHandler: requireAuth }, async (request, reply) => {
+    const uid = request.authUser!.id;
+    const body = (request.body || {}) as { library?: unknown };
+    const snapshot = body.library && typeof body.library === 'object' ? body.library : null;
+    if (!snapshot) {
+      return reply.code(400).send({ code: 400, message: '音乐库数据无效' });
+    }
+    const serialized = JSON.stringify(snapshot);
+    if (serialized.length > 1500 * 1024) {
+      return reply.code(400).send({ code: 400, message: '音乐库同步数据过大' });
+    }
+    const res = await query<{ library_updated_at: Date }>(
+      `UPDATE users SET library_snapshot = $1::jsonb, library_updated_at = NOW(), updated_at = NOW()
+       WHERE id = $2
+       RETURNING library_updated_at`,
+      [serialized, uid],
+    );
+    return reply.send({
+      code: 200,
+      updatedAt: res.rows[0]?.library_updated_at ? new Date(res.rows[0].library_updated_at).toISOString() : new Date().toISOString(),
+    });
+  });
+
   app.get('/api/users/me', { preHandler: requireAuth }, async (request, reply) => {
     const uid = request.authUser!.id;
     const row = await fetchUserWithProfile(uid, uid);
@@ -453,7 +645,8 @@ export async function registerAuthRoutes(app: FastifyInstance): Promise<void> {
     const pattern = `%${q.toLowerCase()}%`;
 
     const res = await query<FullUserRow>(
-      `SELECT u.id::text AS id, u.username, u.email, u.nickname, u.avatar_url, u.bio,
+      `SELECT u.id::text AS id, u.username, u.email, u.nickname, u.avatar_url, u.banner_url, u.bio,
+              u.status_hidden,
               u.last_seen_at, u.created_at,
               us.emoji AS status_emoji, us.text AS status_text, us.is_busy AS status_is_busy, us.expires_at AS status_expires_at,
               np.track AS np_track, np.is_playing AS np_is_playing, np.position_ms AS np_position_ms,
