@@ -5,6 +5,7 @@
 
 #import "SPSystemMediaController.h"
 #import "SPPlayerService.h"
+#import "SPSocialManager.h"
 #import "SPAlbum.h"
 #import <AVFoundation/AVFoundation.h>
 #import <MediaPlayer/MediaPlayer.h>
@@ -41,6 +42,13 @@
     NSNotificationCenter *center = [NSNotificationCenter defaultCenter];
     [center addObserver:self selector:@selector(handleDidEnterBackground) name:UIApplicationDidEnterBackgroundNotification object:nil];
     [center addObserver:self selector:@selector(handleWillEnterForeground) name:UIApplicationWillEnterForegroundNotification object:nil];
+    [center addObserver:self selector:@selector(handleRoomDidUpdate) name:SPSocialRoomDidUpdateNotification object:nil];
+}
+
+- (void)handleRoomDidUpdate {
+    dispatch_async(dispatch_get_main_queue(), ^{
+        [self updateNowPlayingInfo];
+    });
 }
 
 - (void)handleDidEnterBackground {
@@ -245,9 +253,16 @@
 
     NSMutableDictionary *info = [NSMutableDictionary dictionary];
     info[MPMediaItemPropertyTitle] = track.name ?: @"";
-    info[MPMediaItemPropertyArtist] = [track artistNames];
-    if (track.album.name.length > 0) {
-        info[MPMediaItemPropertyAlbumTitle] = track.album.name;
+    SPSocialRoom *activeRoom = [SPSocialManager shared].activeRoom;
+    if (activeRoom) {
+        NSUInteger count = MAX((NSUInteger)1, activeRoom.members.count);
+        info[MPMediaItemPropertyArtist] = [NSString stringWithFormat:@"🎧 一起听 · %@ (%lu人)", activeRoom.name ?: @"房间", (unsigned long)count];
+        info[MPMediaItemPropertyAlbumTitle] = [track artistNames] ?: track.album.name ?: @"";
+    } else {
+        info[MPMediaItemPropertyArtist] = [track artistNames];
+        if (track.album.name.length > 0) {
+            info[MPMediaItemPropertyAlbumTitle] = track.album.name;
+        }
     }
     info[MPNowPlayingInfoPropertyMediaType] = @(MPNowPlayingInfoMediaTypeAudio);
     info[MPNowPlayingInfoPropertyDefaultPlaybackRate] = @(1.0);

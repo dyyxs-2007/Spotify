@@ -182,7 +182,7 @@
     [_statusEntryButton addTarget:self action:@selector(statusPillTapped) forControlEvents:UIControlEventTouchUpInside];
     [profileCard addSubview:_statusEntryButton];
 
-    // 个人音乐库三栏实时概览卡
+    // 社交关系三栏实时概览卡（替代与音乐库重复的 0 值统计卡）
     _statsCard = [UIView new];
     _statsCard.backgroundColor = SPTheme.highlightColor;
     _statsCard.layer.cornerRadius = SPRadiusMD;
@@ -192,15 +192,15 @@
     [self.view addSubview:_statsCard];
 
     UILabel *likedVal = nil;
-    UIView *likedItem = [self statColumnWithTitle:@"已点赞" valueLabel:&likedVal action:@selector(likedStatTapped)];
+    UIView *likedItem = [self statColumnWithTitle:@"好友" valueLabel:&likedVal action:@selector(friendsTapped)];
     _likedCountLabel = likedVal;
 
     UILabel *plVal = nil;
-    UIView *plItem = [self statColumnWithTitle:@"自建歌单" valueLabel:&plVal action:@selector(libraryStatTapped)];
+    UIView *plItem = [self statColumnWithTitle:@"关注" valueLabel:&plVal action:@selector(friendsTapped)];
     _playlistCountLabel = plVal;
 
     UILabel *followVal = nil;
-    UIView *followItem = [self statColumnWithTitle:@"关注歌手" valueLabel:&followVal action:@selector(libraryStatTapped)];
+    UIView *followItem = [self statColumnWithTitle:@"粉丝" valueLabel:&followVal action:@selector(friendsTapped)];
     _followedCountLabel = followVal;
 
     UIStackView *statsStack = [[UIStackView alloc] initWithArrangedSubviews:@[likedItem, plItem, followItem]];
@@ -555,7 +555,7 @@
         SPUser *u = auth.currentUser;
         SPSocialUser *me = [SPSocialManager shared].meProfile;
         self.nameLabel.text = (me.nickname.length > 0) ? me.nickname : u.nickname;
-        self.subLabel.text = u.account;
+        self.subLabel.text = (me.username.length > 0) ? [NSString stringWithFormat:@"@%@", me.username] : u.displayHandle;
         self.planBadgeLabel.hidden = NO;
         self.planBadgeLabel.text = [NSString stringWithFormat:@"  %@  ", u.planName ?: @"Premium"];
         self.footerLoggedInRow.hidden = NO;
@@ -570,10 +570,19 @@
 }
 
 - (void)reloadStatsAndBadges {
-    SPLibraryStore *lib = [SPLibraryStore shared];
-    self.likedCountLabel.text = [NSString stringWithFormat:@"%lu", (unsigned long)lib.likedTracks.count];
-    self.playlistCountLabel.text = [NSString stringWithFormat:@"%lu", (unsigned long)lib.userPlaylists.count];
-    self.followedCountLabel.text = [NSString stringWithFormat:@"%lu", (unsigned long)lib.followedArtists.count];
+    SPSocialManager *mgr = [SPSocialManager shared];
+    SPSocialUser *me = mgr.meProfile;
+    NSInteger friends = me ? me.friendsCount : (NSInteger)mgr.friends.count;
+    NSInteger following = me ? me.followingCount : 0;
+    NSInteger followers = me ? me.followersCount : 0;
+    BOOL showSocialCard = mgr.isCloudSessionActive;
+    self.statsCard.hidden = !showSocialCard;
+    [self.statsCard mas_updateConstraints:^(MASConstraintMaker *make) {
+        make.height.mas_equalTo(showSocialCard ? 58.0 : 0.0);
+    }];
+    self.likedCountLabel.text = [NSString stringWithFormat:@"%ld", (long)friends];
+    self.playlistCountLabel.text = [NSString stringWithFormat:@"%ld", (long)following];
+    self.followedCountLabel.text = [NSString stringWithFormat:@"%ld", (long)followers];
 
     NSUInteger histCount = [SPHistoryStore shared].recentTracks.count;
     self.historySubtitleLabel.hidden = (histCount == 0);
@@ -584,6 +593,7 @@
 
 - (void)reloadSocialState {
     [self reloadUserState];
+    [self reloadStatsAndBadges];
     SPSocialManager *mgr = [SPSocialManager shared];
     BOOL active = mgr.isCloudSessionActive;
     SPSocialStatus *st = mgr.meProfile.status;

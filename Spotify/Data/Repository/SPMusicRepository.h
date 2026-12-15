@@ -22,6 +22,8 @@ FOUNDATION_EXPORT NSNotificationName const SPMusicSourceDidChangeNotification;
 /// L3 缓存命中统计
 @property (nonatomic, assign, readonly) NSUInteger cacheHitCount;
 @property (nonatomic, assign, readonly) NSUInteger cachedEntryCount;
+/// 最近一次首页请求是否因音乐源异常回退到了过期缓存
+@property (nonatomic, assign, readonly) BOOL lastHomeFetchUsedStaleCache;
 
 /// 同步读取 L3 LRU 缓存（命中时在详情页首帧即可直接渲染，避免表头高度跳动）
 - (nullable SPPlaylist *)cachedPlaylistForId:(NSString *)playlistId;

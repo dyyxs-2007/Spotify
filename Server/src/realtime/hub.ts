@@ -240,6 +240,36 @@ export async function registerWebSocketRoutes(app: FastifyInstance): Promise<voi
               isTyping,
             });
           }
+          return;
+        }
+
+        if (event === 'room.reaction') {
+          const roomId = String(data.roomId || '');
+          const emoji = String(data.emoji || '').slice(0, 12);
+          if (!/^\d+$/.test(roomId) || !emoji) return;
+          const memberIds = await realtimeHub.getActiveRoomMemberIds(roomId);
+          if (!memberIds.includes(authedUserId)) return;
+          const uRes = await query<{ nickname: string }>(`SELECT nickname FROM users WHERE id = $1`, [authedUserId]);
+          realtimeHub.sendToUsers(memberIds, 'room.reaction', {
+            roomId,
+            userId: authedUserId,
+            nickname: uRes.rows[0]?.nickname || '',
+            emoji,
+          });
+          return;
+        }
+
+        if (event === 'room.sync_status') {
+          const roomId = String(data.roomId || '');
+          const detached = Boolean(data.detached);
+          if (!/^\d+$/.test(roomId)) return;
+          const memberIds = await realtimeHub.getActiveRoomMemberIds(roomId);
+          if (!memberIds.includes(authedUserId)) return;
+          realtimeHub.sendToUsers(memberIds, 'room.sync_status', {
+            roomId,
+            userId: authedUserId,
+            detached,
+          });
         }
       } catch {
         // Ignore malformed JSON frames

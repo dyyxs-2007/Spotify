@@ -18,6 +18,8 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, copy, nullable) void (^dismissDragProgressHandler)(CGFloat progress);
 /// 在空白播放页点击引导按钮时回调需要跳转的主 Tab（0=首页，2=音乐库）
 @property (nonatomic, copy, nullable) void (^emptyActionHandler)(NSInteger targetTabIndex);
+/// 点击顶部「回到一起听」胶囊时回调（由根容器收起播放页并进入房间）
+@property (nonatomic, copy, nullable) void (^returnToRoomHandler)(void);
 
 @end
 

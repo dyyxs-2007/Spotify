@@ -12,9 +12,18 @@
 #import "SPLocalAuthProvider.h"
 #import "SPNeteaseAuthProvider.h"
 #import "SPSocialManager.h"
+#import "SPRootViewController.h"
+#import "SPConversationsViewController.h"
+#import "SPRoomsLobbyViewController.h"
+#import "SPFriendsHubViewController.h"
+#import "SceneDelegate.h"
+#import <UserNotifications/UserNotifications.h>
 
 static NSString * const SPMusicSourceTypeDefaultsKey = @"sp_music_source_type_v1";
 static NSString * const SPAuthProviderTypeDefaultsKey = @"sp_auth_provider_type_v1";
+
+@interface AppDelegate () <UNUserNotificationCenterDelegate>
+@end
 
 @implementation AppDelegate
 
@@ -39,7 +48,57 @@ static NSString * const SPAuthProviderTypeDefaultsKey = @"sp_auth_provider_type_
 
     // 图片缓存：内存上限 80MB
     SDImageCache.sharedImageCache.config.maxMemoryCost = 80 * 1024 * 1024;
+
+    // 注册 APNs 推送代理（非自动化测试启动时静默向系统注册，真机配齐 Push 证书后即可接收离线通知）
+    UNUserNotificationCenter.currentNotificationCenter.delegate = self;
+    if (![NSProcessInfo.processInfo.arguments containsObject:@"-SPSelfTest"]) {
+        [UNUserNotificationCenter.currentNotificationCenter requestAuthorizationWithOptions:(UNAuthorizationOptionAlert | UNAuthorizationOptionSound | UNAuthorizationOptionBadge)
+                                                                          completionHandler:^(BOOL granted, NSError *error) {
+            if (granted) {
+                dispatch_async(dispatch_get_main_queue(), ^{
+                    [application registerForRemoteNotifications];
+                });
+            }
+        }];
+    }
     return YES;
+}
+
+- (void)application:(UIApplication *)application didRegisterForRemoteNotificationsWithDeviceToken:(NSData *)deviceToken {
+    const unsigned char *bytes = (const unsigned char *)deviceToken.bytes;
+    if (!bytes || deviceToken.length == 0) return;
+    NSMutableString *hex = [NSMutableString stringWithCapacity:deviceToken.length * 2];
+    for (NSUInteger i = 0; i < deviceToken.length; i++) {
+        [hex appendFormat:@"%02x", bytes[i]];
+    }
+    [[SPSocialManager shared] registerDevicePushTokenHex:hex];
+}
+
+- (void)userNotificationCenter:(UNUserNotificationCenter *)center
+       willPresentNotification:(UNNotification *)notification
+         withCompletionHandler:(void (^)(UNNotificationPresentationOptions))completionHandler {
+    completionHandler(UNNotificationPresentationOptionBanner | UNNotificationPresentationOptionSound);
+}
+
+- (void)userNotificationCenter:(UNUserNotificationCenter *)center
+didReceiveNotificationResponse:(UNNotificationResponse *)response
+         withCompletionHandler:(void (^)(void))completionHandler {
+    NSDictionary *info = response.notification.request.content.userInfo;
+    NSString *type = [info[@"type"] isKindOfClass:NSString.class] ? info[@"type"] : nil;
+    dispatch_async(dispatch_get_main_queue(), ^{
+        UIViewController *root = [SceneDelegate shared].window.rootViewController;
+        if ([root isKindOfClass:SPRootViewController.class]) {
+            SPRootViewController *spRoot = (SPRootViewController *)root;
+            if ([type isEqualToString:@"dm"]) {
+                [spRoot pushOnCurrentTab:[SPConversationsViewController new]];
+            } else if ([type isEqualToString:@"room"]) {
+                [spRoot pushOnCurrentTab:[SPRoomsLobbyViewController new]];
+            } else if ([type isEqualToString:@"profile"]) {
+                [spRoot pushOnCurrentTab:[SPFriendsHubViewController new]];
+            }
+        }
+    });
+    completionHandler();
 }
 
 - (UISceneConfiguration *)application:(UIApplication *)application

@@ -6,6 +6,7 @@ import { requireAuth } from '../utils/auth';
 import { formatActiveStatus, sanitizeText, TrackPayloadSchema } from '../utils/sanitize';
 import { areMutualFriends } from './social';
 import { realtimeHub } from '../realtime/hub';
+import { apnsService } from '../services/apns';
 
 const OpenDMSchema = z.object({
   peerId: z.union([z.string(), z.number()]).transform((v) => String(v)),
@@ -39,9 +40,11 @@ export interface MessageRow {
   body: string;
   payload: unknown;
   created_at: Date;
+  recalled_at?: Date | null;
 }
 
 export function formatMessage(row: MessageRow) {
+  const recalled = Boolean(row.recalled_at);
   return {
     id: String(row.id),
     conversationId: String(row.conversation_id),
@@ -49,9 +52,10 @@ export function formatMessage(row: MessageRow) {
     senderUsername: row.sender_username,
     senderNickname: row.sender_nickname,
     clientMsgId: row.client_msg_id,
-    type: row.type,
-    body: row.body,
-    payload: row.payload || null,
+    type: recalled ? 'recalled' : row.type,
+    body: recalled ? '撤回了一条消息' : row.body,
+    payload: recalled ? null : row.payload || null,
+    recalled,
     createdAt: new Date(row.created_at).toISOString(),
   };
 }
@@ -248,7 +252,7 @@ export async function registerDMRoutes(app: FastifyInstance): Promise<void> {
       res = await query<MessageRow>(
         `SELECT m.id::text AS id, m.conversation_id::text AS conversation_id, m.sender_id::text AS sender_id,
                 u.username AS sender_username, u.nickname AS sender_nickname,
-                m.client_msg_id, m.type, m.body, m.payload, m.created_at
+                m.client_msg_id, m.type, m.body, m.payload, m.created_at, m.recalled_at
          FROM messages m
          JOIN users u ON u.id = m.sender_id
          WHERE m.conversation_id = $1 AND m.id > $2
@@ -263,7 +267,7 @@ export async function registerDMRoutes(app: FastifyInstance): Promise<void> {
     res = await query<MessageRow>(
       `SELECT m.id::text AS id, m.conversation_id::text AS conversation_id, m.sender_id::text AS sender_id,
               u.username AS sender_username, u.nickname AS sender_nickname,
-              m.client_msg_id, m.type, m.body, m.payload, m.created_at
+              m.client_msg_id, m.type, m.body, m.payload, m.created_at, m.recalled_at
        FROM messages m
        JOIN users u ON u.id = m.sender_id
        WHERE m.conversation_id = $1 AND ($2::bigint IS NULL OR m.id < $2)
@@ -323,7 +327,7 @@ export async function registerDMRoutes(app: FastifyInstance): Promise<void> {
       const existing = await client.query<MessageRow>(
         `SELECT m.id::text AS id, m.conversation_id::text AS conversation_id, m.sender_id::text AS sender_id,
                 u.username AS sender_username, u.nickname AS sender_nickname,
-                m.client_msg_id, m.type, m.body, m.payload, m.created_at
+                m.client_msg_id, m.type, m.body, m.payload, m.created_at, m.recalled_at
          FROM messages m JOIN users u ON u.id = m.sender_id
          WHERE m.sender_id = $1 AND m.client_msg_id = $2`,
         [uid, clientMsgId],
@@ -359,9 +363,55 @@ export async function registerDMRoutes(app: FastifyInstance): Promise<void> {
 
     if (inserted) {
       realtimeHub.sendToUsers(memberIds, 'dm.message', message);
+      if (peerId) {
+        const preview = type === 'track' ? `分享了一首歌：${body}` : type === 'room_invite' ? '邀请你一起听歌' : body;
+        void apnsService.sendToUser(peerId, {
+          title: message.senderNickname || message.senderUsername || '新私聊消息',
+          body: preview.slice(0, 120),
+          data: { type: 'dm', conversationId: convId, senderId: uid },
+        });
+      }
     }
 
     return reply.code(inserted ? 201 : 200).send({ code: 200, message, duplicate: !inserted });
+  });
+
+  // F9: Recall a sent message within 2 minutes
+  app.delete('/api/dm/messages/:id', { preHandler: requireAuth }, async (request, reply) => {
+    const uid = request.authUser!.id;
+    const msgId = String((request.params as { id: string }).id || '');
+    if (!/^\d+$/.test(msgId)) {
+      return reply.code(400).send({ code: 400, message: '无效的消息 ID' });
+    }
+    const existing = await query<{ id: string; conversation_id: string; sender_id: string; created_at: Date; recalled_at: Date | null }>(
+      `SELECT id::text AS id, conversation_id::text AS conversation_id, sender_id::text AS sender_id, created_at, recalled_at
+       FROM messages WHERE id = $1`,
+      [msgId],
+    );
+    const row = existing.rows[0];
+    if (!row) {
+      return reply.code(404).send({ code: 404, message: '消息不存在' });
+    }
+    if (row.sender_id !== uid) {
+      return reply.code(403).send({ code: 403, message: '只能撤回自己发送的消息' });
+    }
+    if (Date.now() - new Date(row.created_at).getTime() > 120 * 1000) {
+      return reply.code(400).send({ code: 400, message: '超过 2 分钟的消息无法撤回' });
+    }
+    await query(
+      `UPDATE messages SET recalled_at = NOW(), body = '撤回了一条消息', payload = NULL WHERE id = $1`,
+      [msgId],
+    );
+    const membersRes = await query<{ user_id: string }>(
+      `SELECT user_id::text AS user_id FROM conversation_members WHERE conversation_id = $1`,
+      [row.conversation_id],
+    );
+    realtimeHub.sendToUsers(
+      membersRes.rows.map((r) => r.user_id),
+      'dm.recall',
+      { conversationId: row.conversation_id, messageId: msgId, userId: uid },
+    );
+    return reply.send({ code: 200, recalled: true, messageId: msgId });
   });
 
   // Mark conversation read

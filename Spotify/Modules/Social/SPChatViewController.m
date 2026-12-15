@@ -23,8 +23,11 @@
 @property (nonatomic, strong) UIImageView *cardCover;
 @property (nonatomic, strong) UILabel *cardTitle;
 @property (nonatomic, strong) UILabel *cardSub;
+@property (nonatomic, strong) SPScaleButton *queueNextBtn;
 @property (nonatomic, strong) UILabel *receiptLabel;
 @property (nonatomic, copy, nullable) void (^onCardTap)(void);
+@property (nonatomic, copy, nullable) void (^onQueueNextTap)(void);
+@property (nonatomic, copy, nullable) void (^onLongPress)(void);
 + (NSString *)reuseId;
 - (void)configureWithMessage:(SPSocialMessage *)message isMe:(BOOL)isMe showReadReceipt:(BOOL)showRead;
 @end
@@ -42,6 +45,9 @@
         _bubbleView.layer.cornerRadius = SPRadiusMD;
         _bubbleView.layer.cornerCurve = kCACornerCurveContinuous;
         [_bubbleView addGestureRecognizer:[[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(bubbleTapped)]];
+        UILongPressGestureRecognizer *lp = [[UILongPressGestureRecognizer alloc] initWithTarget:self action:@selector(bubbleLongPressed:)];
+        lp.minimumPressDuration = 0.42;
+        [_bubbleView addGestureRecognizer:lp];
         [self.contentView addSubview:_bubbleView];
 
         _bodyLabel = [UILabel new];
@@ -66,6 +72,13 @@
         _cardSub.numberOfLines = 1;
         [_bubbleView addSubview:_cardSub];
 
+        _queueNextBtn = [SPScaleButton buttonWithType:UIButtonTypeSystem];
+        [_queueNextBtn sp_setSymbol:@"text.insert" size:15 weight:UIImageSymbolWeightSemibold animated:NO];
+        _queueNextBtn.accessibilityLabel = @"下一首播放";
+        _queueNextBtn.hidden = YES;
+        [_queueNextBtn addTarget:self action:@selector(queueNextTapped) forControlEvents:UIControlEventTouchUpInside];
+        [_bubbleView addSubview:_queueNextBtn];
+
         _receiptLabel = [UILabel new];
         _receiptLabel.font = [SPTheme fontOfSize:11 weight:UIFontWeightMedium];
         _receiptLabel.textColor = SPTheme.textTertiaryColor;
@@ -75,6 +88,33 @@
 }
 
 - (void)configureWithMessage:(SPSocialMessage *)message isMe:(BOOL)isMe showReadReceipt:(BOOL)showRead {
+    BOOL isRecalled = message.recalled || [message.type isEqualToString:@"recalled"];
+    if (isRecalled) {
+        self.bodyLabel.hidden = NO;
+        self.cardCover.hidden = YES;
+        self.cardTitle.hidden = YES;
+        self.cardSub.hidden = YES;
+        self.queueNextBtn.hidden = YES;
+        self.receiptLabel.hidden = YES;
+        self.bubbleView.backgroundColor = [SPTheme.highlightColor colorWithAlphaComponent:0.75];
+        self.bubbleView.layer.borderWidth = 0;
+        self.bubbleView.layer.maskedCorners = kCALayerMinXMinYCorner | kCALayerMaxXMinYCorner | kCALayerMinXMaxYCorner | kCALayerMaxXMaxYCorner;
+        self.bodyLabel.font = SPTheme.captionFont;
+        self.bodyLabel.textColor = SPTheme.textSecondaryColor;
+        self.bodyLabel.textAlignment = NSTextAlignmentCenter;
+        self.bodyLabel.text = isMe ? @"你撤回了一条消息" : @"对方撤回了一条消息";
+        [self.bubbleView mas_remakeConstraints:^(MASConstraintMaker *make) {
+            make.top.equalTo(self.contentView).offset(6);
+            make.bottom.equalTo(self.contentView).offset(-6);
+            make.centerX.equalTo(self.contentView);
+        }];
+        [self.bodyLabel mas_remakeConstraints:^(MASConstraintMaker *make) {
+            make.edges.equalTo(self.bubbleView).insets(UIEdgeInsetsMake(5, 12, 5, 12));
+        }];
+        return;
+    }
+    self.bodyLabel.font = [SPTheme fontOfSize:15 weight:UIFontWeightRegular];
+    self.bodyLabel.textAlignment = NSTextAlignmentNatural;
     BOOL isTrack = [message.type isEqualToString:@"track"] && message.sharedTrack != nil;
     BOOL isRoom = [message.type isEqualToString:@"room_invite"];
 
@@ -125,6 +165,8 @@
         self.cardCover.hidden = NO;
         self.cardTitle.hidden = NO;
         self.cardSub.hidden = NO;
+        self.queueNextBtn.hidden = NO;
+        self.queueNextBtn.tintColor = isMe ? [meFg colorWithAlphaComponent:0.9] : SPTheme.accentColor;
         [self.cardCover sp_setImageWithURLString:t.coverURL placeholderColor:SPTheme.highlightColor];
         self.cardTitle.text = t.name;
         self.cardTitle.textColor = isMe ? meFg : SPTheme.textPrimaryColor;
@@ -136,11 +178,16 @@
             make.bottom.equalTo(self.bubbleView).offset(-10);
             make.size.mas_equalTo(CGSizeMake(44, 44));
         }];
+        [self.queueNextBtn mas_remakeConstraints:^(MASConstraintMaker *make) {
+            make.right.equalTo(self.bubbleView).offset(-8);
+            make.centerY.equalTo(self.bubbleView);
+            make.size.mas_equalTo(CGSizeMake(32, 32));
+        }];
         [self.cardTitle mas_remakeConstraints:^(MASConstraintMaker *make) {
             make.top.equalTo(self.cardCover).offset(3);
             make.left.equalTo(self.cardCover.mas_right).offset(10);
-            make.right.equalTo(self.bubbleView).offset(-12);
-            make.width.mas_greaterThanOrEqualTo(150);
+            make.right.equalTo(self.queueNextBtn.mas_left).offset(-6);
+            make.width.mas_greaterThanOrEqualTo(128);
         }];
         [self.cardSub mas_remakeConstraints:^(MASConstraintMaker *make) {
             make.top.equalTo(self.cardTitle.mas_bottom).offset(3);
@@ -151,6 +198,7 @@
         self.cardCover.hidden = NO;
         self.cardTitle.hidden = NO;
         self.cardSub.hidden = NO;
+        self.queueNextBtn.hidden = YES;
         self.cardCover.image = [SPTheme symbol:@"headphones.circle.fill" size:36 weight:UIImageSymbolWeightRegular];
         self.cardCover.tintColor = isMe ? meFg : SPTheme.accentColor;
         NSString *rName = [message.payload[@"roomName"] isKindOfClass:NSString.class] ? message.payload[@"roomName"] : @"一起听房间";
@@ -180,6 +228,7 @@
         self.cardCover.hidden = YES;
         self.cardTitle.hidden = YES;
         self.cardSub.hidden = YES;
+        self.queueNextBtn.hidden = YES;
         self.bodyLabel.text = message.body;
         self.bodyLabel.textColor = isMe ? meFg : SPTheme.textPrimaryColor;
         [self.bodyLabel mas_remakeConstraints:^(MASConstraintMaker *make) {
@@ -190,6 +239,16 @@
 
 - (void)bubbleTapped {
     if (self.onCardTap) self.onCardTap();
+}
+
+- (void)queueNextTapped {
+    if (self.onQueueNextTap) self.onQueueNextTap();
+}
+
+- (void)bubbleLongPressed:(UILongPressGestureRecognizer *)lp {
+    if (lp.state == UIGestureRecognizerStateBegan && self.onLongPress) {
+        self.onLongPress();
+    }
 }
 
 @end
@@ -238,6 +297,7 @@
     NSNotificationCenter *nc = [NSNotificationCenter defaultCenter];
     [nc addObserver:self selector:@selector(messageNotification:) name:SPSocialMessageDidReceiveNotification object:nil];
     [nc addObserver:self selector:@selector(typingNotification:) name:SPSocialTypingDidUpdateNotification object:nil];
+    [nc addObserver:self selector:@selector(recallNotification:) name:SPSocialMessageDidRecallNotification object:nil];
     [nc addObserver:self selector:@selector(keyboardWillChange:) name:UIKeyboardWillChangeFrameNotification object:nil];
 
     // 先从本地 SQLite 秒开展示缓存
@@ -530,6 +590,22 @@
     }
 }
 
+- (void)recallNotification:(NSNotification *)note {
+    NSDictionary *d = note.userInfo;
+    if (![d[@"conversationId"] isEqualToString:self.conversation.conversationId]) return;
+    NSString *mid = [NSString stringWithFormat:@"%@", d[@"messageId"] ?: @""];
+    for (SPSocialMessage *m in self.messages) {
+        if ([m.messageId isEqualToString:mid]) {
+            m.recalled = YES;
+            m.type = @"recalled";
+            m.body = @"撤回了一条消息";
+            m.payload = nil;
+            break;
+        }
+    }
+    [self.tableView reloadData];
+}
+
 - (void)keyboardWillChange:(NSNotification *)note {
     CGRect endFrame = [note.userInfo[UIKeyboardFrameEndUserInfoKey] CGRectValue];
     NSTimeInterval dur = [note.userInfo[UIKeyboardAnimationDurationUserInfoKey] doubleValue];
@@ -681,6 +757,7 @@
 
     __weak typeof(self) weakSelf = self;
     cell.onCardTap = ^{
+        if (msg.recalled) return;
         if (msg.sharedTrack) {
             [SPHaptics medium];
             [[SPPlayerService shared] playTracks:@[msg.sharedTrack] startIndex:0 contextTitle:@"好友分享"];
@@ -694,6 +771,42 @@
                 [weakSelf.navigationController pushViewController:[SPListenRoomViewController new] animated:YES];
             }];
         }
+    };
+    cell.onQueueNextTap = ^{
+        if (!msg.sharedTrack) return;
+        [SPHaptics light];
+        [[SPPlayerService shared] insertNextTrack:msg.sharedTrack];
+        [SPToast showMessage:[NSString stringWithFormat:@"已将「%@」设为下一首播放", msg.sharedTrack.name]];
+    };
+    cell.onLongPress = ^{
+        if (!isMe || msg.recalled || msg.messageId.length == 0) return;
+        [SPHaptics medium];
+        SPBottomSheetOption *recallOpt = [SPBottomSheetOption optionWithIcon:@"arrow.uturn.backward"
+                                                                   iconColor:SPTheme.dangerColor
+                                                                       title:@"撤回这条消息"
+                                                                    subtitle:@"2 分钟内发出的消息支持双方同步撤回"
+                                                                    selected:NO
+                                                                      action:^{
+            [[SPSocialAPIClient shared] recallDirectMessageId:msg.messageId completion:^(BOOL recalled, NSError *err) {
+                if (err || !recalled) {
+                    [SPToast showMessage:err.localizedDescription ?: @"撤回失败"];
+                    return;
+                }
+                msg.recalled = YES;
+                msg.type = @"recalled";
+                msg.body = @"撤回了一条消息";
+                msg.payload = nil;
+                [weakSelf.tableView reloadData];
+                [SPToast showMessage:@"消息已撤回"];
+            }];
+        }];
+        recallOpt.destructive = YES;
+        SPBottomSheetController *sheet = [SPBottomSheetController optionsSheetWithTitle:@"消息操作"
+                                                                               subtitle:nil
+                                                                             headerIcon:@"ellipsis.bubble"
+                                                                        headerIconColor:SPTheme.textSecondaryColor
+                                                                                options:@[recallOpt]];
+        [sheet presentFrom:weakSelf];
     };
     return cell;
 }

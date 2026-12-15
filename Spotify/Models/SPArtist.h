@@ -13,6 +13,7 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, copy) NSString *identifier;
 @property (nonatomic, copy) NSString *name;
 @property (nonatomic, copy, nullable) NSString *coverURL;
+@property (nonatomic, assign) NSInteger followerCount;
 
 @end
 

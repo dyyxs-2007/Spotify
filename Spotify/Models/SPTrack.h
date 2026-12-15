@@ -23,6 +23,12 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, copy, nullable) NSString *trackCoverURL;
 /// 播放地址。真实音乐源通常为空，需要播放前通过数据源解析（URL 有时效）
 @property (nonatomic, copy, nullable) NSString *audioURL;
+/// 网易云版权标记（1=VIP 仅试听，4=付费数字专辑）
+@property (nonatomic, assign) NSInteger fee;
+/// 是否为 VIP / 付费受限曲目
+@property (nonatomic, assign) BOOL isVIPOnly;
+/// 是否无版权或不可播放（列表置灰并在失败时自动跳过）
+@property (nonatomic, assign) BOOL isUnplayable;
 
 - (NSString *)artistNames;
 

@@ -19,6 +19,8 @@ NSNotificationName const SPSocialMessageDidReceiveNotification = @"com.dyyxs.spo
 NSNotificationName const SPSocialRoomDidUpdateNotification = @"com.dyyxs.spotify.social.roomDidUpdate";
 NSNotificationName const SPSocialRoomChatDidReceiveNotification = @"com.dyyxs.spotify.social.roomChatDidReceive";
 NSNotificationName const SPSocialTypingDidUpdateNotification = @"com.dyyxs.spotify.social.typingDidUpdate";
+NSNotificationName const SPSocialRoomReactionDidReceiveNotification = @"com.dyyxs.spotify.social.roomReactionDidReceive";
+NSNotificationName const SPSocialMessageDidRecallNotification = @"com.dyyxs.spotify.social.messageDidRecall";
 
 @interface SPSocialManager () <SPAuthObserver, SPPlayerObserver>
 @property (nonatomic, strong, nullable) SPSocialUser *meProfile;
@@ -33,6 +35,8 @@ NSNotificationName const SPSocialTypingDidUpdateNotification = @"com.dyyxs.spoti
 @property (nonatomic, assign) BOOL incognitoListening;
 @property (nonatomic, assign) BOOL statusHidden;
 @property (nonatomic, assign) BOOL applyingCloudLibraryMerge;
+@property (nonatomic, copy, nullable) NSString *cachedPushTokenHex;
+@property (nonatomic, strong) NSMutableDictionary<NSString *, NSNumber *> *roomDetachedByUserId;
 @property (nonatomic, strong, nullable) NSTimer *libraryUploadDebounceTimer;
 
 @property (nonatomic, strong, nullable) SPSocialRoom *activeRoom;
@@ -958,6 +962,11 @@ NSNotificationName const SPSocialTypingDidUpdateNotification = @"com.dyyxs.spoti
         [[NSNotificationCenter defaultCenter] postNotificationName:SPSocialTypingDidUpdateNotification
                                                             object:self
                                                           userInfo:data];
+    } else if ([event isEqualToString:@"dm.recall"]) {
+        [self refreshConversations:nil];
+        [[NSNotificationCenter defaultCenter] postNotificationName:SPSocialMessageDidRecallNotification
+                                                            object:self
+                                                          userInfo:data];
     } else if ([event isEqualToString:@"room.state"]) {
         NSString *rid = [data[@"roomId"] isKindOfClass:NSString.class] ? data[@"roomId"] : [data[@"roomId"] stringValue];
         if (self.activeRoom && [self.activeRoom.roomId isEqualToString:rid]) {
@@ -988,6 +997,7 @@ NSNotificationName const SPSocialTypingDidUpdateNotification = @"com.dyyxs.spoti
     } else if ([event isEqualToString:@"room.member"]) {
         NSString *rid = [data[@"roomId"] isKindOfClass:NSString.class] ? data[@"roomId"] : [data[@"roomId"] stringValue];
         if (self.activeRoom && [self.activeRoom.roomId isEqualToString:rid]) {
+            NSArray<SPSocialRoomMember *> *prevMembers = self.activeRoom.members;
             if ([data[@"hostId"] isKindOfClass:NSString.class]) {
                 self.activeRoom.hostId = data[@"hostId"];
             }
@@ -995,11 +1005,70 @@ NSNotificationName const SPSocialTypingDidUpdateNotification = @"com.dyyxs.spoti
                 NSMutableArray<SPSocialRoomMember *> *members = [NSMutableArray array];
                 for (id item in (NSArray *)data[@"members"]) {
                     SPSocialRoomMember *m = [SPSocialRoomMember fromDictionary:item];
-                    if (m) [members addObject:m];
+                    if (m) {
+                        m.locallyDetached = [self.roomDetachedByUserId[m.userId] boolValue];
+                        [members addObject:m];
+                    }
                 }
                 self.activeRoom.members = members;
             }
+            NSString *action = [data[@"action"] isKindOfClass:NSString.class] ? data[@"action"] : @"";
+            NSString *actorId = [data[@"userId"] isKindOfClass:NSString.class] ? data[@"userId"] : [data[@"userId"] stringValue];
+            NSString *actorName = nil;
+            for (SPSocialRoomMember *m in self.activeRoom.members) {
+                if ([m.userId isEqualToString:actorId]) { actorName = m.nickname ?: m.username; break; }
+            }
+            if (!actorName) {
+                for (SPSocialRoomMember *m in prevMembers) {
+                    if ([m.userId isEqualToString:actorId]) { actorName = m.nickname ?: m.username; break; }
+                }
+            }
+            NSString *sysText = nil;
+            if ([action isEqualToString:@"joined"] && actorName.length > 0) {
+                sysText = [NSString stringWithFormat:@"%@ 加入了房间", actorName];
+            } else if ([action isEqualToString:@"left"] && actorName.length > 0) {
+                sysText = [NSString stringWithFormat:@"%@ 离开了房间", actorName];
+            } else if ([action isEqualToString:@"host_transferred"] && actorName.length > 0) {
+                sysText = [NSString stringWithFormat:@"%@ 成为了新房主", actorName];
+            }
+            if (sysText.length > 0) {
+                [self appendLocalRoomSystemMessage:sysText];
+            }
             [[NSNotificationCenter defaultCenter] postNotificationName:SPSocialRoomDidUpdateNotification object:self];
+        }
+    } else if ([event isEqualToString:@"room.reaction"]) {
+        NSString *rid = [data[@"roomId"] isKindOfClass:NSString.class] ? data[@"roomId"] : [data[@"roomId"] stringValue];
+        if (self.activeRoom && [self.activeRoom.roomId isEqualToString:rid]) {
+            [[NSNotificationCenter defaultCenter] postNotificationName:SPSocialRoomReactionDidReceiveNotification
+                                                                object:self
+                                                              userInfo:data];
+        }
+    } else if ([event isEqualToString:@"room.sync_status"]) {
+        NSString *rid = [data[@"roomId"] isKindOfClass:NSString.class] ? data[@"roomId"] : [data[@"roomId"] stringValue];
+        NSString *uid = [data[@"userId"] isKindOfClass:NSString.class] ? data[@"userId"] : [data[@"userId"] stringValue];
+        BOOL detached = [data[@"detached"] respondsToSelector:@selector(boolValue)] && [data[@"detached"] boolValue];
+        if (self.activeRoom && [self.activeRoom.roomId isEqualToString:rid] && uid.length > 0) {
+            if (!self.roomDetachedByUserId) self.roomDetachedByUserId = [NSMutableDictionary dictionary];
+            self.roomDetachedByUserId[uid] = @(detached);
+            for (SPSocialRoomMember *m in self.activeRoom.members) {
+                if ([m.userId isEqualToString:uid]) {
+                    m.locallyDetached = detached;
+                    break;
+                }
+            }
+            [[NSNotificationCenter defaultCenter] postNotificationName:SPSocialRoomDidUpdateNotification object:self];
+        }
+    } else if ([event isEqualToString:@"room.vote_skip"]) {
+        NSString *rid = [data[@"roomId"] isKindOfClass:NSString.class] ? data[@"roomId"] : [data[@"roomId"] stringValue];
+        if (self.activeRoom && [self.activeRoom.roomId isEqualToString:rid]) {
+            NSInteger cnt = [data[@"count"] respondsToSelector:@selector(integerValue)] ? [data[@"count"] integerValue] : 1;
+            NSInteger req = [data[@"required"] respondsToSelector:@selector(integerValue)] ? [data[@"required"] integerValue] : 1;
+            BOOL passed = [data[@"passed"] respondsToSelector:@selector(boolValue)] && [data[@"passed"] boolValue];
+            NSString *voter = [data[@"voterNickname"] isKindOfClass:NSString.class] ? data[@"voterNickname"] : @"成员";
+            NSString *txt = passed
+                ? [NSString stringWithFormat:@"投票切歌已通过（%ld/%ld），正在切换下一首", (long)cnt, (long)req]
+                : [NSString stringWithFormat:@"%@ 发起投票切歌（%ld/%ld）", voter, (long)cnt, (long)req];
+            [self appendLocalRoomSystemMessage:txt];
         }
     } else if ([event isEqualToString:@"room.chat"]) {
         SPSocialMessage *msg = [SPSocialMessage fromDictionary:data];
@@ -1025,6 +1094,84 @@ NSNotificationName const SPSocialTypingDidUpdateNotification = @"com.dyyxs.spoti
             [[NSNotificationCenter defaultCenter] postNotificationName:SPSocialRoomDidUpdateNotification object:self];
         }
     }
+}
+
+#pragma mark - v2 Social Extensions (Room System Log / Reactions / Vote Skip / Host Transfer / APNs)
+
+- (void)setRoomLocallyDetached:(BOOL)roomLocallyDetached {
+    BOOL changed = (_roomLocallyDetached != roomLocallyDetached);
+    _roomLocallyDetached = roomLocallyDetached;
+    if (changed && self.activeRoom) {
+        [[SPRealtimeClient shared] sendEvent:@"room.sync_status" data:@{
+            @"roomId": self.activeRoom.roomId ?: @"",
+            @"detached": @(roomLocallyDetached),
+        }];
+    }
+}
+
+- (void)appendLocalRoomSystemMessage:(NSString *)text {
+    if (!self.activeRoom || text.length == 0) return;
+    SPSocialMessage *sys = [SPSocialMessage new];
+    sys.messageId = [NSString stringWithFormat:@"sys_%@", NSUUID.UUID.UUIDString];
+    sys.conversationId = self.activeRoom.conversationId ?: @"";
+    sys.roomId = self.activeRoom.roomId;
+    sys.senderId = @"0";
+    sys.type = @"system";
+    sys.body = text;
+    [self.roomMessagesMutable addObject:sys];
+    [[NSNotificationCenter defaultCenter] postNotificationName:SPSocialRoomChatDidReceiveNotification
+                                                        object:self
+                                                      userInfo:@{@"message": sys}];
+}
+
+- (void)roomSendReactionEmoji:(NSString *)emoji {
+    if (!self.activeRoom || emoji.length == 0) return;
+    [[SPRealtimeClient shared] sendEvent:@"room.reaction" data:@{
+        @"roomId": self.activeRoom.roomId ?: @"",
+        @"emoji": emoji,
+    }];
+}
+
+- (void)roomVoteSkipWithCompletion:(void (^ _Nullable)(NSInteger, NSInteger, BOOL, NSError * _Nullable))completion {
+    if (!self.activeRoom) {
+        if (completion) completion(0, 1, NO, nil);
+        return;
+    }
+    __weak typeof(self) weakSelf = self;
+    [[SPSocialAPIClient shared] voteSkipInRoom:self.activeRoom.roomId completion:^(NSInteger count, NSInteger required, BOOL passed, SPSocialRoom *room, NSError *error) {
+        if (!error && room) {
+            weakSelf.activeRoom = room;
+            [[NSNotificationCenter defaultCenter] postNotificationName:SPSocialRoomDidUpdateNotification object:weakSelf];
+        }
+        if (completion) completion(count, required, passed, error);
+    }];
+}
+
+- (void)roomTransferHostToUserId:(NSString *)targetUserId completion:(void (^ _Nullable)(NSError * _Nullable))completion {
+    if (!self.activeRoom || targetUserId.length == 0) {
+        if (completion) completion(nil);
+        return;
+    }
+    __weak typeof(self) weakSelf = self;
+    [[SPSocialAPIClient shared] transferRoomHost:self.activeRoom.roomId toUserId:targetUserId completion:^(SPSocialRoom *room, NSError *error) {
+        if (!error && room) {
+            weakSelf.activeRoom = room;
+            [[NSNotificationCenter defaultCenter] postNotificationName:SPSocialRoomDidUpdateNotification object:weakSelf];
+        }
+        if (completion) completion(error);
+    }];
+}
+
+- (void)registerDevicePushTokenHex:(NSString *)hexToken {
+    if (hexToken.length < 16) return;
+    self.cachedPushTokenHex = hexToken;
+    if (!self.isCloudSessionActive) return;
+#ifdef DEBUG
+    NSString *env = @"sandbox";
+#else
+    NSString *env = @"production";
+#endif
+    [[SPSocialAPIClient shared] registerDevicePushToken:hexToken environment:env completion:nil];
 }
 
 @end

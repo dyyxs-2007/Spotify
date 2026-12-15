@@ -46,6 +46,8 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, copy, nullable) NSString *segmentTitle;
 @property (nonatomic, copy, nullable) NSArray<NSString *> *segmentItems;
 @property (nonatomic, assign) NSInteger initialSegmentIndex;
+/// 可选二维码内容 URL（配置后将在确认弹窗内渲染高清原生二维码卡片）
+@property (nonatomic, copy, nullable) NSString *qrContentURL;
 
 + (instancetype)optionsSheetWithTitle:(NSString *)title
                              subtitle:(nullable NSString *)subtitle

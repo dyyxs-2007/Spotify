@@ -963,4 +963,90 @@ static NSString * const SPSocialMigratedCloudKey = @"sp_social_migrated_sealos_v
     }];
 }
 
+#pragma mark - Invite URLs & v2 Social Extensions
+
++ (NSString *)inviteURLForRoomCode:(NSString *)code {
+    NSString *clean = [[code uppercaseString] stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet] ?: @"";
+    return [NSString stringWithFormat:@"%@/invite/room/%@", [self baseURLString], clean];
+}
+
++ (NSString *)inviteURLForUsername:(NSString *)username {
+    NSString *clean = [username stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet] ?: @"";
+    return [NSString stringWithFormat:@"%@/invite/user/%@", [self baseURLString], clean];
+}
+
+- (void)registerDevicePushToken:(NSString *)hexToken
+                    environment:(NSString *)environment
+                     completion:(void (^ _Nullable)(NSError * _Nullable))completion {
+    if (hexToken.length < 16) {
+        if (completion) completion(nil);
+        return;
+    }
+    NSDictionary *body = @{
+        @"token": hexToken,
+        @"platform": @"ios",
+        @"environment": (environment.length > 0 ? environment : @"production"),
+    };
+    [self requestMethod:@"POST" path:@"/api/devices/token" query:nil body:body requiresAuth:YES allowRetry:YES completion:^(NSDictionary *json, NSError *error) {
+        if (completion) completion(error);
+    }];
+}
+
+- (void)unregisterDevicePushToken:(nullable NSString *)hexToken
+                       completion:(void (^ _Nullable)(NSError * _Nullable))completion {
+    NSDictionary *body = hexToken.length > 0 ? @{@"token": hexToken} : @{};
+    [self requestMethod:@"DELETE" path:@"/api/devices/token" query:nil body:body requiresAuth:YES allowRetry:YES completion:^(NSDictionary *json, NSError *error) {
+        if (completion) completion(error);
+    }];
+}
+
+- (void)fetchCompatibilityWithUserId:(NSString *)userId
+                          completion:(void (^)(NSDictionary * _Nullable, NSError * _Nullable))completion {
+    NSString *path = [NSString stringWithFormat:@"/api/social/users/%@/compatibility", userId ?: @""];
+    [self requestMethod:@"GET" path:path query:nil body:nil requiresAuth:YES allowRetry:YES completion:^(NSDictionary *json, NSError *error) {
+        NSDictionary *compat = [json[@"compatibility"] isKindOfClass:NSDictionary.class] ? json[@"compatibility"] : nil;
+        if (completion) completion(error ? nil : compat, error);
+    }];
+}
+
+- (void)fetchBlendPlaylistWithUserId:(NSString *)userId
+                          completion:(void (^)(NSDictionary * _Nullable, NSError * _Nullable))completion {
+    NSString *path = [NSString stringWithFormat:@"/api/social/users/%@/blend", userId ?: @""];
+    [self requestMethod:@"GET" path:path query:nil body:nil requiresAuth:YES allowRetry:YES completion:^(NSDictionary *json, NSError *error) {
+        NSDictionary *blend = [json[@"blend"] isKindOfClass:NSDictionary.class] ? json[@"blend"] : nil;
+        if (completion) completion(error ? nil : blend, error);
+    }];
+}
+
+- (void)recallDirectMessageId:(NSString *)messageId
+                   completion:(void (^)(BOOL, NSError * _Nullable))completion {
+    NSString *path = [NSString stringWithFormat:@"/api/dm/messages/%@", messageId ?: @""];
+    [self requestMethod:@"DELETE" path:path query:nil body:nil requiresAuth:YES allowRetry:YES completion:^(NSDictionary *json, NSError *error) {
+        BOOL ok = (error == nil);
+        if (completion) completion(ok, error);
+    }];
+}
+
+- (void)transferRoomHost:(NSString *)roomId
+                toUserId:(NSString *)targetUserId
+              completion:(void (^)(SPSocialRoom * _Nullable, NSError * _Nullable))completion {
+    NSString *path = [NSString stringWithFormat:@"/api/rooms/%@/transfer-host", roomId ?: @""];
+    [self requestMethod:@"POST" path:path query:nil body:@{@"targetUserId": targetUserId ?: @""} requiresAuth:YES allowRetry:YES completion:^(NSDictionary *json, NSError *error) {
+        SPSocialRoom *room = [SPSocialRoom fromDictionary:json[@"room"]];
+        if (completion) completion(room, error);
+    }];
+}
+
+- (void)voteSkipInRoom:(NSString *)roomId
+            completion:(void (^)(NSInteger, NSInteger, BOOL, SPSocialRoom * _Nullable, NSError * _Nullable))completion {
+    NSString *path = [NSString stringWithFormat:@"/api/rooms/%@/vote-skip", roomId ?: @""];
+    [self requestMethod:@"POST" path:path query:nil body:@{} requiresAuth:YES allowRetry:YES completion:^(NSDictionary *json, NSError *error) {
+        NSInteger cnt = [json[@"count"] respondsToSelector:@selector(integerValue)] ? [json[@"count"] integerValue] : 0;
+        NSInteger req = [json[@"required"] respondsToSelector:@selector(integerValue)] ? [json[@"required"] integerValue] : 1;
+        BOOL passed = [json[@"passed"] respondsToSelector:@selector(boolValue)] && [json[@"passed"] boolValue];
+        SPSocialRoom *room = [SPSocialRoom fromDictionary:json[@"room"]];
+        if (completion) completion(cnt, req, passed, room, error);
+    }];
+}
+
 @end

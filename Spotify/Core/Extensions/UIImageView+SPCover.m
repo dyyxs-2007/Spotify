@@ -250,9 +250,9 @@ static const void *SPCoverShimmerLayerKey = &SPCoverShimmerLayerKey;
         UIGraphicsImageRenderer *renderer = [[UIGraphicsImageRenderer alloc] initWithSize:size];
         image = [renderer imageWithActions:^(UIGraphicsImageRendererContext *ctx) {
             CGColorSpaceRef space = CGColorSpaceCreateDeviceRGB();
-            NSArray *colors = @[(__bridge id)[UIColor sp_colorWithHex:0x450AF5].CGColor,
-                                (__bridge id)[UIColor sp_colorWithHex:0x8E8EE5].CGColor,
-                                (__bridge id)[UIColor sp_colorWithHex:0xC4EFD9].CGColor];
+            NSArray *colors = @[(__bridge id)[UIColor sp_colorWithHex:0x114B37].CGColor,
+                                (__bridge id)[UIColor sp_colorWithHex:0x1E7D58].CGColor,
+                                (__bridge id)[UIColor sp_colorWithHex:0x7CE0B6].CGColor];
             CGFloat locations[] = {0, 0.6, 1};
             CGGradientRef gradient = CGGradientCreateWithColors(space, (__bridge CFArrayRef)colors, locations);
             CGContextDrawLinearGradient(ctx.CGContext, gradient, CGPointZero, CGPointMake(size.width, size.height), 0);

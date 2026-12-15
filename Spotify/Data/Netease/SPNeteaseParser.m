@@ -85,6 +85,9 @@
     artist.identifier = ident;
     artist.name = name;
     artist.coverURL = [self normalizedCoverURL:([self stringValue:dict[@"picUrl"]] ?: [self stringValue:dict[@"img1v1Url"]]) size:400];
+    long long fans = [self longLongValue:dict[@"fansCount"]];
+    if (fans <= 0) fans = [self longLongValue:dict[@"followeds"]];
+    if (fans > 0) artist.followerCount = (NSInteger)fans;
     return artist;
 }
 
@@ -153,6 +156,20 @@
     if (pic.length == 0) pic = fallbackAlbum.coverURL;
     track.trackCoverURL = pic;
     track.audioURL = nil; // 播放前实时通过 /song/url/v1 解析
+
+    NSInteger fee = (NSInteger)[self longLongValue:dict[@"fee"]];
+    track.fee = fee;
+    track.isVIPOnly = (fee == 1 || fee == 4);
+    NSDictionary *priv = [self dictValue:dict[@"privilege"]];
+    id stVal = priv[@"st"] ?: dict[@"st"];
+    if (stVal && stVal != NSNull.null && [stVal respondsToSelector:@selector(integerValue)]) {
+        if ([stVal integerValue] < 0) {
+            track.isUnplayable = YES;
+        }
+    }
+    if (dict[@"noCopyrightRcmd"] && dict[@"noCopyrightRcmd"] != NSNull.null) {
+        track.isUnplayable = YES;
+    }
     return track;
 }
 
@@ -308,9 +325,9 @@
     static dispatch_once_t onceToken;
     dispatch_once(&onceToken, ^{
         colors = @[
-            @"#E13300", @"#1E3264", @"#8D67AB", @"#148A08",
-            @"#BA5D07", @"#E8115B", @"#503750", @"#0D73EC",
-            @"#477D95", @"#AF2896", @"#27856A", @"#7358FF"
+            @"#8C3B2B", @"#2B4162", @"#5A4A72", @"#2A6041",
+            @"#7C522B", @"#843B54", @"#454857", @"#2E5968",
+            @"#4D6452", @"#6D4C5D", @"#2D5E55", @"#575175"
         ];
     });
     NSMutableArray<SPSearchCategory *> *cats = [NSMutableArray array];

@@ -61,8 +61,8 @@
     self.overrideUserInterfaceStyle = SPTheme.interfaceStyle;
 
     _emojis = @[@"🎧", @"💻", @"☕", @"🌙", @"✨", @"☁️"];
-    _clearKeys = @[@"never", @"30m", @"1h", @"4h", @"today"];
-    _clearTitles = @[@"不自动清除", @"30 分钟后清除", @"1 小时后清除", @"4 小时后清除", @"今日结束清除"];
+    _clearKeys = @[@"never", @"30m", @"1h", @"4h", @"today", @"week"];
+    _clearTitles = @[@"不自动清除", @"30 分钟后清除", @"1 小时后清除", @"4 小时后清除", @"今日结束清除", @"本周后清除"];
     _selectedEmoji = self.initialStatus.emoji.length > 0 ? self.initialStatus.emoji : @"🎧";
     _isBusySelected = self.initialStatus.isBusy;
     _clearIndex = 0;

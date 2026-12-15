@@ -17,6 +17,8 @@ FOUNDATION_EXPORT NSString * const SPSocialDefaultBaseURL;
 
 @property (class, nonatomic, copy) NSString *baseURLString;
 + (nullable NSString *)resolvedAbsoluteURLString:(nullable NSString *)pathOrURL;
++ (NSString *)inviteURLForRoomCode:(NSString *)code;
++ (NSString *)inviteURLForUsername:(NSString *)username;
 + (BOOL)isLocalDevelopmentBaseURL:(nullable NSString *)urlString;
 /// 自动并发探测同一 Wi-Fi / 手机个人热点下正在运行的本地后端（2 秒内锁定可用地址，仅作用于局域网开发地址，不影响云端域名）
 + (void)discoverReachableLocalServerForce:(BOOL)force
@@ -200,6 +202,30 @@ FOUNDATION_EXPORT NSString * const SPSocialDefaultBaseURL;
                    type:(NSString *)type
                 payload:(nullable NSDictionary *)payload
              completion:(void (^)(SPSocialMessage *_Nullable message, NSError *_Nullable error))completion;
+
+#pragma mark - v2 Social Extensions (APNs / Compatibility / Blend / Recall / Room Interactive)
+- (void)registerDevicePushToken:(NSString *)hexToken
+                    environment:(NSString *)environment
+                     completion:(void (^ _Nullable)(NSError *_Nullable error))completion;
+
+- (void)unregisterDevicePushToken:(nullable NSString *)hexToken
+                       completion:(void (^ _Nullable)(NSError *_Nullable error))completion;
+
+- (void)fetchCompatibilityWithUserId:(NSString *)userId
+                          completion:(void (^)(NSDictionary *_Nullable compatibility, NSError *_Nullable error))completion;
+
+- (void)fetchBlendPlaylistWithUserId:(NSString *)userId
+                          completion:(void (^)(NSDictionary *_Nullable blend, NSError *_Nullable error))completion;
+
+- (void)recallDirectMessageId:(NSString *)messageId
+                   completion:(void (^)(BOOL recalled, NSError *_Nullable error))completion;
+
+- (void)transferRoomHost:(NSString *)roomId
+                toUserId:(NSString *)targetUserId
+              completion:(void (^)(SPSocialRoom *_Nullable room, NSError *_Nullable error))completion;
+
+- (void)voteSkipInRoom:(NSString *)roomId
+            completion:(void (^)(NSInteger count, NSInteger required, BOOL passed, SPSocialRoom *_Nullable room, NSError *_Nullable error))completion;
 
 @end
 

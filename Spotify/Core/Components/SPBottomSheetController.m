@@ -8,6 +8,25 @@
 #import "SPScaleButton.h"
 #import "SPHaptics.h"
 #import "SPToast.h"
+#import <CoreImage/CoreImage.h>
+
+static UIImage *SPGenerateQRCodeImage(NSString *content, CGFloat dimension) {
+    if (content.length == 0) return nil;
+    NSData *data = [content dataUsingEncoding:NSUTF8StringEncoding];
+    CIFilter *filter = [CIFilter filterWithName:@"CIQRCodeGenerator"];
+    [filter setValue:data forKey:@"inputMessage"];
+    [filter setValue:@"M" forKey:@"inputCorrectionLevel"];
+    CIImage *ci = filter.outputImage;
+    if (!ci) return nil;
+    CGFloat scale = dimension / MAX(1.0, CGRectGetWidth(ci.extent));
+    CIImage *scaled = [ci imageByApplyingTransform:CGAffineTransformMakeScale(scale, scale)];
+    CIContext *ctx = [CIContext contextWithOptions:nil];
+    CGImageRef cg = [ctx createCGImage:scaled fromRect:scaled.extent];
+    if (!cg) return nil;
+    UIImage *img = [UIImage imageWithCGImage:cg];
+    CGImageRelease(cg);
+    return img;
+}
 
 @implementation SPBottomSheetOption
 + (instancetype)optionWithIcon:(NSString *)icon
@@ -500,6 +519,32 @@ typedef NS_ENUM(NSInteger, SPBottomSheetMode) {
                                                      name:UIKeyboardWillChangeFrameNotification
                                                    object:nil];
     } else if (self.mode == SPBottomSheetModeConfirm) {
+        if (self.qrContentURL.length > 0) {
+            UIImage *qrImg = SPGenerateQRCodeImage(self.qrContentURL, 360.0);
+            if (qrImg) {
+                UIView *qrWrap = [UIView new];
+                UIView *qrCard = [UIView new];
+                qrCard.backgroundColor = UIColor.whiteColor;
+                qrCard.layer.cornerRadius = SPRadiusMD;
+                qrCard.layer.cornerCurve = kCACornerCurveContinuous;
+                [qrWrap addSubview:qrCard];
+
+                UIImageView *qrIV = [[UIImageView alloc] initWithImage:qrImg];
+                qrIV.contentMode = UIViewContentModeScaleAspectFit;
+                qrIV.layer.magnificationFilter = kCAFilterNearest;
+                [qrCard addSubview:qrIV];
+
+                [qrCard mas_makeConstraints:^(MASConstraintMaker *make) {
+                    make.top.bottom.centerX.equalTo(qrWrap);
+                    make.size.mas_equalTo(CGSizeMake(176, 176));
+                }];
+                [qrIV mas_makeConstraints:^(MASConstraintMaker *make) {
+                    make.edges.equalTo(qrCard).insets(UIEdgeInsetsMake(12, 12, 12, 12));
+                }];
+                [contentStack addArrangedSubview:qrWrap];
+                [contentStack setCustomSpacing:14 afterView:qrWrap];
+            }
+        }
         if (self.highlightCode.length > 0) {
             SPScaleButton *codeBox = [SPScaleButton buttonWithType:UIButtonTypeCustom];
             codeBox.backgroundColor = [SPTheme.accentColor colorWithAlphaComponent:0.12];
@@ -517,7 +562,9 @@ typedef NS_ENUM(NSInteger, SPBottomSheetMode) {
             codeLbl.userInteractionEnabled = NO;
 
             UILabel *copyTip = [UILabel new];
-            copyTip.text = @"轻触复制恢复码 · 请截图或保存到备忘录";
+            copyTip.text = (self.qrContentURL.length > 0)
+                ? @"轻触复制 · 扫码或通过链接直达"
+                : @"轻触复制 · 请截图或保存到备忘录";
             copyTip.font = [SPTheme fontOfSize:12 weight:UIFontWeightMedium];
             copyTip.textColor = SPTheme.textSecondaryColor;
             copyTip.textAlignment = NSTextAlignmentCenter;

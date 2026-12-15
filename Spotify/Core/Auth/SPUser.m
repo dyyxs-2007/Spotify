@@ -15,4 +15,17 @@
     return first.uppercaseString;
 }
 
+- (NSString *)displayHandle {
+    NSString *raw = [self.account stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet] ?: @"";
+    if (raw.length == 0) return @"";
+    if ([raw.lowercaseString hasSuffix:@"@spotify.local"]) {
+        NSString *prefix = [raw substringToIndex:(raw.length - @"@spotify.local".length)];
+        return prefix.length > 0 ? [NSString stringWithFormat:@"@%@", prefix] : @"";
+    }
+    if (![raw containsString:@"@"]) {
+        return [NSString stringWithFormat:@"@%@", raw];
+    }
+    return raw;
+}
+
 @end

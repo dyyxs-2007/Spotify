@@ -368,7 +368,7 @@ static NSString * const SPDefaultUserPlaylistId = @"user_pl_default";
         pl.name = @"已点赞的歌曲";
         pl.desc = @"你点赞收藏的每一首心动曲目";
         pl.creatorName = [SPAuthService shared].currentUser.nickname ?: @"你";
-        pl.colorHex = @"#450AF5";
+        pl.colorHex = @"#1B5E43";
         pl.tracks = [self.likedStorage copy];
         return pl;
     }

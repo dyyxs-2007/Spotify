@@ -91,7 +91,7 @@
 - (void)updateVisualStateAnimated:(BOOL)animated {
     void (^apply)(void) = ^{
         if (self.on) {
-            self.trackView.backgroundColor = self.onTintColor ?: SPTheme.accentColor;
+            self.trackView.backgroundColor = self.onTintColor ?: [SPTheme.accentColor colorWithAlphaComponent:0.82];
             self.trackView.layer.borderWidth = 0.0;
         } else {
             self.trackView.backgroundColor = SPTheme.highlightColor;

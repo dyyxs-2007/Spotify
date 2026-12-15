@@ -217,6 +217,10 @@
         if (![weakSelf.currentItemId isEqualToString:itemId]) return;
         if (weakSelf.dominantColorHandler) weakSelf.dominantColorHandler(color);
     }];
+    if (isArtist && item.coverURL.length == 0) {
+        self.coverView.backgroundColor = SPTheme.highlightColor;
+        [self.coverView sp_startCoverShimmer];
+    }
     self.coverView.layer.cornerCurve = self.circularCover ? kCACornerCurveCircular : kCACornerCurveContinuous;
 
     NSString *desc = nil;
@@ -239,8 +243,15 @@
         } else {
             owner = [NSString stringWithFormat:@"%@ · %@", [al artistNames], al.albumType ?: @"专辑"];
         }
+    } else if ([item isKindOfClass:SPArtist.class]) {
+        SPArtist *ar = (SPArtist *)item;
+        if (ar.followerCount > 0) {
+            owner = [NSString stringWithFormat:@"%@ 位粉丝", [SPFormatter countString:ar.followerCount]];
+        } else {
+            owner = @"精选热门作品";
+        }
     } else {
-        owner = @"艺人热门歌曲";
+        owner = @"精选热门作品";
     }
 
     self.descLabel.text = desc;

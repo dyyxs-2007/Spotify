@@ -177,12 +177,12 @@ typedef NS_ENUM(NSInteger, SPProfilePickMode) {
     togglesCard.layer.cornerCurve = kCACornerCurveContinuous;
 
     _incogSwitch = [SPToggleSwitch new];
-    _incogSwitch.onTintColor = SPTheme.socialVioletFillColor;
+    _incogSwitch.onTintColor = [SPTheme.accentColor colorWithAlphaComponent:0.82];
     [_incogSwitch setOn:self.incognitoOn animated:NO];
     [_incogSwitch addTarget:self action:@selector(incogSwitchChanged) forControlEvents:UIControlEventValueChanged];
 
     _hideStatusSwitch = [SPToggleSwitch new];
-    _hideStatusSwitch.onTintColor = SPTheme.socialVioletFillColor;
+    _hideStatusSwitch.onTintColor = [SPTheme.accentColor colorWithAlphaComponent:0.82];
     [_hideStatusSwitch setOn:self.statusHiddenOn animated:NO];
     [_hideStatusSwitch addTarget:self action:@selector(hideStatusSwitchChanged) forControlEvents:UIControlEventValueChanged];
 
@@ -344,20 +344,31 @@ typedef NS_ENUM(NSInteger, SPProfilePickMode) {
 
 #pragma mark - SPUserProfileViewController
 
-@interface SPUserProfileViewController () <PHPickerViewControllerDelegate>
+@interface SPUserProfileViewController () <PHPickerViewControllerDelegate, UIScrollViewDelegate>
 @property (nonatomic, copy, nullable) NSString *targetUserId;
 @property (nonatomic, strong, nullable) SPSocialUser *user;
 @property (nonatomic, assign) SPProfilePickMode activePickMode;
 @property (nonatomic, assign) BOOL hasCustomBannerImage;
+@property (nonatomic, assign) CGFloat bannerTopLuminance;
 
+@property (nonatomic, strong) SPGradientView *ambientView;
+@property (nonatomic, strong) UIView *navBannerAuraWrap;
+@property (nonatomic, strong) UIImageView *navBannerAuraView;
+@property (nonatomic, strong) SPGradientView *navBannerScrim;
+@property (nonatomic, strong) CAGradientLayer *navBannerAuraMask;
+@property (nonatomic, strong) UIView *navBar;
+@property (nonatomic, strong) UIView *navSolidOverlay;
+@property (nonatomic, strong) UIView *navBarSeparator;
 @property (nonatomic, strong) UIScrollView *scrollView;
+@property (nonatomic, strong) UIView *scrollContentView;
+@property (nonatomic, strong) UIView *bannerContainerView;
 @property (nonatomic, strong) UIImageView *bannerImageView;
-@property (nonatomic, strong) SPGradientView *bannerTopScrim;
+@property (nonatomic, strong) MASConstraint *bannerTopConstraint;
 @property (nonatomic, strong) SPGradientView *bannerBottomScrim;
-@property (nonatomic, strong) SPScaleButton *bannerEditPill;
 @property (nonatomic, strong) UILabel *navTitleLabel;
 @property (nonatomic, strong) SPScaleButton *backNavButton;
 
+@property (nonatomic, strong) UIView *avatarWrap;
 @property (nonatomic, strong) UIControl *avatarButton;
 @property (nonatomic, strong) UILabel *avatarLabel;
 @property (nonatomic, strong) UIImageView *avatarImageView;
@@ -385,6 +396,15 @@ typedef NS_ENUM(NSInteger, SPProfilePickMode) {
 
 @property (nonatomic, strong) UIView *roomBannerCard;
 @property (nonatomic, strong) UILabel *roomBannerLabel;
+
+@property (nonatomic, strong) UIView *compatibilityCard;
+@property (nonatomic, strong) UILabel *compatScoreLabel;
+@property (nonatomic, strong) UILabel *compatSummaryLabel;
+@property (nonatomic, strong) UIView *compatBarTrack;
+@property (nonatomic, strong) UIView *compatBarFill;
+@property (nonatomic, strong) MASConstraint *compatBarWidthRatio;
+@property (nonatomic, strong) SPScaleButton *blendBtn;
+@property (nonatomic, assign) BOOL didRequestCompatibility;
 
 @property (nonatomic, strong) SPScaleButton *privacyEntryRow;
 @property (nonatomic, strong) UILabel *privacySummaryLabel;
@@ -448,29 +468,240 @@ typedef NS_ENUM(NSInteger, SPProfilePickMode) {
     }
 }
 
+- (void)viewDidLayoutSubviews {
+    [super viewDidLayoutSubviews];
+    if (self.navBannerAuraMask && !CGRectIsEmpty(self.navBannerAuraWrap.bounds)) {
+        CGFloat totalH = CGRectGetHeight(self.navBannerAuraWrap.bounds);
+        CGFloat navH = CGRectGetHeight(self.navBar.bounds);
+        CGFloat solidStop = (totalH > 1.0) ? MIN(0.96, MAX(0.70, (navH - 2.0) / totalH)) : 0.85;
+        self.navBannerAuraMask.frame = self.navBannerAuraWrap.bounds;
+        self.navBannerAuraMask.locations = @[@0.0, @(solidStop), @1.0];
+    }
+}
+
++ (nullable UIImage *)blurredTopAuraImageFromBanner:(UIImage *)image outLuminance:(CGFloat *)outLuma {
+    if (!image || image.size.width < 2.0 || image.size.height < 2.0) return nil;
+    const NSInteger w = 120;
+    const NSInteger h = 56;
+    UIGraphicsImageRendererFormat *fmt = [UIGraphicsImageRendererFormat defaultFormat];
+    fmt.scale = 1.0;
+    fmt.opaque = YES;
+    UIGraphicsImageRenderer *prep = [[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(w, h) format:fmt];
+    UIImage *topStrip = [prep imageWithActions:^(UIGraphicsImageRendererContext *ctx) {
+        CGContextRef c = ctx.CGContext;
+        // 沿顶边纵向镜像，使导航栏底部像素与下方背景图顶边色彩连续衔接
+        CGContextTranslateCTM(c, 0, h);
+        CGContextScaleCTM(c, 1.0, -1.0);
+        CGFloat fullDrawH = (CGFloat)w * (image.size.height / image.size.width);
+        [image drawInRect:CGRectMake(0, 0, w, MAX((CGFloat)h, fullDrawH))];
+    }];
+    if (!topStrip.CGImage) return topStrip;
+
+    const size_t bytesPerRow = (size_t)w * 4;
+    const size_t totalBytes = bytesPerRow * (size_t)h;
+    uint8_t *buf = (uint8_t *)calloc(totalBytes, 1);
+    uint8_t *tmp = (uint8_t *)calloc(totalBytes, 1);
+    if (!buf || !tmp) {
+        free(buf);
+        free(tmp);
+        return topStrip;
+    }
+
+    CGColorSpaceRef cs = CGColorSpaceCreateDeviceRGB();
+    CGBitmapInfo bitmapInfo = (CGBitmapInfo)kCGImageAlphaPremultipliedLast | kCGBitmapByteOrder32Big;
+    CGContextRef ctx = CGBitmapContextCreate(buf, (size_t)w, (size_t)h, 8, bytesPerRow, cs, bitmapInfo);
+    if (!ctx) {
+        CGColorSpaceRelease(cs);
+        free(buf);
+        free(tmp);
+        return topStrip;
+    }
+    CGContextDrawImage(ctx, CGRectMake(0, 0, w, h), topStrip.CGImage);
+
+    // 3-pass 可分离边缘钳位盒式模糊（数学近似高斯模糊，~0.2ms 同步完成，零闪烁且无暗边）
+    const NSInteger rX = 12;
+    const NSInteger rY = 10;
+    const NSInteger winX = rX * 2 + 1;
+    const NSInteger winY = rY * 2 + 1;
+    for (int pass = 0; pass < 3; pass++) {
+        // Horizontal pass: buf -> tmp
+        for (NSInteger y = 0; y < h; y++) {
+            uint8_t *rowIn = buf + y * (NSInteger)bytesPerRow;
+            uint8_t *rowOut = tmp + y * (NSInteger)bytesPerRow;
+            NSInteger sR = 0, sG = 0, sB = 0;
+            for (NSInteger k = -rX; k <= rX; k++) {
+                NSInteger cx = MIN(w - 1, MAX(0, k));
+                sR += rowIn[cx * 4];
+                sG += rowIn[cx * 4 + 1];
+                sB += rowIn[cx * 4 + 2];
+            }
+            for (NSInteger x = 0; x < w; x++) {
+                rowOut[x * 4] = (uint8_t)(sR / winX);
+                rowOut[x * 4 + 1] = (uint8_t)(sG / winX);
+                rowOut[x * 4 + 2] = (uint8_t)(sB / winX);
+                rowOut[x * 4 + 3] = 255;
+                NSInteger remX = MIN(w - 1, MAX(0, x - rX));
+                NSInteger addX = MIN(w - 1, MAX(0, x + rX + 1));
+                sR += (NSInteger)rowIn[addX * 4] - (NSInteger)rowIn[remX * 4];
+                sG += (NSInteger)rowIn[addX * 4 + 1] - (NSInteger)rowIn[remX * 4 + 1];
+                sB += (NSInteger)rowIn[addX * 4 + 2] - (NSInteger)rowIn[remX * 4 + 2];
+            }
+        }
+        // Vertical pass: tmp -> buf
+        for (NSInteger x = 0; x < w; x++) {
+            NSInteger sR = 0, sG = 0, sB = 0;
+            for (NSInteger k = -rY; k <= rY; k++) {
+                NSInteger cy = MIN(h - 1, MAX(0, k));
+                uint8_t *p = tmp + cy * (NSInteger)bytesPerRow + x * 4;
+                sR += p[0];
+                sG += p[1];
+                sB += p[2];
+            }
+            for (NSInteger y = 0; y < h; y++) {
+                uint8_t *outP = buf + y * (NSInteger)bytesPerRow + x * 4;
+                outP[0] = (uint8_t)(sR / winY);
+                outP[1] = (uint8_t)(sG / winY);
+                outP[2] = (uint8_t)(sB / winY);
+                outP[3] = 255;
+                NSInteger remY = MIN(h - 1, MAX(0, y - rY));
+                NSInteger addY = MIN(h - 1, MAX(0, y + rY + 1));
+                uint8_t *pRem = tmp + remY * (NSInteger)bytesPerRow + x * 4;
+                uint8_t *pAdd = tmp + addY * (NSInteger)bytesPerRow + x * 4;
+                sR += (NSInteger)pAdd[0] - (NSInteger)pRem[0];
+                sG += (NSInteger)pAdd[1] - (NSInteger)pRem[1];
+                sB += (NSInteger)pAdd[2] - (NSInteger)pRem[2];
+            }
+        }
+    }
+
+    if (outLuma) {
+        double lumaSum = 0.0;
+        NSInteger count = w * h;
+        for (NSInteger i = 0; i < count; i++) {
+            double r = buf[i * 4] / 255.0;
+            double g = buf[i * 4 + 1] / 255.0;
+            double b = buf[i * 4 + 2] / 255.0;
+            lumaSum += (0.2126 * r + 0.7152 * g + 0.0722 * b);
+        }
+        *outLuma = (CGFloat)(lumaSum / (double)count);
+    }
+
+    CGImageRef outCG = CGBitmapContextCreateImage(ctx);
+    CGContextRelease(ctx);
+    CGColorSpaceRelease(cs);
+    free(buf);
+    free(tmp);
+
+    if (!outCG) return topStrip;
+    UIImage *result = [UIImage imageWithCGImage:outCG];
+    CGImageRelease(outCG);
+    return result;
+}
+
 - (void)refreshDynamicBorders {
     UITraitCollection *tc = [SPTheme resolvedTraitCollectionForView:self.view];
     UIColor *bg = [SPTheme.backgroundColor resolvedColorWithTraitCollection:tc];
+    BOOL isLight = (tc.userInterfaceStyle == UIUserInterfaceStyleLight);
+    self.avatarButton.layer.borderColor = bg.CGColor;
     self.avatarStatusBadge.layer.borderColor = bg.CGColor;
     self.onlineDot.layer.borderColor = bg.CGColor;
     self.secondaryActionBtn.layer.borderColor = [SPTheme.separatorColor resolvedColorWithTraitCollection:tc].CGColor;
     self.privacyEntryRow.layer.borderColor = [SPTheme.separatorColor resolvedColorWithTraitCollection:tc].CGColor;
     self.roomBannerCard.layer.borderColor = [[SPTheme.socialBlueColor resolvedColorWithTraitCollection:tc] colorWithAlphaComponent:0.38].CGColor;
-    self.bannerBottomScrim.colors = @[[bg colorWithAlphaComponent:0.0], [bg colorWithAlphaComponent:0.78], bg];
+    self.bannerBottomScrim.colors = @[[bg colorWithAlphaComponent:0.0], [bg colorWithAlphaComponent:0.55], bg];
+    self.navSolidOverlay.backgroundColor = SPTheme.backgroundColor;
+
+    if (isLight) {
+        CGFloat topA = (self.bannerTopLuminance < 0.42) ? 0.66 : 0.46;
+        CGFloat midA = (self.bannerTopLuminance < 0.42) ? 0.48 : 0.28;
+        self.navBannerScrim.colors = @[[UIColor colorWithWhite:1 alpha:topA],
+                                       [UIColor colorWithWhite:1 alpha:midA],
+                                       [UIColor colorWithWhite:1 alpha:0.0]];
+    } else {
+        CGFloat topA = (self.bannerTopLuminance > 0.60) ? 0.48 : 0.26;
+        CGFloat midA = (self.bannerTopLuminance > 0.60) ? 0.30 : 0.14;
+        self.navBannerScrim.colors = @[[UIColor colorWithWhite:0 alpha:topA],
+                                       [UIColor colorWithWhite:0 alpha:midA],
+                                       [UIColor colorWithWhite:0 alpha:0.0]];
+    }
     [self updateNavBarContrastForBanner];
 }
 
 - (void)updateNavBarContrastForBanner {
-    BOOL overPhoto = self.hasCustomBannerImage;
-    UIColor *fg = overPhoto ? UIColor.whiteColor : SPTheme.textPrimaryColor;
-    UIColor *pillBg = overPhoto ? [UIColor colorWithWhite:0 alpha:0.32] : UIColor.clearColor;
-    self.navTitleLabel.textColor = fg;
-    self.backNavButton.tintColor = fg;
-    self.backNavButton.backgroundColor = pillBg;
-    self.moreButton.tintColor = fg;
-    self.moreButton.backgroundColor = pillBg;
-    self.statusNavButton.tintColor = fg;
-    self.statusNavButton.backgroundColor = pillBg;
+    BOOL hasBanner = self.hasCustomBannerImage;
+    UITraitCollection *tc = [SPTheme resolvedTraitCollectionForView:self.view];
+    UIColor *bg = [SPTheme.backgroundColor resolvedColorWithTraitCollection:tc];
+
+    self.ambientView.hidden = hasBanner;
+    self.navBannerAuraWrap.hidden = !hasBanner;
+    self.navBar.backgroundColor = UIColor.clearColor;
+    if (!hasBanner) {
+        self.navSolidOverlay.alpha = 0.0;
+        self.navBarSeparator.alpha = 0.0;
+        self.navBannerAuraWrap.alpha = 0.0;
+    } else {
+        [self updateBannerStretchAndNavForOffsetY:self.scrollView.contentOffset.y];
+    }
+
+    self.navTitleLabel.textColor = SPTheme.textPrimaryColor;
+    self.backNavButton.tintColor = SPTheme.textPrimaryColor;
+    self.backNavButton.backgroundColor = UIColor.clearColor;
+    self.moreButton.tintColor = SPTheme.textPrimaryColor;
+    self.moreButton.backgroundColor = UIColor.clearColor;
+    self.statusNavButton.tintColor = SPTheme.textPrimaryColor;
+    self.statusNavButton.backgroundColor = UIColor.clearColor;
+
+    self.avatarButton.layer.borderWidth = hasBanner ? 3.0 : 0.0;
+    self.avatarButton.layer.borderColor = bg.CGColor;
+
+    [self applyBannerHeaderLayout];
+}
+
+- (void)updateBannerStretchAndNavForOffsetY:(CGFloat)offsetY {
+    if (!self.hasCustomBannerImage) return;
+    // 下拉 (offsetY < 0) 时将背景图顶边锁死在导航栏下沿并随下拉放大拉伸，绝不露出黑色底色
+    if (self.bannerTopConstraint) {
+        self.bannerTopConstraint.offset = MIN(0.0, offsetY);
+    }
+    CGFloat baseH = CGRectGetHeight(self.bannerContainerView.bounds);
+    if (baseH < 120.0) baseH = 210.0;
+    CGFloat solidProgress = MIN(1.0, MAX(0.0, (offsetY - (baseH - 72.0)) / 56.0));
+    self.navSolidOverlay.alpha = solidProgress;
+    self.navBarSeparator.alpha = solidProgress;
+    self.navBannerAuraWrap.alpha = 1.0 - solidProgress;
+}
+
+- (void)scrollViewDidScroll:(UIScrollView *)scrollView {
+    [self updateBannerStretchAndNavForOffsetY:scrollView.contentOffset.y];
+}
+
+- (void)applyBannerHeaderLayout {
+    if (!self.avatarWrap || !self.scrollContentView || !self.bannerContainerView) return;
+    UIView *content = self.scrollContentView;
+    if (self.hasCustomBannerImage) {
+        [self.avatarWrap mas_remakeConstraints:^(MASConstraintMaker *make) {
+            make.centerY.equalTo(self.bannerContainerView.mas_bottom);
+            make.left.equalTo(content).offset(SPMarginHorizontal);
+            make.size.mas_equalTo(CGSizeMake(88, 88));
+        }];
+        [self.nicknameLabel mas_remakeConstraints:^(MASConstraintMaker *make) {
+            make.top.equalTo(self.avatarWrap.mas_bottom).offset(12);
+            make.left.equalTo(content).offset(SPMarginHorizontal);
+            make.right.equalTo(content).offset(-SPMarginHorizontal);
+        }];
+    } else {
+        [self.avatarWrap mas_remakeConstraints:^(MASConstraintMaker *make) {
+            make.top.equalTo(content).offset(14);
+            make.left.equalTo(content).offset(SPMarginHorizontal);
+            make.size.mas_equalTo(CGSizeMake(88, 88));
+        }];
+        [self.nicknameLabel mas_remakeConstraints:^(MASConstraintMaker *make) {
+            make.top.equalTo(self.avatarWrap).offset(4);
+            make.left.equalTo(self.avatarWrap.mas_right).offset(16);
+            make.right.equalTo(content).offset(-SPMarginHorizontal);
+        }];
+    }
+    [self.view setNeedsLayout];
 }
 
 - (void)socialStateUpdated {
@@ -501,53 +732,100 @@ typedef NS_ENUM(NSInteger, SPProfilePickMode) {
 }
 
 - (void)setupViews {
-    SPGradientView *ambient = [SPGradientView new];
-    ambient.colors = @[SPTheme.twilightTopColor, [SPTheme.twilightTopColor colorWithAlphaComponent:0.35], SPTheme.backgroundColor];
-    ambient.locations = @[@0.0, @0.45, @1.0];
-    [self.view addSubview:ambient];
+    _ambientView = [SPGradientView new];
+    _ambientView.colors = @[SPTheme.twilightTopColor, [SPTheme.twilightTopColor colorWithAlphaComponent:0.35], SPTheme.backgroundColor];
+    _ambientView.locations = @[@0.0, @0.45, @1.0];
+    [self.view addSubview:_ambientView];
 
-    // 自定义主页顶部背景图（覆盖头像后的上半区域，搭配上下双层渐隐确保导航与文字清晰可读）
+    _scrollView = [UIScrollView new];
+    _scrollView.showsVerticalScrollIndicator = NO;
+    _scrollView.alwaysBounceVertical = YES;
+    _scrollView.clipsToBounds = YES;
+    _scrollView.contentInsetAdjustmentBehavior = UIScrollViewContentInsetAdjustmentNever;
+    _scrollView.delegate = self;
+    [self.view addSubview:_scrollView];
+
+    UIView *content = [UIView new];
+    _scrollContentView = content;
+    [_scrollView addSubview:content];
+
+    // 背景图容器置于滚动区顶部（16:9），clipsToBounds = NO 允许下拉时背景图向上锚定并流畅缩放拉伸
+    _bannerContainerView = [UIView new];
+    _bannerContainerView.clipsToBounds = NO;
+    [content addSubview:_bannerContainerView];
+
     _bannerImageView = [UIImageView new];
     _bannerImageView.contentMode = UIViewContentModeScaleAspectFill;
     _bannerImageView.clipsToBounds = YES;
     _bannerImageView.hidden = YES;
-    [self.view addSubview:_bannerImageView];
-
-    _bannerTopScrim = [SPGradientView new];
-    _bannerTopScrim.colors = @[[UIColor colorWithWhite:0 alpha:0.44], [UIColor colorWithWhite:0 alpha:0.0]];
-    _bannerTopScrim.locations = @[@0.0, @1.0];
-    _bannerTopScrim.userInteractionEnabled = NO;
-    _bannerTopScrim.hidden = YES;
-    [self.view addSubview:_bannerTopScrim];
+    _bannerImageView.userInteractionEnabled = self.isSelfProfile;
+    if (self.isSelfProfile) {
+        [_bannerImageView addGestureRecognizer:[[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(bannerEditTapped)]];
+    }
+    [_bannerContainerView addSubview:_bannerImageView];
 
     _bannerBottomScrim = [SPGradientView new];
-    _bannerBottomScrim.locations = @[@0.0, @0.65, @1.0];
+    _bannerBottomScrim.locations = @[@0.0, @0.6, @1.0];
     _bannerBottomScrim.userInteractionEnabled = NO;
     _bannerBottomScrim.hidden = YES;
-    [self.view addSubview:_bannerBottomScrim];
+    [_bannerContainerView addSubview:_bannerBottomScrim];
 
-    UIView *navBar = [UIView new];
-    [self.view addSubview:navBar];
+    // 灵动岛与导航栏色彩虚化氛围层：提取背景图顶边纵向镜像高斯虚化，并向下羽化 20pt 无缝衔接清晰背景图
+    _navBannerAuraWrap = [UIView new];
+    _navBannerAuraWrap.userInteractionEnabled = NO;
+    _navBannerAuraWrap.hidden = YES;
+    [self.view addSubview:_navBannerAuraWrap];
+
+    _navBannerAuraView = [UIImageView new];
+    _navBannerAuraView.contentMode = UIViewContentModeScaleToFill;
+    _navBannerAuraView.clipsToBounds = YES;
+    [_navBannerAuraWrap addSubview:_navBannerAuraView];
+
+    _navBannerScrim = [SPGradientView new];
+    _navBannerScrim.locations = @[@0.0, @0.62, @1.0];
+    _navBannerScrim.userInteractionEnabled = NO;
+    [_navBannerAuraWrap addSubview:_navBannerScrim];
+
+    _navBannerAuraMask = [CAGradientLayer layer];
+    _navBannerAuraMask.colors = @[(id)UIColor.whiteColor.CGColor,
+                                  (id)UIColor.whiteColor.CGColor,
+                                  (id)UIColor.clearColor.CGColor];
+    _navBannerAuraMask.locations = @[@0.0, @0.84, @1.0];
+    _navBannerAuraWrap.layer.mask = _navBannerAuraMask;
+
+    _navBar = [UIView new];
+    [self.view addSubview:_navBar];
+
+    _navSolidOverlay = [UIView new];
+    _navSolidOverlay.backgroundColor = SPTheme.backgroundColor;
+    _navSolidOverlay.alpha = 0.0;
+    _navSolidOverlay.userInteractionEnabled = NO;
+    [_navBar addSubview:_navSolidOverlay];
+
+    _navBarSeparator = [UIView new];
+    _navBarSeparator.backgroundColor = SPTheme.separatorColor;
+    _navBarSeparator.alpha = 0.0;
+    [_navBar addSubview:_navBarSeparator];
 
     _backNavButton = [SPScaleButton buttonWithType:UIButtonTypeSystem];
     [_backNavButton sp_setSymbol:@"chevron.left" size:18 weight:UIImageSymbolWeightSemibold animated:NO];
     _backNavButton.tintColor = SPTheme.textPrimaryColor;
     _backNavButton.layer.cornerRadius = 18.0;
     [_backNavButton addTarget:self action:@selector(backTapped) forControlEvents:UIControlEventTouchUpInside];
-    [navBar addSubview:_backNavButton];
+    [_navBar addSubview:_backNavButton];
 
     _navTitleLabel = [UILabel new];
     _navTitleLabel.text = self.isSelfProfile ? @"我的主页" : @"个人主页";
     _navTitleLabel.font = [SPTheme fontOfSize:16 weight:UIFontWeightBold];
     _navTitleLabel.textColor = SPTheme.textPrimaryColor;
-    [navBar addSubview:_navTitleLabel];
+    [_navBar addSubview:_navTitleLabel];
 
     _moreButton = [SPScaleButton buttonWithType:UIButtonTypeSystem];
     [_moreButton sp_setSymbol:@"ellipsis" size:18 weight:UIImageSymbolWeightMedium animated:NO];
     _moreButton.tintColor = SPTheme.textPrimaryColor;
     _moreButton.layer.cornerRadius = 18.0;
     [_moreButton addTarget:self action:@selector(moreTapped) forControlEvents:UIControlEventTouchUpInside];
-    [navBar addSubview:_moreButton];
+    [_navBar addSubview:_moreButton];
 
     _statusNavButton = [SPScaleButton buttonWithType:UIButtonTypeSystem];
     [_statusNavButton sp_setSymbol:@"face.smiling" size:18 weight:UIImageSymbolWeightRegular animated:NO];
@@ -556,18 +834,11 @@ typedef NS_ENUM(NSInteger, SPProfilePickMode) {
     _statusNavButton.hidden = YES;
     _statusNavButton.accessibilityLabel = @"设置个人状态";
     [_statusNavButton addTarget:self action:@selector(statusBadgeTapped) forControlEvents:UIControlEventTouchUpInside];
-    [navBar addSubview:_statusNavButton];
-
-    _scrollView = [UIScrollView new];
-    _scrollView.showsVerticalScrollIndicator = NO;
-    _scrollView.alwaysBounceVertical = YES;
-    [self.view addSubview:_scrollView];
-
-    UIView *content = [UIView new];
-    [_scrollView addSubview:content];
+    [_navBar addSubview:_statusNavButton];
 
     // Spotify 杂志风左对齐头部：88pt 种子色头像 + 30pt 状态徽标 + 28pt Bold 大标题昵称 + 内联一行统计
     UIView *avatarWrap = [UIView new];
+    _avatarWrap = avatarWrap;
     [content addSubview:avatarWrap];
 
     _avatarButton = [UIControl new];
@@ -767,13 +1038,96 @@ typedef NS_ENUM(NSInteger, SPProfilePickMode) {
         make.edges.equalTo(self.roomBannerCard).insets(UIEdgeInsetsMake(12, 14, 12, 14));
     }];
 
+    // F3 & F4: 音乐契合度卡片 + 每日 Blend 共享歌单入口（仅他人主页展示）
+    _compatibilityCard = [UIView new];
+    _compatibilityCard.backgroundColor = SPTheme.elevatedColor;
+    _compatibilityCard.layer.cornerRadius = SPRadiusMD;
+    _compatibilityCard.layer.cornerCurve = kCACornerCurveContinuous;
+    _compatibilityCard.layer.borderWidth = 1.0 / UIScreen.mainScreen.scale;
+    _compatibilityCard.layer.borderColor = [SPTheme.separatorColor resolvedColorWithTraitCollection:[SPTheme resolvedTraitCollectionForView:self.view]].CGColor;
+    _compatibilityCard.hidden = YES;
+
+    UILabel *compatTitle = [UILabel new];
+    compatTitle.text = @"音乐品味契合度";
+    compatTitle.font = [SPTheme fontOfSize:13 weight:UIFontWeightSemibold];
+    compatTitle.textColor = SPTheme.textSecondaryColor;
+    [_compatibilityCard addSubview:compatTitle];
+
+    _compatScoreLabel = [UILabel new];
+    _compatScoreLabel.font = [SPTheme monospacedDigitFontOfSize:22 weight:UIFontWeightBold];
+    _compatScoreLabel.textColor = SPTheme.socialBlueColor;
+    _compatScoreLabel.text = @"--%";
+    [_compatibilityCard addSubview:_compatScoreLabel];
+
+    _compatBarTrack = [UIView new];
+    _compatBarTrack.backgroundColor = SPTheme.highlightColor;
+    _compatBarTrack.layer.cornerRadius = 3.0;
+    _compatBarTrack.clipsToBounds = YES;
+    [_compatibilityCard addSubview:_compatBarTrack];
+
+    _compatBarFill = [UIView new];
+    _compatBarFill.backgroundColor = SPTheme.socialBlueColor;
+    _compatBarFill.layer.cornerRadius = 3.0;
+    [_compatBarTrack addSubview:_compatBarFill];
+
+    _compatSummaryLabel = [UILabel new];
+    _compatSummaryLabel.font = SPTheme.subheadFont;
+    _compatSummaryLabel.textColor = SPTheme.textPrimaryColor;
+    _compatSummaryLabel.numberOfLines = 2;
+    [_compatibilityCard addSubview:_compatSummaryLabel];
+
+    UIButtonConfiguration *blendCfg = [UIButtonConfiguration filledButtonConfiguration];
+    blendCfg.title = @"打开今日 Blend 共享歌单";
+    blendCfg.image = [SPTheme symbol:@"sparkles" size:13 weight:UIImageSymbolWeightSemibold];
+    blendCfg.imagePadding = 6;
+    blendCfg.cornerStyle = UIButtonConfigurationCornerStyleCapsule;
+    blendCfg.baseBackgroundColor = SPTheme.highlightColor;
+    blendCfg.baseForegroundColor = SPTheme.textPrimaryColor;
+    blendCfg.contentInsets = NSDirectionalEdgeInsetsMake(9, 14, 9, 14);
+    blendCfg.titleTextAttributesTransformer = ^NSDictionary *(NSDictionary *incoming) {
+        NSMutableDictionary *d = [incoming mutableCopy];
+        d[NSFontAttributeName] = [SPTheme fontOfSize:13 weight:UIFontWeightSemibold];
+        return d;
+    };
+    _blendBtn = [SPScaleButton buttonWithConfiguration:blendCfg primaryAction:nil];
+    [_blendBtn addTarget:self action:@selector(openBlendPlaylistTapped) forControlEvents:UIControlEventTouchUpInside];
+    [_compatibilityCard addSubview:_blendBtn];
+
+    [compatTitle mas_makeConstraints:^(MASConstraintMaker *make) {
+        make.top.left.equalTo(self.compatibilityCard).offset(14);
+    }];
+    [_compatScoreLabel mas_makeConstraints:^(MASConstraintMaker *make) {
+        make.right.equalTo(self.compatibilityCard).offset(-14);
+        make.centerY.equalTo(compatTitle);
+    }];
+    [_compatBarTrack mas_makeConstraints:^(MASConstraintMaker *make) {
+        make.top.equalTo(compatTitle.mas_bottom).offset(10);
+        make.left.equalTo(self.compatibilityCard).offset(14);
+        make.right.equalTo(self.compatibilityCard).offset(-14);
+        make.height.mas_equalTo(6);
+    }];
+    [_compatBarFill mas_makeConstraints:^(MASConstraintMaker *make) {
+        make.left.top.bottom.equalTo(self.compatBarTrack);
+        self.compatBarWidthRatio = make.width.equalTo(self.compatBarTrack).multipliedBy(0.5);
+    }];
+    [_compatSummaryLabel mas_makeConstraints:^(MASConstraintMaker *make) {
+        make.top.equalTo(self.compatBarTrack.mas_bottom).offset(10);
+        make.left.right.equalTo(self.compatBarTrack);
+    }];
+    [_blendBtn mas_makeConstraints:^(MASConstraintMaker *make) {
+        make.top.equalTo(self.compatSummaryLabel.mas_bottom).offset(12);
+        make.left.equalTo(self.compatBarTrack);
+        make.bottom.equalTo(self.compatibilityCard).offset(-14);
+    }];
+
     // Self-only compact Privacy & Visibility entry row
     _privacyEntryRow = [SPScaleButton buttonWithType:UIButtonTypeCustom];
     _privacyEntryRow.backgroundColor = SPTheme.elevatedColor;
     _privacyEntryRow.layer.cornerRadius = SPRadiusMD;
     _privacyEntryRow.layer.cornerCurve = kCACornerCurveContinuous;
     _privacyEntryRow.layer.borderWidth = 1.0 / UIScreen.mainScreen.scale;
-    _privacyEntryRow.hidden = !self.isSelfProfile;
+    // 隐私设置移入右上角「…」菜单，主页内容区仅保留对他人可见的内容
+    _privacyEntryRow.hidden = YES;
     [_privacyEntryRow addTarget:self action:@selector(openPrivacySheet) forControlEvents:UIControlEventTouchUpInside];
 
     UIImageView *privIcon = [[UIImageView alloc] initWithImage:[SPTheme symbol:@"eye.slash" size:18 weight:UIImageSymbolWeightRegular]];
@@ -844,44 +1198,49 @@ typedef NS_ENUM(NSInteger, SPProfilePickMode) {
     }];
 
     _mainStack = [[UIStackView alloc] initWithArrangedSubviews:@[
-        _statusCaptionLabel, _actionRow, _nowPlayingCard, _roomBannerCard, _privacyEntryRow, _tasteSectionWrap
+        _statusCaptionLabel, _actionRow, _nowPlayingCard, _roomBannerCard, _compatibilityCard, _privacyEntryRow, _tasteSectionWrap
     ]];
     _mainStack.axis = UILayoutConstraintAxisVertical;
     _mainStack.spacing = 16;
     [content addSubview:_mainStack];
 
     // Layout
-    [ambient mas_makeConstraints:^(MASConstraintMaker *make) {
+    [_ambientView mas_makeConstraints:^(MASConstraintMaker *make) {
         make.top.left.right.equalTo(self.view);
         make.height.mas_equalTo(260);
     }];
-    [_bannerImageView mas_makeConstraints:^(MASConstraintMaker *make) {
-        make.top.left.right.equalTo(self.view);
-        make.height.mas_equalTo(252);
-    }];
-    [_bannerTopScrim mas_makeConstraints:^(MASConstraintMaker *make) {
-        make.top.left.right.equalTo(self.bannerImageView);
-        make.height.mas_equalTo(108);
-    }];
-    [_bannerBottomScrim mas_makeConstraints:^(MASConstraintMaker *make) {
-        make.left.right.bottom.equalTo(self.bannerImageView);
-        make.height.mas_equalTo(136);
-    }];
-    [navBar mas_makeConstraints:^(MASConstraintMaker *make) {
+    [_navBar mas_makeConstraints:^(MASConstraintMaker *make) {
         make.top.left.right.equalTo(self.view);
         make.bottom.equalTo(self.view.mas_safeAreaLayoutGuideTop).offset(48);
     }];
+    [_navBannerAuraWrap mas_makeConstraints:^(MASConstraintMaker *make) {
+        make.top.left.right.equalTo(self.view);
+        make.bottom.equalTo(self.navBar.mas_bottom).offset(20);
+    }];
+    [_navBannerAuraView mas_makeConstraints:^(MASConstraintMaker *make) {
+        make.edges.equalTo(self.navBannerAuraWrap);
+    }];
+    [_navBannerScrim mas_makeConstraints:^(MASConstraintMaker *make) {
+        make.edges.equalTo(self.navBannerAuraWrap);
+    }];
+    [_navSolidOverlay mas_makeConstraints:^(MASConstraintMaker *make) {
+        make.edges.equalTo(self.navBar);
+    }];
+    [_navBarSeparator mas_makeConstraints:^(MASConstraintMaker *make) {
+        make.left.right.bottom.equalTo(self.navBar);
+        make.height.mas_equalTo(1.0 / UIScreen.mainScreen.scale);
+    }];
     [_backNavButton mas_makeConstraints:^(MASConstraintMaker *make) {
-        make.left.equalTo(navBar).offset(10);
-        make.bottom.equalTo(navBar).offset(-5);
+        make.left.equalTo(self.navBar).offset(10);
+        make.bottom.equalTo(self.navBar).offset(-5);
         make.size.mas_equalTo(CGSizeMake(36, 36));
     }];
     [_navTitleLabel mas_makeConstraints:^(MASConstraintMaker *make) {
-        make.centerX.equalTo(navBar);
+        make.centerX.equalTo(self.navBar);
         make.centerY.equalTo(self.backNavButton);
     }];
     [_moreButton mas_makeConstraints:^(MASConstraintMaker *make) {
-        make.right.equalTo(navBar).offset(-10);
+        make.right.equalTo(self.navBar).offset(-10);
         make.centerY.equalTo(self.backNavButton);
         make.size.mas_equalTo(CGSizeMake(36, 36));
     }];
@@ -891,18 +1250,24 @@ typedef NS_ENUM(NSInteger, SPProfilePickMode) {
         make.size.mas_equalTo(CGSizeMake(36, 36));
     }];
     [_scrollView mas_makeConstraints:^(MASConstraintMaker *make) {
-        make.top.equalTo(navBar.mas_bottom);
+        make.top.equalTo(self.navBar.mas_bottom);
         make.left.right.bottom.equalTo(self.view);
     }];
     [content mas_makeConstraints:^(MASConstraintMaker *make) {
         make.edges.equalTo(self.scrollView);
         make.width.equalTo(self.scrollView);
     }];
-    [self refreshDynamicBorders];
-    [avatarWrap mas_makeConstraints:^(MASConstraintMaker *make) {
-        make.top.equalTo(content).offset(14);
-        make.left.equalTo(content).offset(SPMarginHorizontal);
-        make.size.mas_equalTo(CGSizeMake(88, 88));
+    [_bannerContainerView mas_makeConstraints:^(MASConstraintMaker *make) {
+        make.top.left.right.equalTo(content);
+        make.height.equalTo(content.mas_width).multipliedBy(9.0 / 16.0);
+    }];
+    [_bannerImageView mas_makeConstraints:^(MASConstraintMaker *make) {
+        self.bannerTopConstraint = make.top.equalTo(self.bannerContainerView);
+        make.left.right.bottom.equalTo(self.bannerContainerView);
+    }];
+    [_bannerBottomScrim mas_makeConstraints:^(MASConstraintMaker *make) {
+        make.left.right.bottom.equalTo(self.bannerContainerView);
+        make.height.mas_equalTo(68);
     }];
     [_avatarButton mas_makeConstraints:^(MASConstraintMaker *make) {
         make.edges.equalTo(avatarWrap);
@@ -926,11 +1291,7 @@ typedef NS_ENUM(NSInteger, SPProfilePickMode) {
         make.bottom.equalTo(avatarWrap).offset(-2);
         make.size.mas_equalTo(CGSizeMake(12, 12));
     }];
-    [_nicknameLabel mas_makeConstraints:^(MASConstraintMaker *make) {
-        make.top.equalTo(avatarWrap).offset(4);
-        make.left.equalTo(avatarWrap.mas_right).offset(16);
-        make.right.equalTo(content).offset(-SPMarginHorizontal);
-    }];
+    [self refreshDynamicBorders];
     [_usernameLabel mas_makeConstraints:^(MASConstraintMaker *make) {
         make.top.equalTo(self.nicknameLabel.mas_bottom).offset(2);
         make.left.right.equalTo(self.nicknameLabel);
@@ -1117,15 +1478,23 @@ typedef NS_ENUM(NSInteger, SPProfilePickMode) {
             BOOL ok = (image != nil);
             weakSelf.hasCustomBannerImage = ok;
             weakSelf.bannerImageView.hidden = !ok;
-            weakSelf.bannerTopScrim.hidden = !ok;
             weakSelf.bannerBottomScrim.hidden = !ok;
-            [weakSelf updateNavBarContrastForBanner];
+            if (ok) {
+                CGFloat luma = 0.35;
+                UIImage *aura = [SPUserProfileViewController blurredTopAuraImageFromBanner:image outLuminance:&luma];
+                weakSelf.bannerTopLuminance = luma;
+                weakSelf.navBannerAuraView.image = aura;
+                [weakSelf refreshDynamicBorders];
+            } else {
+                weakSelf.navBannerAuraView.image = nil;
+                [weakSelf updateNavBarContrastForBanner];
+            }
         }];
     } else {
         self.hasCustomBannerImage = NO;
         self.bannerImageView.image = nil;
+        self.navBannerAuraView.image = nil;
         self.bannerImageView.hidden = YES;
-        self.bannerTopScrim.hidden = YES;
         self.bannerBottomScrim.hidden = YES;
         [self updateNavBarContrastForBanner];
     }
@@ -1140,16 +1509,18 @@ typedef NS_ENUM(NSInteger, SPProfilePickMode) {
     self.avatarStatusBadge.hidden = (!hasStatus && !self.isSelfProfile);
     self.avatarStatusBadge.alpha = isHiddenStatus ? 0.52 : 1.0;
     if (hasStatus) {
-        self.avatarStatusEmojiLabel.text = st.emoji.length > 0 ? st.emoji : (st.isBusy ? @"🔕" : @"💬");
+        self.avatarStatusEmojiLabel.text = isHiddenStatus ? @"👁" : (st.emoji.length > 0 ? st.emoji : (st.isBusy ? @"🔕" : @"💬"));
         self.avatarStatusEmojiLabel.textColor = SPTheme.textPrimaryColor;
-        self.avatarStatusBadge.backgroundColor = st.isBusy ? SPTheme.socialAmberColor : SPTheme.elevatedColor;
-        NSString *busySuffix = st.isBusy ? @" · 忙碌" : @"";
-        NSString *hiddenSuffix = isHiddenStatus ? @" · 已对他人隐藏" : @"";
-        self.statusCaptionLabel.text = [NSString stringWithFormat:@"%@%@%@", st.displayText, busySuffix, hiddenSuffix];
-        self.statusCaptionLabel.textColor = isHiddenStatus
-            ? SPTheme.textSecondaryColor
-            : (st.isBusy ? SPTheme.socialAmberColor : SPTheme.socialVioletColor);
-        self.statusCaptionLabel.hidden = NO;
+        self.avatarStatusBadge.backgroundColor = isHiddenStatus ? SPTheme.highlightColor : (st.isBusy ? SPTheme.socialAmberColor : SPTheme.elevatedColor);
+        if (isHiddenStatus) {
+            // 状态已隐藏时不再占整行，仅保留头像右下角半透明角标提示自己
+            self.statusCaptionLabel.hidden = YES;
+        } else {
+            NSString *busySuffix = st.isBusy ? @" · 忙碌" : @"";
+            self.statusCaptionLabel.text = [NSString stringWithFormat:@"%@%@", st.displayText, busySuffix];
+            self.statusCaptionLabel.textColor = st.isBusy ? SPTheme.socialAmberColor : SPTheme.textSecondaryColor;
+            self.statusCaptionLabel.hidden = NO;
+        }
     } else {
         self.avatarStatusEmojiLabel.text = @"＋";
         self.avatarStatusEmojiLabel.textColor = SPTheme.textSecondaryColor;
@@ -1221,6 +1592,84 @@ typedef NS_ENUM(NSInteger, SPProfilePickMode) {
     } else {
         self.roomBannerCard.hidden = YES;
     }
+
+    if (!self.isSelfProfile && u.userId.length > 0 && !self.didRequestCompatibility) {
+        self.didRequestCompatibility = YES;
+        [self loadCompatibilityForUserId:u.userId];
+    }
+}
+
+- (void)loadCompatibilityForUserId:(NSString *)uid {
+    __weak typeof(self) weakSelf = self;
+    [[SPSocialAPIClient shared] fetchCompatibilityWithUserId:uid completion:^(NSDictionary *compat, NSError *error) {
+        if (!weakSelf || error || !compat) return;
+        NSInteger score = [compat[@"score"] respondsToSelector:@selector(integerValue)] ? [compat[@"score"] integerValue] : 60;
+        NSString *summary = [compat[@"summary"] isKindOfClass:NSString.class] ? compat[@"summary"] : @"品味各有千秋，适合一起探索新歌";
+        weakSelf.compatibilityCard.hidden = NO;
+        weakSelf.compatScoreLabel.text = [NSString stringWithFormat:@"%ld%%", (long)score];
+        weakSelf.compatSummaryLabel.text = summary;
+        CGFloat ratio = MIN(1.0, MAX(0.08, score / 100.0));
+        [weakSelf.compatBarWidthRatio uninstall];
+        [weakSelf.compatBarFill mas_updateConstraints:^(MASConstraintMaker *make) {
+            weakSelf.compatBarWidthRatio = make.width.equalTo(weakSelf.compatBarTrack).multipliedBy(ratio);
+        }];
+        [weakSelf.compatibilityCard layoutIfNeeded];
+    }];
+}
+
+- (void)openBlendPlaylistTapped {
+    if (!self.user || self.user.userId.length == 0) return;
+    [SPHaptics medium];
+    __weak typeof(self) weakSelf = self;
+    [[SPSocialAPIClient shared] fetchBlendPlaylistWithUserId:self.user.userId completion:^(NSDictionary *blend, NSError *error) {
+        if (error || !blend) {
+            [SPToast showMessage:error.localizedDescription ?: @"生成 Blend 歌单失败"];
+            return;
+        }
+        NSArray *rawTracks = [blend[@"tracks"] isKindOfClass:NSArray.class] ? blend[@"tracks"] : @[];
+        NSMutableArray<SPTrack *> *tracks = [NSMutableArray array];
+        for (id item in rawTracks) {
+            SPTrack *t = SPSocialTrackFromDictionary([item isKindOfClass:NSDictionary.class] ? item : nil);
+            if (t) [tracks addObject:t];
+        }
+        if (tracks.count == 0) {
+            [SPToast showMessage:@"你们各自多收藏几首歌即可生成每日 Blend"];
+            return;
+        }
+        SPPlaylist *pl = [SPPlaylist new];
+        pl.identifier = [blend[@"id"] isKindOfClass:NSString.class] ? blend[@"id"] : @"blend_daily";
+        pl.name = [blend[@"title"] isKindOfClass:NSString.class] ? blend[@"title"] : @"每日 Blend";
+        pl.desc = [blend[@"subtitle"] isKindOfClass:NSString.class] ? blend[@"subtitle"] : @"每日自动融合两人口味";
+        pl.creatorName = @"Blend · 每日更新";
+        pl.coverURL = tracks.firstObject.coverURL;
+        pl.tracks = tracks;
+        SPDetailViewController *detail = [[SPDetailViewController alloc] initWithMediaItem:pl];
+        [weakSelf.navigationController pushViewController:detail animated:YES];
+    }];
+}
+
+- (void)presentShareProfileQR {
+    SPSocialUser *u = self.user;
+    if (!u || u.username.length == 0) return;
+    NSString *inviteURL = [SPSocialAPIClient inviteURLForUsername:u.username];
+    UIPasteboard.generalPasteboard.string = inviteURL;
+    __weak typeof(self) weakSelf = self;
+    SPBottomSheetController *sheet = [SPBottomSheetController confirmSheetWithTitle:[NSString stringWithFormat:@"分享 %@ 的主页", u.nickname ?: u.username]
+                                                                           subtitle:@"好友扫码或打开链接即可直达你的音乐主页并互相关注"
+                                                                         headerIcon:@"qrcode"
+                                                                    headerIconColor:SPTheme.socialBlueColor
+                                                                      highlightCode:[NSString stringWithFormat:@"@%@", u.username]
+                                                                       primaryTitle:@"系统分享链接"
+                                                                        destructive:NO
+                                                                             action:^{
+        UIActivityViewController *act = [[UIActivityViewController alloc] initWithActivityItems:@[
+            [NSString stringWithFormat:@"来和我一起听歌吧！%@ 的主页：%@", u.nickname ?: u.username, inviteURL]
+        ] applicationActivities:nil];
+        [SPTheme configurePopoverForViewController:act sourceView:weakSelf.moreButton presentingVC:weakSelf];
+        [weakSelf presentViewController:act animated:YES completion:nil];
+    }];
+    sheet.qrContentURL = inviteURL;
+    [sheet presentFrom:self];
 }
 
 #pragma mark - Actions
@@ -1457,16 +1906,34 @@ typedef NS_ENUM(NSInteger, SPProfilePickMode) {
                                                                     subtitle:nil
                                                                     selected:NO
                                                                       action:^{ [weakSelf statusBadgeTapped]; }];
+        SPBottomSheetOption *privacyOpt = [SPBottomSheetOption optionWithIcon:@"eye.slash"
+                                                                    iconColor:SPTheme.textPrimaryColor
+                                                                        title:@"展示与隐私"
+                                                                     subtitle:self.privacySummaryLabel.text
+                                                                     selected:NO
+                                                                       action:^{ [weakSelf openPrivacySheet]; }];
+        SPBottomSheetOption *qrOpt = [SPBottomSheetOption optionWithIcon:@"qrcode"
+                                                               iconColor:SPTheme.socialBlueColor
+                                                                   title:@"分享主页二维码"
+                                                                subtitle:@"生成好友直达链接与二维码名片"
+                                                                selected:NO
+                                                                  action:^{ [weakSelf presentShareProfileQR]; }];
         SPBottomSheetController *sheet = [SPBottomSheetController optionsSheetWithTitle:@"编辑主页"
                                                                                subtitle:nil
                                                                              headerIcon:@"slider.horizontal.3"
                                                                         headerIconColor:SPTheme.textPrimaryColor
-                                                                                options:@[editOpt, avatarOpt, bannerOpt, statusOpt]];
+                                                                                options:@[editOpt, avatarOpt, bannerOpt, statusOpt, privacyOpt, qrOpt]];
         [sheet presentFrom:self];
         return;
     }
     if (!self.user) return;
     __weak typeof(self) weakSelf = self;
+    SPBottomSheetOption *sharePeerQR = [SPBottomSheetOption optionWithIcon:@"qrcode"
+                                                                 iconColor:SPTheme.socialBlueColor
+                                                                     title:@"分享 TA 的主页链接"
+                                                                  subtitle:nil
+                                                                  selected:NO
+                                                                    action:^{ [weakSelf presentShareProfileQR]; }];
     SPBottomSheetOption *blockOpt = [SPBottomSheetOption optionWithIcon:@"hand.raised.fill"
                                                               iconColor:SPTheme.dangerColor
                                                                   title:@"拉黑该用户"
@@ -1486,7 +1953,7 @@ typedef NS_ENUM(NSInteger, SPProfilePickMode) {
                                                                            subtitle:nil
                                                                          headerIcon:@"ellipsis.circle"
                                                                     headerIconColor:SPTheme.textSecondaryColor
-                                                                            options:@[blockOpt]];
+                                                                            options:@[sharePeerQR, blockOpt]];
     [sheet presentFrom:self];
 }
 

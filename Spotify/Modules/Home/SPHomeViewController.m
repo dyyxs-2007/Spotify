@@ -252,6 +252,9 @@ static const CGFloat SPHomeRefreshTriggerHeight = 56.0;
 @property (nonatomic, strong) UILabel *greetingLabel;
 @property (nonatomic, strong) NSArray<UIButton *> *chipButtons;
 @property (nonatomic, assign) NSInteger selectedChipIndex;
+@property (nonatomic, strong) UIStackView *headerAuxStack;
+@property (nonatomic, strong) UIView *staleBannerView;
+@property (nonatomic, assign) BOOL staleBannerDismissed;
 @property (nonatomic, strong) UICollectionView *collectionView;
 @property (nonatomic, weak, nullable) SPHomeLoadMoreFooterView *footerView;
 @property (nonatomic, strong, nullable) SPSkeletonView *skeletonView;
@@ -336,7 +339,7 @@ static const CGFloat SPHomeRefreshTriggerHeight = 56.0;
     _ambientGradient = [SPGradientView new];
     UIColor *ambientTop = [UIColor colorWithDynamicProvider:^UIColor *(UITraitCollection *traitCollection) {
         return (traitCollection.userInterfaceStyle == UIUserInterfaceStyleLight)
-            ? [SPTheme.socialVioletColor colorWithAlphaComponent:0.10]
+            ? [SPTheme.socialBlueColor colorWithAlphaComponent:0.08]
             : SPTheme.homeAmbientVioletColor;
     }];
     _ambientGradient.colors = @[ambientTop, SPTheme.backgroundColor];
@@ -359,9 +362,9 @@ static const CGFloat SPHomeRefreshTriggerHeight = 56.0;
     _greetingLabel.textColor = SPTheme.textPrimaryColor;
     [_topBar addSubview:_greetingLabel];
 
-    SPScaleButton *roamBtn = [self topIconButton:@"headphones" action:@selector(roamTapped)];
-    roamBtn.accessibilityLabel = @"漫游电台";
-    SPScaleButton *statsBtn = [self topIconButton:@"chart.bar" action:@selector(statsTapped)];
+    SPScaleButton *roamBtn = [self topIconButton:@"dot.radiowaves.left.and.right" action:@selector(roamTapped)];
+    roamBtn.accessibilityLabel = @"漫游调频";
+    SPScaleButton *statsBtn = [self topIconButton:@"chart.line.uptrend.xyaxis" action:@selector(statsTapped)];
     statsBtn.accessibilityLabel = @"听歌统计";
     UIStackView *actionStack = [[UIStackView alloc] initWithArrangedSubviews:@[roamBtn, statsBtn]];
     actionStack.spacing = 2;
@@ -390,6 +393,52 @@ static const CGFloat SPHomeRefreshTriggerHeight = 56.0;
     UIStackView *chipStack = [[UIStackView alloc] initWithArrangedSubviews:buttons];
     chipStack.spacing = 8;
     [_topBar addSubview:chipStack];
+
+    // 顶部辅助容器：弱网缓存提示条（正常在线时自动折叠为 0pt）
+    _headerAuxStack = [UIStackView new];
+    _headerAuxStack.axis = UILayoutConstraintAxisVertical;
+    _headerAuxStack.spacing = 6;
+    [self.view addSubview:_headerAuxStack];
+
+    _staleBannerView = [UIView new];
+    _staleBannerView.backgroundColor = [SPTheme.socialAmberColor colorWithAlphaComponent:0.14];
+    _staleBannerView.layer.cornerRadius = SPRadiusSM;
+    _staleBannerView.layer.cornerCurve = kCACornerCurveContinuous;
+    _staleBannerView.hidden = YES;
+
+    UILabel *staleLbl = [UILabel new];
+    staleLbl.text = @"音乐源暂时不可用 · 已显示缓存内容";
+    staleLbl.font = [SPTheme fontOfSize:12 weight:UIFontWeightMedium];
+    staleLbl.textColor = SPTheme.socialAmberColor;
+    [_staleBannerView addSubview:staleLbl];
+
+    SPScaleButton *staleCloseBtn = [SPScaleButton buttonWithType:UIButtonTypeSystem];
+    [staleCloseBtn sp_setSymbol:@"xmark" size:12 weight:UIImageSymbolWeightSemibold animated:NO];
+    staleCloseBtn.tintColor = SPTheme.socialAmberColor;
+    [staleCloseBtn addTarget:self action:@selector(dismissStaleBanner) forControlEvents:UIControlEventTouchUpInside];
+    [_staleBannerView addSubview:staleCloseBtn];
+
+    [staleLbl mas_makeConstraints:^(MASConstraintMaker *make) {
+        make.left.equalTo(self.staleBannerView).offset(12);
+        make.centerY.equalTo(self.staleBannerView);
+        make.right.lessThanOrEqualTo(staleCloseBtn.mas_left).offset(-6);
+    }];
+    [staleCloseBtn mas_makeConstraints:^(MASConstraintMaker *make) {
+        make.right.equalTo(self.staleBannerView).offset(-6);
+        make.centerY.equalTo(self.staleBannerView);
+        make.size.mas_equalTo(CGSizeMake(28, 28));
+    }];
+    [_staleBannerView mas_makeConstraints:^(MASConstraintMaker *make) {
+        make.height.mas_equalTo(34);
+    }];
+
+    UIView *staleWrap = [UIView new];
+    staleWrap.hidden = YES;
+    [staleWrap addSubview:_staleBannerView];
+    [_staleBannerView mas_makeConstraints:^(MASConstraintMaker *make) {
+        make.edges.equalTo(staleWrap).insets(UIEdgeInsetsMake(2, SPMarginHorizontal, 2, SPMarginHorizontal));
+    }];
+    [_headerAuxStack addArrangedSubview:staleWrap];
 
     _collectionView = [[UICollectionView alloc] initWithFrame:CGRectZero collectionViewLayout:[self createLayout]];
     _collectionView.backgroundColor = UIColor.clearColor;
@@ -441,8 +490,12 @@ static const CGFloat SPHomeRefreshTriggerHeight = 56.0;
         make.left.right.bottom.equalTo(self.topBar);
         make.height.mas_equalTo(1.0 / UIScreen.mainScreen.scale);
     }];
-    [_collectionView mas_makeConstraints:^(MASConstraintMaker *make) {
+    [_headerAuxStack mas_makeConstraints:^(MASConstraintMaker *make) {
         make.top.equalTo(self.topBar.mas_bottom);
+        make.left.right.equalTo(self.view);
+    }];
+    [_collectionView mas_makeConstraints:^(MASConstraintMaker *make) {
+        make.top.equalTo(self.headerAuxStack.mas_bottom);
         make.left.right.bottom.equalTo(self.view);
     }];
 }
@@ -669,6 +722,10 @@ static const CGFloat SPHomeRefreshTriggerHeight = 56.0;
         BOOL isCurrentRequest = (strongSelf.categoryRequestToken == token && [strongSelf currentCategory] == category);
         if (!error) {
             strongSelf.sectionsByCategory[key] = sections ?: @[];
+            if (![SPMusicRepository shared].lastHomeFetchUsedStaleCache) {
+                strongSelf.staleBannerDismissed = NO;
+            }
+            [strongSelf updateStaleBannerVisibility];
         }
         if (!isCurrentRequest) return;
 
@@ -800,7 +857,7 @@ static const CGFloat SPHomeRefreshTriggerHeight = 56.0;
     if (!track || !track.coverURL.length) {
         UIColor *ambientTop = [UIColor colorWithDynamicProvider:^UIColor *(UITraitCollection *traitCollection) {
             return (traitCollection.userInterfaceStyle == UIUserInterfaceStyleLight)
-                ? [SPTheme.socialVioletColor colorWithAlphaComponent:0.10]
+                ? [SPTheme.socialBlueColor colorWithAlphaComponent:0.08]
                 : SPTheme.homeAmbientVioletColor;
         }];
         [self.ambientGradient setColors:@[ambientTop, SPTheme.backgroundColor] animated:YES];
@@ -981,6 +1038,21 @@ static const CGFloat SPHomeRefreshTriggerHeight = 56.0;
     id<SPMediaItem> item = self.visibleSections[indexPath.section].items[indexPath.item];
     SPDetailViewController *detail = [[SPDetailViewController alloc] initWithMediaItem:item];
     [self.navigationController pushViewController:detail animated:YES];
+}
+
+#pragma mark - Stale Cache Banner
+
+- (void)dismissStaleBanner {
+    [SPHaptics light];
+    self.staleBannerDismissed = YES;
+    [self updateStaleBannerVisibility];
+}
+
+- (void)updateStaleBannerVisibility {
+    BOOL show = [SPMusicRepository shared].lastHomeFetchUsedStaleCache && !self.staleBannerDismissed;
+    UIView *wrap = self.staleBannerView.superview;
+    wrap.hidden = !show;
+    self.staleBannerView.hidden = !show;
 }
 
 @end

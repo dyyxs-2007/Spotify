@@ -9,6 +9,11 @@
 #import "SPOnboardingViewController.h"
 #import "SPAuthWelcomeViewController.h"
 #import "SPAuthService.h"
+#import "SPSocialManager.h"
+#import "SPSocialAPIClient.h"
+#import "SPListenRoomViewController.h"
+#import "SPUserProfileViewController.h"
+#import "SPToast.h"
 #import "SPSelfTestRunner.h"
 
 static NSString * const SPOnboardingCompletedDefaultsKey = @"sp_onboarding_completed_v1";
@@ -71,6 +76,86 @@ static NSString * const SPGuestModeEnteredDefaultsKey = @"sp_guest_mode_entered_
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.0 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
             [SPSelfTestRunner runWithRootViewController:root completion:nil];
         });
+    } else {
+        NSURL *launchURL = connectionOptions.URLContexts.allObjects.firstObject.URL;
+        if (!launchURL) {
+            launchURL = connectionOptions.userActivities.allObjects.firstObject.webpageURL;
+        }
+        if (launchURL) {
+            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.6 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+                [self handleIncomingDeepLinkURL:launchURL];
+            });
+        }
+    }
+}
+
+- (void)scene:(UIScene *)scene openURLContexts:(NSSet<UIOpenURLContext *> *)URLContexts {
+    NSURL *url = URLContexts.allObjects.firstObject.URL;
+    if (url) [self handleIncomingDeepLinkURL:url];
+}
+
+- (void)scene:(UIScene *)scene continueUserActivity:(NSUserActivity *)userActivity {
+    if ([userActivity.activityType isEqualToString:NSUserActivityTypeBrowsingWeb] && userActivity.webpageURL) {
+        [self handleIncomingDeepLinkURL:userActivity.webpageURL];
+    }
+}
+
+- (void)handleIncomingDeepLinkURL:(NSURL *)url {
+    if (!url) return;
+    NSString *scheme = url.scheme.lowercaseString ?: @"";
+    NSString *host = url.host.lowercaseString ?: @"";
+    NSMutableArray<NSString *> *parts = [NSMutableArray array];
+    for (NSString *c in url.pathComponents) {
+        if (![c isEqualToString:@"/"] && c.length > 0) [parts addObject:c];
+    }
+
+    NSString *roomCode = nil;
+    NSString *username = nil;
+    if ([scheme isEqualToString:@"spmusic"]) {
+        if ([host isEqualToString:@"room"] && parts.count > 0) roomCode = parts[0];
+        else if ([host isEqualToString:@"user"] && parts.count > 0) username = parts[0];
+    } else if (parts.count >= 3 && [parts[0] isEqualToString:@"invite"]) {
+        if ([parts[1] isEqualToString:@"room"]) roomCode = parts[2];
+        else if ([parts[1] isEqualToString:@"user"]) username = parts[2];
+    }
+
+    if (roomCode.length == 0 && username.length == 0) return;
+    if (![SPSocialManager shared].isCloudSessionActive) {
+        [SPToast showMessage:@"请先登录云端社交账号以打开邀请链接"];
+        return;
+    }
+
+    UIViewController *root = self.window.rootViewController;
+    UINavigationController *nav = nil;
+    if ([root isKindOfClass:SPRootViewController.class]) {
+        SPRootViewController *spRoot = (SPRootViewController *)root;
+        UIViewController *sel = spRoot.tabController.selectedViewController;
+        if ([sel isKindOfClass:UINavigationController.class]) nav = (UINavigationController *)sel;
+    }
+    if (!nav) return;
+
+    if (roomCode.length > 0) {
+        [[SPSocialManager shared] joinRoomWithId:nil inviteCode:roomCode.uppercaseString completion:^(SPSocialRoom *room, NSError *error) {
+            if (error || !room) {
+                [SPToast showMessage:error.localizedDescription ?: @"加入邀请房间失败"];
+                return;
+            }
+            [nav pushViewController:[SPListenRoomViewController new] animated:YES];
+        }];
+    } else if (username.length > 0) {
+        [[SPSocialAPIClient shared] searchUsersWithQuery:username completion:^(NSArray<SPSocialUser *> *users, NSError *error) {
+            SPSocialUser *match = nil;
+            for (SPSocialUser *u in users) {
+                if ([u.username.lowercaseString isEqualToString:username.lowercaseString]) { match = u; break; }
+            }
+            if (!match) match = users.firstObject;
+            if (!match) {
+                [SPToast showMessage:@"未找到该好友主页"];
+                return;
+            }
+            SPUserProfileViewController *vc = [[SPUserProfileViewController alloc] initWithUser:match];
+            [nav pushViewController:vc animated:YES];
+        }];
     }
 }
 

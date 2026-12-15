@@ -178,8 +178,15 @@
 @interface SPNowPlayingViewController () <SPPlayerObserver, UIGestureRecognizerDelegate, UIScrollViewDelegate>
 @property (nonatomic, strong) SPGradientView *backgroundGradient;
 @property (nonatomic, strong) UIView *topBar;
+@property (nonatomic, strong) UIStackView *contextTitleStack;
 @property (nonatomic, strong) UILabel *contextSubLabel;
 @property (nonatomic, strong) UILabel *contextTitleLabel;
+@property (nonatomic, strong) UIView *topMiniTrackBar;
+@property (nonatomic, strong) UIImageView *topMiniCoverView;
+@property (nonatomic, strong) UILabel *topMiniTitleLabel;
+@property (nonatomic, strong) UILabel *topMiniArtistLabel;
+@property (nonatomic, strong) SPScaleButton *topMiniPlayButton;
+@property (nonatomic, strong) SPScaleButton *roomReturnPill;
 @property (nonatomic, strong) SPScaleButton *moreButton;
 @property (nonatomic, strong) UIView *emptyStateView;
 @property (nonatomic, strong) UIView *topBarHairline;
@@ -191,6 +198,8 @@
 
 @property (nonatomic, strong) UIScrollView *trackPagerScrollView;
 @property (nonatomic, strong) MASConstraint *trackPagerHeightConstraint;
+@property (nonatomic, strong) MASConstraint *lyricsCardHeightConstraint;
+@property (nonatomic, assign) CGFloat lastComputedLyricsHeight;
 @property (nonatomic, strong) SPNowPlayingTrackCardView *prevCard;
 @property (nonatomic, strong) SPNowPlayingTrackCardView *centerCard;
 @property (nonatomic, strong) SPNowPlayingTrackCardView *nextCard;
@@ -259,8 +268,13 @@
                                              selector:@selector(handleAudioRouteChanged)
                                                  name:AVAudioSessionRouteChangeNotification
                                                object:nil];
+    [[NSNotificationCenter defaultCenter] addObserver:self
+                                             selector:@selector(updateRoomReturnPill)
+                                                 name:SPSocialStateDidUpdateNotification
+                                               object:nil];
     [self reloadAllAnimated:NO];
     [self updateAudioRouteUI];
+    [self updateRoomReturnPill];
 }
 
 - (void)libraryDidUpdate {
@@ -288,9 +302,19 @@
     self.nextCard.coverMaxHeightConstraint.mas_equalTo(coverSide);
 
     CGFloat pagerHeight = coverSide + 92.0;
+    CGFloat lyricsHeight = floor(MAX(500.0, viewportH - 28.0));
+    BOOL changed = NO;
     if (fabs(self.lastComputedPagerHeight - pagerHeight) > 0.5) {
         self.lastComputedPagerHeight = pagerHeight;
         self.trackPagerHeightConstraint.mas_equalTo(pagerHeight);
+        changed = YES;
+    }
+    if (fabs(self.lastComputedLyricsHeight - lyricsHeight) > 0.5) {
+        self.lastComputedLyricsHeight = lyricsHeight;
+        self.lyricsCardHeightConstraint.mas_equalTo(lyricsHeight);
+        changed = YES;
+    }
+    if (changed) {
         [self.view layoutIfNeeded];
     }
 }
@@ -383,13 +407,85 @@
     UIStackView *titleStack = [[UIStackView alloc] initWithArrangedSubviews:@[_contextSubLabel, _contextTitleLabel]];
     titleStack.axis = UILayoutConstraintAxisVertical;
     titleStack.spacing = 2;
+    _contextTitleStack = titleStack;
+
+    // 滚动到歌词区时顶栏紧凑封面 + 歌名 + 播放控制（Apple Music 风格，彻底消除顶部大片空白）
+    _topMiniTrackBar = [UIView new];
+    _topMiniTrackBar.alpha = 0.0;
+    _topMiniTrackBar.userInteractionEnabled = NO;
+
+    _topMiniCoverView = [UIImageView new];
+    _topMiniCoverView.contentMode = UIViewContentModeScaleAspectFill;
+    _topMiniCoverView.clipsToBounds = YES;
+    _topMiniCoverView.layer.cornerRadius = SPRadiusXS;
+    _topMiniCoverView.backgroundColor = SPTheme.surfaceCardDarkColor;
+    [_topMiniCoverView sp_applyCoverChrome];
+    [_topMiniTrackBar addSubview:_topMiniCoverView];
+
+    _topMiniTitleLabel = [UILabel new];
+    _topMiniTitleLabel.font = [SPTheme fontOfSize:13 weight:UIFontWeightBold];
+    _topMiniTitleLabel.textColor = UIColor.whiteColor;
+
+    _topMiniArtistLabel = [UILabel new];
+    _topMiniArtistLabel.font = [SPTheme fontOfSize:11 weight:UIFontWeightMedium];
+    _topMiniArtistLabel.textColor = [UIColor colorWithWhite:1.0 alpha:0.68];
+
+    UIStackView *miniMeta = [[UIStackView alloc] initWithArrangedSubviews:@[_topMiniTitleLabel, _topMiniArtistLabel]];
+    miniMeta.axis = UILayoutConstraintAxisVertical;
+    miniMeta.spacing = 1;
+    [_topMiniTrackBar addSubview:miniMeta];
+
+    _topMiniPlayButton = [SPScaleButton buttonWithType:UIButtonTypeSystem];
+    [_topMiniPlayButton sp_setSymbol:@"pause.fill" size:16 weight:UIImageSymbolWeightBold animated:NO];
+    _topMiniPlayButton.tintColor = UIColor.whiteColor;
+    [_topMiniPlayButton addTarget:self action:@selector(playPauseTapped) forControlEvents:UIControlEventTouchUpInside];
+    [_topMiniTrackBar addSubview:_topMiniPlayButton];
+
+    [_topMiniCoverView mas_makeConstraints:^(MASConstraintMaker *make) {
+        make.left.equalTo(self.topMiniTrackBar);
+        make.centerY.equalTo(self.topMiniTrackBar);
+        make.size.mas_equalTo(CGSizeMake(32, 32));
+    }];
+    [_topMiniPlayButton mas_makeConstraints:^(MASConstraintMaker *make) {
+        make.right.equalTo(self.topMiniTrackBar);
+        make.centerY.equalTo(self.topMiniTrackBar);
+        make.size.mas_equalTo(CGSizeMake(34, 34));
+    }];
+    [miniMeta mas_makeConstraints:^(MASConstraintMaker *make) {
+        make.left.equalTo(self.topMiniCoverView.mas_right).offset(10);
+        make.right.equalTo(self.topMiniPlayButton.mas_left).offset(-6);
+        make.centerY.equalTo(self.topMiniTrackBar);
+    }];
+
+    // 一起听房间快捷返回胶囊（位于顶栏下方，点击直达房间）
+    UIButtonConfiguration *roomPillCfg = [UIButtonConfiguration plainButtonConfiguration];
+    roomPillCfg.image = [SPTheme symbol:@"headphones" size:12 weight:UIImageSymbolWeightSemibold];
+    roomPillCfg.imagePadding = 5;
+    roomPillCfg.baseForegroundColor = [SPTheme.socialBlueColor resolvedColorWithTraitCollection:[UITraitCollection traitCollectionWithUserInterfaceStyle:UIUserInterfaceStyleDark]];
+    roomPillCfg.contentInsets = NSDirectionalEdgeInsetsMake(5, 11, 5, 11);
+    roomPillCfg.titleTextAttributesTransformer = ^NSDictionary<NSAttributedStringKey, id> *(NSDictionary<NSAttributedStringKey, id> *incoming) {
+        NSMutableDictionary *attrs = [incoming mutableCopy];
+        attrs[NSFontAttributeName] = [SPTheme fontOfSize:12 weight:UIFontWeightSemibold];
+        return attrs;
+    };
+    _roomReturnPill = [SPScaleButton buttonWithType:UIButtonTypeCustom];
+    _roomReturnPill.configuration = roomPillCfg;
+    _roomReturnPill.backgroundColor = [UIColor colorWithWhite:1.0 alpha:0.10];
+    _roomReturnPill.layer.cornerRadius = 14.0;
+    _roomReturnPill.layer.cornerCurve = kCACornerCurveContinuous;
+    _roomReturnPill.layer.borderWidth = 1.0 / UIScreen.mainScreen.scale;
+    _roomReturnPill.layer.borderColor = [[SPTheme.socialBlueColor resolvedColorWithTraitCollection:[UITraitCollection traitCollectionWithUserInterfaceStyle:UIUserInterfaceStyleDark]] colorWithAlphaComponent:0.42].CGColor;
+    _roomReturnPill.hidden = YES;
+    [_roomReturnPill addTarget:self action:@selector(roomReturnPillTapped) forControlEvents:UIControlEventTouchUpInside];
 
     UIView *topBar = [UIView new];
     _topBar = topBar;
     [topBar addSubview:dismissBtn];
     [topBar addSubview:titleStack];
+    [topBar addSubview:_topMiniTrackBar];
     [topBar addSubview:_moreButton];
     [self.view addSubview:topBar];
+    [self.view addSubview:_roomReturnPill];
 
     _topBarHairline = [UIView new];
     _topBarHairline.backgroundColor = [UIColor colorWithWhite:1.0 alpha:0.10];
@@ -575,6 +671,17 @@
         make.right.equalTo(self.moreButton.mas_left).offset(-8);
         make.centerY.equalTo(topBar);
     }];
+    [_topMiniTrackBar mas_makeConstraints:^(MASConstraintMaker *make) {
+        make.left.equalTo(dismissBtn.mas_right).offset(6);
+        make.right.equalTo(self.moreButton.mas_left).offset(-4);
+        make.centerY.equalTo(topBar);
+        make.height.mas_equalTo(36);
+    }];
+    [_roomReturnPill mas_makeConstraints:^(MASConstraintMaker *make) {
+        make.top.equalTo(topBar.mas_bottom).offset(2);
+        make.centerX.equalTo(self.view);
+        make.height.mas_equalTo(28);
+    }];
     [_topBarHairline mas_makeConstraints:^(MASConstraintMaker *make) {
         make.left.right.bottom.equalTo(topBar);
         make.height.mas_equalTo(1.0 / UIScreen.mainScreen.scale);
@@ -663,11 +770,11 @@
     }];
 
     [_lyricsCardView mas_makeConstraints:^(MASConstraintMaker *make) {
-        make.top.equalTo(self.playerStageView.mas_bottom).offset(10);
+        make.top.equalTo(self.playerStageView.mas_bottom).offset(12);
         make.left.equalTo(self.scrollContentView).offset(16);
         make.right.equalTo(self.scrollContentView).offset(-16);
-        make.height.mas_equalTo(420);
-        make.bottom.equalTo(self.scrollContentView).offset(-44);
+        self.lyricsCardHeightConstraint = make.height.mas_equalTo(520);
+        make.bottom.equalTo(self.scrollContentView).offset(-20);
     }];
 }
 
@@ -705,14 +812,14 @@
     [discRing addSubview:discIcon];
 
     UILabel *titleLabel = [UILabel new];
-    titleLabel.text = @"暂无正在播放的歌曲";
+    titleLabel.text = @"还没有在播放的歌";
     titleLabel.font = [SPTheme fontOfSize:22 weight:UIFontWeightBold];
     titleLabel.textColor = UIColor.whiteColor;
     titleLabel.textAlignment = NSTextAlignmentCenter;
     [centerBox addSubview:titleLabel];
 
     UILabel *subLabel = [UILabel new];
-    subLabel.text = @"首次进入、退出登录或切换账号后已自动静音待机\n从首页或我的音乐库挑选一首歌，随时开始畅听";
+    subLabel.text = @"从首页或音乐库挑一首开始吧";
     subLabel.font = [SPTheme fontOfSize:13 weight:UIFontWeightRegular];
     subLabel.textColor = [UIColor colorWithWhite:1.0 alpha:0.62];
     subLabel.textAlignment = NSTextAlignmentCenter;
@@ -969,8 +1076,11 @@ shouldBeRequiredToFailByGestureRecognizer:(UIGestureRecognizer *)otherGestureRec
         self.centerCard.trackMetaStack.alpha = 1.0;
         self.centerCard.likeButton.alpha = 1.0;
         self.centerCard.likeButton.userInteractionEnabled = YES;
-        self.contextSubLabel.text = @"待机模式";
-        self.contextTitleLabel.text = @"空白播放页";
+        self.contextSubLabel.text = @"";
+        self.contextTitleLabel.text = @"正在播放";
+        self.topMiniTrackBar.alpha = 0.0;
+        self.topMiniTrackBar.userInteractionEnabled = NO;
+        self.contextTitleStack.alpha = 1.0;
         self.moreButton.hidden = YES;
         self.mainScrollView.hidden = YES;
         self.emptyStateView.hidden = NO;
@@ -980,6 +1090,7 @@ shouldBeRequiredToFailByGestureRecognizer:(UIGestureRecognizer *)otherGestureRec
         [self.backgroundGradient setColors:@[idleTop, SPTheme.playerIdleMidColor, idleDark] animated:animated];
         [self.centerCard configureWithTrack:nil dominantColorCompletion:nil];
         [self.lyricsCardView configureWithDocument:nil];
+        [self updateRoomReturnPill];
         return;
     }
 
@@ -987,11 +1098,15 @@ shouldBeRequiredToFailByGestureRecognizer:(UIGestureRecognizer *)otherGestureRec
     self.moreButton.hidden = NO;
     self.mainScrollView.hidden = NO;
     self.emptyStateView.hidden = YES;
+    [self updateRoomReturnPill];
 
     BOOL alreadyDisplayingCenter = (track.identifier.length > 0 &&
                                     [self.renderedTrackId isEqualToString:track.identifier] &&
                                     self.centerCard.coverView.image != nil);
     self.renderedTrackId = track.identifier;
+    self.topMiniTitleLabel.text = track.name ?: @"";
+    self.topMiniArtistLabel.text = track.artistNames ?: @"";
+    [self.topMiniCoverView sp_setImageWithURLString:track.coverURL placeholderColor:SPTheme.surfaceCardDarkColor];
     self.topBarShowingTrackInfo = NO;
     [self updateTopBarChromeForVerticalOffset:self.mainScrollView.contentOffset.y animated:NO];
 
@@ -1045,6 +1160,7 @@ shouldBeRequiredToFailByGestureRecognizer:(UIGestureRecognizer *)otherGestureRec
     NSString *symbol = playing ? @"pause.fill" : @"play.fill";
     self.playPauseButton.opticalHorizontalOffset = playing ? 0.0 : 2.0;
     [self.playPauseButton sp_setSymbol:symbol size:24 weight:UIImageSymbolWeightBold animated:animated];
+    [self.topMiniPlayButton sp_setSymbol:symbol size:16 weight:UIImageSymbolWeightBold animated:animated];
     [self.centerCard applyPlayingScale:playing animated:animated];
     [self.prevCard applyPlayingScale:YES animated:NO];
     [self.nextCard applyPlayingScale:YES animated:NO];
@@ -1091,33 +1207,64 @@ shouldBeRequiredToFailByGestureRecognizer:(UIGestureRecognizer *)otherGestureRec
     self.topBarHairline.alpha = edgeProgress;
     self.scrollTopFadeView.alpha = edgeProgress;
 
-    // 封面与曲目信息滚出视口后平滑淡隐，避免顶栏与滚动卡片出现双层重复标题
-    CGFloat coverFade = 1.0 - MIN(MAX((offsetY - 120.0) / 110.0, 0.0), 1.0);
-    self.centerCard.coverShadowContainer.alpha = coverFade;
-    CGFloat metaFade = 1.0 - MIN(MAX((offsetY - 210.0) / 75.0, 0.0), 1.0);
-    self.centerCard.trackMetaStack.alpha = metaFade;
-    self.centerCard.likeButton.alpha = metaFade;
-    self.centerCard.likeButton.userInteractionEnabled = (metaFade > 0.25);
+    // 封面与曲目信息仅在实际滑离视口时自然隐去，避免中间出现大片空白
+    CGFloat lyricsTop = CGRectGetMinY(self.lyricsCardView.frame);
+    CGFloat lyricsThreshold = (lyricsTop > 100.0) ? (lyricsTop - 160.0) : 320.0;
+    BOOL inLyricsFocus = (offsetY >= lyricsThreshold);
 
-    BOOL shouldShowTrack = (offsetY > 285.0);
-    NSString *targetSub = shouldShowTrack ? (track.artistNames ?: @"") : @"正在播放自";
-    NSString *targetTitle = shouldShowTrack ? (track.name ?: @"") : (player.contextTitle ?: track.album.name ?: @"");
+    self.centerCard.coverShadowContainer.alpha = 1.0;
+    self.centerCard.trackMetaStack.alpha = 1.0;
+    self.centerCard.likeButton.alpha = 1.0;
+    self.centerCard.likeButton.userInteractionEnabled = YES;
 
-    if (shouldShowTrack != self.topBarShowingTrackInfo || ![self.contextTitleLabel.text isEqualToString:targetTitle]) {
-        self.topBarShowingTrackInfo = shouldShowTrack;
+    NSString *targetSub = @"正在播放自";
+    NSString *targetTitle = player.contextTitle ?: track.album.name ?: @"";
+    if (![self.contextTitleLabel.text isEqualToString:targetTitle]) {
+        self.contextSubLabel.text = targetSub;
+        self.contextTitleLabel.text = targetTitle;
+    }
+
+    if (inLyricsFocus != self.topBarShowingTrackInfo) {
+        self.topBarShowingTrackInfo = inLyricsFocus;
+        self.topMiniTrackBar.userInteractionEnabled = inLyricsFocus;
+        void (^applyBar)(void) = ^{
+            self.contextTitleStack.alpha = inLyricsFocus ? 0.0 : 1.0;
+            self.topMiniTrackBar.alpha = inLyricsFocus ? 1.0 : 0.0;
+            self.roomReturnPill.alpha = inLyricsFocus ? 0.0 : 1.0;
+        };
         if (animated && !UIAccessibilityIsReduceMotionEnabled()) {
-            [UIView transitionWithView:self.contextTitleLabel.superview
-                              duration:0.18
-                               options:UIViewAnimationOptionTransitionCrossDissolve | UIViewAnimationOptionAllowUserInteraction
-                            animations:^{
-                self.contextSubLabel.text = targetSub;
-                self.contextTitleLabel.text = targetTitle;
-            } completion:nil];
+            [SPTheme animateQuick:applyBar completion:nil];
         } else {
-            self.contextSubLabel.text = targetSub;
-            self.contextTitleLabel.text = targetTitle;
+            applyBar();
         }
     }
+}
+
+- (void)updateRoomReturnPill {
+    SPSocialManager *mgr = [SPSocialManager shared];
+    SPSocialRoom *room = mgr.activeRoom;
+    BOOL inRoom = (room != nil && [SPPlayerService shared].currentTrack != nil);
+    self.roomReturnPill.hidden = !inRoom;
+    if (!inRoom) return;
+
+    UITraitCollection *darkTC = [UITraitCollection traitCollectionWithUserInterfaceStyle:UIUserInterfaceStyleDark];
+    UIColor *accent = [(mgr.roomLocallyDetached ? SPTheme.socialAmberColor : SPTheme.socialBlueColor) resolvedColorWithTraitCollection:darkTC];
+    UIButtonConfiguration *cfg = [self.roomReturnPill.configuration copy];
+    cfg.baseForegroundColor = accent;
+    cfg.title = mgr.roomLocallyDetached
+        ? [NSString stringWithFormat:@"回到一起听 · %@（已暂离）", room.name ?: @"房间"]
+        : [NSString stringWithFormat:@"回到一起听 · %@", room.name ?: @"房间"];
+    self.roomReturnPill.configuration = cfg;
+    self.roomReturnPill.layer.borderColor = [accent colorWithAlphaComponent:0.42].CGColor;
+    [self.view bringSubviewToFront:self.roomReturnPill];
+}
+
+- (void)roomReturnPillTapped {
+    [SPHaptics light];
+    void (^handler)(void) = [self.returnToRoomHandler copy];
+    [self dismissViewControllerAnimated:YES completion:^{
+        if (handler) handler();
+    }];
 }
 
 - (void)scrollViewWillBeginDragging:(UIScrollView *)scrollView {

@@ -693,17 +693,23 @@
         }
         [weakSelf startCountdown];
         [weakSelf.codeField becomeFirstResponder];
-        if (debugCode.length > 0) {
+        BOOL allowDebugCodeToast = NO;
+#ifdef DEBUG
+        allowDebugCodeToast = [NSProcessInfo.processInfo.arguments containsObject:@"-SPSelfTest"];
+#endif
+        if (debugCode.length > 0 && allowDebugCodeToast) {
             weakSelf.lastDebugCode = debugCode;
             NSString *hintTitle = [NSString stringWithFormat:@"  验证码已发送：%@  ·  点击此处一键填入  ", debugCode];
             [weakSelf.codeHintButton setTitle:hintTitle forState:UIControlStateNormal];
             weakSelf.codeHintButton.hidden = NO;
-            [SPToast showMessage:[NSString stringWithFormat:@"测试验证码：%@（5分钟内有效，也可点击下方提示一键填入）", debugCode]
-                        duration:6.5
+            [SPToast showMessage:[NSString stringWithFormat:@"验证码已发送：%@", debugCode]
+                        duration:4.0
                         position:SPToastPositionTop];
         } else {
+            weakSelf.lastDebugCode = debugCode;
+            weakSelf.codeHintButton.hidden = YES;
             [SPToast showMessage:@"验证码已发送，请注意查收"
-                        duration:4.0
+                        duration:3.5
                         position:SPToastPositionTop];
         }
     }];

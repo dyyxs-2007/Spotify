@@ -190,7 +190,7 @@ typedef NS_ENUM(NSInteger, SPSettingsAccessoryType) {
     self.trailingLabel.text = row.trailingText;
 
     if (row.accessoryType == SPSettingsAccessoryTypeSwitch) {
-        self.toggleSwitch.onTintColor = SPTheme.accentColor;
+        self.toggleSwitch.onTintColor = [SPTheme.accentColor colorWithAlphaComponent:0.82];
         [self.toggleSwitch setOn:row.switchOn animated:NO];
         self.switchHandler = row.switchHandler;
         self.selectionStyle = UITableViewCellSelectionStyleNone;
@@ -895,6 +895,7 @@ typedef NS_ENUM(NSInteger, SPSettingsSheetMode) {
 @property (nonatomic, strong) UIView *navDivider;
 @property (nonatomic, strong) UITableView *tableView;
 @property (nonatomic, copy) NSArray<SPSettingsSection *> *sections;
+@property (nonatomic, copy, nullable) NSString *lastAPILatencyText;
 @end
 
 @implementation SPSettingsViewController
@@ -955,7 +956,7 @@ typedef NS_ENUM(NSInteger, SPSettingsSheetMode) {
 
     UILabel *titleLabel = [UILabel new];
     titleLabel.text = @"设置与隐私";
-    titleLabel.font = [SPTheme fontOfSize:16 weight:UIFontWeightBold];
+    titleLabel.font = SPTheme.title1Font;
     titleLabel.textColor = SPTheme.textPrimaryColor;
     [_navBar addSubview:titleLabel];
 
@@ -986,7 +987,7 @@ typedef NS_ENUM(NSInteger, SPSettingsSheetMode) {
         make.size.mas_equalTo(CGSizeMake(44, 44));
     }];
     [titleLabel mas_makeConstraints:^(MASConstraintMaker *make) {
-        make.centerX.equalTo(self.navBar);
+        make.left.equalTo(backBtn.mas_right).offset(4);
         make.centerY.equalTo(backBtn);
     }];
     [_navDivider mas_makeConstraints:^(MASConstraintMaker *make) {
@@ -1035,10 +1036,13 @@ typedef NS_ENUM(NSInteger, SPSettingsSheetMode) {
         SPUser *u = auth.currentUser;
         SPSocialUser *meProfile = [SPSocialManager shared].meProfile;
         NSString *displayNick = (meProfile.nickname.length > 0) ? meProfile.nickname : u.nickname;
+        NSString *displaySub = (meProfile.username.length > 0)
+            ? [NSString stringWithFormat:@"@%@", meProfile.username]
+            : u.displayHandle;
         SPSettingsRow *profileRow = [SPSettingsRow rowWithIcon:@"person.crop.circle"
                                                      iconColor:SPTheme.textPrimaryColor
                                                          title:displayNick
-                                                      subtitle:u.account];
+                                                      subtitle:displaySub];
         profileRow.trailingText = u.planName ?: @"Premium";
 
         SPSettingsRow *logoutRow = [SPSettingsRow rowWithIcon:@"rectangle.portrait.and.arrow.right"
@@ -1152,6 +1156,13 @@ typedef NS_ENUM(NSInteger, SPSettingsSheetMode) {
     srcRow.accessoryType = SPSettingsAccessoryTypeDisclosure;
     srcRow.action = ^{ [weakSelf chooseMusicSource]; };
 
+    SPSettingsRow *latencyRow = [SPSettingsRow rowWithIcon:@"speedometer"
+                                                 iconColor:SPTheme.textPrimaryColor
+                                                     title:@"测试当前 API 连接与延迟"
+                                                  subtitle:(self.lastAPILatencyText ?: @"点按探测音乐源实时响应速度")];
+    latencyRow.accessoryType = SPSettingsAccessoryTypeDisclosure;
+    latencyRow.action = ^{ [weakSelf testMusicAPILatency]; };
+
     SPSettingsRow *authSrcRow = [SPSettingsRow rowWithIcon:@"key"
                                                  iconColor:SPTheme.textPrimaryColor
                                                      title:@"认证通道"
@@ -1168,7 +1179,7 @@ typedef NS_ENUM(NSInteger, SPSettingsSheetMode) {
 
     SPSettingsSection *secSource = [SPSettingsSection new];
     secSource.title = @"服务";
-    secSource.rows = @[srcRow, authSrcRow, socialServerRow];
+    secSource.rows = @[srcRow, latencyRow, authSrcRow, socialServerRow];
 
     self.sections = @[secAppearance, secAuth, secPlayback, secCache, secSource];
     [self.tableView reloadData];
@@ -1287,6 +1298,37 @@ typedef NS_ENUM(NSInteger, SPSettingsSheetMode) {
               headerIconColor:SPTheme.socialBlueColor
                       options:@[neteaseOption, mockOption]];
     [self presentSheet:sheet];
+}
+
+- (void)testMusicAPILatency {
+    NSString *base = [SPNeteaseSession baseURLString];
+    NSURL *url = [NSURL URLWithString:[NSString stringWithFormat:@"%@/playlist/hot", base]];
+    if (!url) {
+        [SPToast showMessage:@"音乐源地址格式无效"];
+        return;
+    }
+    self.lastAPILatencyText = @"正在探测连接速度…";
+    [self rebuildSections];
+    [SPToast showMessage:@"正在测试音乐源连接…"];
+    NSTimeInterval start = CFAbsoluteTimeGetCurrent();
+    NSMutableURLRequest *req = [NSMutableURLRequest requestWithURL:url cachePolicy:NSURLRequestReloadIgnoringLocalCacheData timeoutInterval:8.0];
+    __weak typeof(self) weakSelf = self;
+    [[[NSURLSession sharedSession] dataTaskWithRequest:req completionHandler:^(NSData *data, NSURLResponse *response, NSError *error) {
+        NSInteger ms = (NSInteger)llround((CFAbsoluteTimeGetCurrent() - start) * 1000.0);
+        NSInteger status = [response isKindOfClass:NSHTTPURLResponse.class] ? ((NSHTTPURLResponse *)response).statusCode : 0;
+        dispatch_async(dispatch_get_main_queue(), ^{
+            NSString *result;
+            if (error || status < 200 || status >= 400) {
+                result = [NSString stringWithFormat:@"暂不可用（HTTP %ld）", (long)status];
+                [SPToast showMessage:[NSString stringWithFormat:@"音乐源%@", result]];
+            } else {
+                result = [NSString stringWithFormat:@"连接正常 · 延迟 %ld ms", (long)ms];
+                [SPToast showMessage:result];
+            }
+            weakSelf.lastAPILatencyText = result;
+            [weakSelf rebuildSections];
+        });
+    }] resume];
 }
 
 - (void)promptCustomBaseURL {

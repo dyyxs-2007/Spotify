@@ -29,6 +29,7 @@ static NSString * const SPPlayerPreloadEnabledDefaultsKey = @"sp_preload_enabled
 @property (nonatomic, assign) NSUInteger playbackSessionId;
 @property (nonatomic, assign) BOOL currentSessionRecordedPlay;
 @property (nonatomic, assign) NSUInteger consecutiveFailures;
+@property (nonatomic, copy, nullable) NSString *lastToastedFailureTrackId;
 @property (nonatomic, assign) BOOL currentTrackLoadedInEngine;
 @property (nonatomic, assign) BOOL lastPlaybackUsedCache;
 @property (nonatomic, assign) NSTimeInterval pendingSeekTime;
@@ -474,14 +475,26 @@ static NSString * const SPPlayerPreloadEnabledDefaultsKey = @"sp_preload_enabled
 }
 
 - (void)handlePlaybackFailureWithMessage:(NSString *)message {
+    SPTrack *failedTrack = self.currentTrack;
+    if (failedTrack) {
+        failedTrack.isUnplayable = YES;
+    }
+    BOOL shouldToast = (failedTrack.identifier.length == 0 || ![self.lastToastedFailureTrackId isEqualToString:failedTrack.identifier]);
+    if (failedTrack.identifier.length > 0) {
+        self.lastToastedFailureTrackId = failedTrack.identifier;
+    }
     self.consecutiveFailures += 1;
     if (self.consecutiveFailures < self.queue.playOrderTracks.count && [self.queue advanceToNextByAutoPlay:NO]) {
-        [SPToast showMessage:[NSString stringWithFormat:@"%@，已自动跳过", message]];
+        if (shouldToast) {
+            [SPToast showMessage:[NSString stringWithFormat:@"%@，已自动跳过", message]];
+        }
         self.pendingSeekTime = -1;
         [self startCurrentTrackWithAutoPlay:YES];
         [self notify:@selector(playerDidChangeQueue:)];
     } else {
-        [SPToast showMessage:message];
+        if (shouldToast) {
+            [SPToast showMessage:message];
+        }
         [self updateState:SPPlaybackStateFailed];
     }
 }

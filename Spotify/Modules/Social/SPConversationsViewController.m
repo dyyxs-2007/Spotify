@@ -227,7 +227,7 @@
 
     UILabel *titleLabel = [UILabel new];
     titleLabel.text = @"私聊消息";
-    titleLabel.font = [SPTheme fontOfSize:16 weight:UIFontWeightBold];
+    titleLabel.font = SPTheme.title1Font;
     titleLabel.textColor = SPTheme.textPrimaryColor;
     [navBar addSubview:titleLabel];
 
@@ -269,7 +269,7 @@
         make.size.mas_equalTo(CGSizeMake(44, 44));
     }];
     [titleLabel mas_makeConstraints:^(MASConstraintMaker *make) {
-        make.centerX.equalTo(navBar);
+        make.left.equalTo(backBtn.mas_right).offset(4);
         make.centerY.equalTo(backBtn);
     }];
     [composeBtn mas_makeConstraints:^(MASConstraintMaker *make) {

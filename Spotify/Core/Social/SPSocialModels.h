@@ -66,9 +66,10 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, copy, nullable) NSString *senderUsername;
 @property (nonatomic, copy, nullable) NSString *senderNickname;
 @property (nonatomic, copy) NSString *clientMsgId;
-@property (nonatomic, copy) NSString *type; ///< text | track | room_invite | system
+@property (nonatomic, copy) NSString *type; ///< text | track | room_invite | system | recalled
 @property (nonatomic, copy) NSString *body;
 @property (nonatomic, copy, nullable) NSDictionary *payload;
+@property (nonatomic, assign) BOOL recalled;
 @property (nonatomic, copy, nullable) NSString *createdAt;
 @property (nonatomic, copy, nullable) NSString *roomId;
 @property (nonatomic, strong, readonly, nullable) SPTrack *sharedTrack;
@@ -96,6 +97,7 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, copy, nullable) NSString *avatarURL;
 @property (nonatomic, copy) NSString *role; ///< host | member
 @property (nonatomic, assign) BOOL online;
+@property (nonatomic, assign) BOOL locallyDetached;
 @property (nonatomic, copy, readonly) NSString *avatarInitial;
 + (nullable instancetype)fromDictionary:(nullable NSDictionary *)dict;
 @end

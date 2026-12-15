@@ -211,6 +211,10 @@
                                      user.status.displayText,
                                      user.status.isBusy ? @" (忙碌)" : @"",
                                      user.username];
+        } else if (user.nowPlaying && user.nowPlaying.isPlaying && user.nowPlaying.track.name.length > 0) {
+            self.statusLabel.text = [NSString stringWithFormat:@"🎧 正在听 %@ · @%@",
+                                     user.nowPlaying.track.name,
+                                     user.username];
         } else {
             self.statusLabel.text = [NSString stringWithFormat:@"@%@ · %@", user.username, user.online ? @"在线" : @"离线"];
         }
@@ -354,7 +358,7 @@
 
     UILabel *titleLabel = [UILabel new];
     titleLabel.text = @"好友与动态";
-    titleLabel.font = SPTheme.title2Font;
+    titleLabel.font = SPTheme.title1Font;
     titleLabel.textColor = SPTheme.textPrimaryColor;
     [navBar addSubview:titleLabel];
 
@@ -444,7 +448,7 @@
         make.size.mas_equalTo(CGSizeMake(44, 44));
     }];
     [titleLabel mas_makeConstraints:^(MASConstraintMaker *make) {
-        make.centerX.equalTo(navBar);
+        make.left.equalTo(backBtn.mas_right).offset(4);
         make.centerY.equalTo(backBtn);
     }];
     [searchBox mas_makeConstraints:^(MASConstraintMaker *make) {

@@ -22,7 +22,8 @@
 @property (nonatomic, strong) UILabel *titleLabel;
 @property (nonatomic, strong) UILabel *artistLabel;
 @property (nonatomic, copy, nullable) void (^pressStateHandler)(BOOL pressed);
-- (void)applyRoomActive:(BOOL)active detached:(BOOL)detached;
+- (void)applyRoomActive:(BOOL)active detached:(BOOL)detached isLight:(BOOL)isLight;
+- (void)applySurfaceIsLight:(BOOL)isLight;
 @end
 
 @implementation SPMiniPlayerTrackSlotView
@@ -86,17 +87,24 @@
     return self;
 }
 
-- (void)applyRoomActive:(BOOL)active detached:(BOOL)detached {
+- (void)applyRoomActive:(BOOL)active detached:(BOOL)detached isLight:(BOOL)isLight {
     self.roomBadgeView.hidden = !active;
+    UITraitCollection *tc = [UITraitCollection traitCollectionWithUserInterfaceStyle:(isLight ? UIUserInterfaceStyleLight : UIUserInterfaceStyleDark)];
     if (active) {
-        UITraitCollection *darkTC = [UITraitCollection traitCollectionWithUserInterfaceStyle:UIUserInterfaceStyleDark];
-        UIColor *ring = [(detached ? SPTheme.socialAmberColor : SPTheme.socialBlueColor) resolvedColorWithTraitCollection:darkTC];
+        UIColor *ring = [(detached ? SPTheme.socialAmberColor : SPTheme.socialBlueColor) resolvedColorWithTraitCollection:tc];
         self.roomBadgeView.backgroundColor = ring;
+        self.roomBadgeView.layer.borderColor = (isLight ? UIColor.whiteColor : SPTheme.surfaceCardDarkColor).CGColor;
+        self.roomBadgeIcon.tintColor = isLight ? UIColor.whiteColor : SPTheme.canvasDarkColor;
         self.coverView.layer.borderWidth = 1.5;
         self.coverView.layer.borderColor = ring.CGColor;
     } else {
         [self.coverView sp_applyCoverChrome];
     }
+}
+
+- (void)applySurfaceIsLight:(BOOL)isLight {
+    self.titleLabel.textColor = isLight ? SPTheme.onLightSurfaceColor : UIColor.whiteColor;
+    self.artistLabel.textColor = isLight ? SPTheme.mutedOnLightSurfaceColor : [UIColor colorWithWhite:1 alpha:0.72];
 }
 
 - (void)layoutSubviews {
@@ -130,6 +138,7 @@
 @property (nonatomic, strong) SPMiniPlayerTrackSlotView *prevSlot;
 @property (nonatomic, strong) SPMiniPlayerTrackSlotView *centerSlot;
 @property (nonatomic, strong) SPMiniPlayerTrackSlotView *nextSlot;
+@property (nonatomic, strong) SPScaleButton *roomHotspotButton;
 @property (nonatomic, strong) SPScaleButton *likeButton;
 @property (nonatomic, strong) SPScaleButton *playButton;
 @property (nonatomic, strong) UIActivityIndicatorView *loadingIndicator;
@@ -139,6 +148,9 @@
 @property (nonatomic, assign) CGFloat currentProgress;
 @property (nonatomic, assign) CGFloat currentBufferProgress;
 
+@property (nonatomic, strong, nullable) UIColor *prevDominantColor;
+@property (nonatomic, strong, nullable) UIColor *centerDominantColor;
+@property (nonatomic, strong, nullable) UIColor *nextDominantColor;
 @property (nonatomic, strong, nullable) UIColor *prevTintedColor;
 @property (nonatomic, strong, nullable) UIColor *centerTintedColor;
 @property (nonatomic, strong, nullable) UIColor *nextTintedColor;
@@ -167,7 +179,7 @@
         [self setupViews];
         [[SPPlayerService shared] addObserver:self];
         [[NSNotificationCenter defaultCenter] addObserver:self
-                                                 selector:@selector(updateElevationAppearance)
+                                                 selector:@selector(handleThemeDidChange)
                                                      name:SPThemeDidChangeNotification
                                                    object:nil];
         [[NSNotificationCenter defaultCenter] addObserver:self
@@ -309,6 +321,14 @@
     [_trackPagerScrollView addSubview:_centerSlot];
     [_trackPagerScrollView addSubview:_nextSlot];
 
+    // 一起听房间快捷入口热区（≥ 52x56pt 覆盖左侧封面+耳机徽标，点击直达房间；点其他区域始终打开播放页）
+    _roomHotspotButton = [SPScaleButton buttonWithType:UIButtonTypeCustom];
+    _roomHotspotButton.backgroundColor = UIColor.clearColor;
+    _roomHotspotButton.accessibilityLabel = @"进入一起听房间";
+    _roomHotspotButton.hidden = YES;
+    [_roomHotspotButton addTarget:self action:@selector(roomHotspotTapped) forControlEvents:UIControlEventTouchUpInside];
+    [_backgroundView addSubview:_roomHotspotButton];
+
     _likeButton = [self iconButton:@"heart" size:18 action:@selector(likeTapped)];
     _likeButton.accessibilityLabel = @"喜欢";
     _playButton = [self iconButton:@"play.fill" size:22 action:@selector(playTapped)];
@@ -354,6 +374,10 @@
         make.left.top.bottom.equalTo(self.backgroundView);
         make.right.equalTo(self.likeButton.mas_left).offset(-4);
     }];
+    [_roomHotspotButton mas_makeConstraints:^(MASConstraintMaker *make) {
+        make.left.top.bottom.equalTo(self.backgroundView);
+        make.width.mas_equalTo(56);
+    }];
     [_progressTrack mas_makeConstraints:^(MASConstraintMaker *make) {
         make.left.equalTo(self.backgroundView).offset(16);
         make.right.equalTo(self.backgroundView).offset(-16);
@@ -394,14 +418,36 @@
     return placeholder;
 }
 
-- (UIColor *)tintedBackgroundForTrack:(nullable SPTrack *)track dominantColor:(nullable UIColor *)dominant {
-    if (dominant) return [dominant sp_darkenedBy:0.25];
-    if (track.coverURL.length > 0) {
-        UIColor *cached = [UIImage sp_cachedDominantColorForKey:track.coverURL];
-        if (cached) return [cached sp_darkenedBy:0.25];
+- (BOOL)isLightSurface {
+    return ([SPTheme resolvedTraitCollectionForView:self].userInterfaceStyle == UIUserInterfaceStyleLight);
+}
+
+- (UIColor *)surfaceColorFromDominant:(nullable UIColor *)dominant isLight:(BOOL)isLight {
+    if (isLight) {
+        if (!dominant) return UIColor.whiteColor;
+        CGFloat r = 0, g = 0, b = 0, a = 1;
+        if ([dominant getRed:&r green:&g blue:&b alpha:&a]) {
+            // 浅色模式：86% 纯白 + 14% 封面主色混合，告别沉重黑底块
+            return [UIColor colorWithRed:(0.86 + 0.14 * r)
+                                   green:(0.86 + 0.14 * g)
+                                    blue:(0.86 + 0.14 * b)
+                                   alpha:1.0];
+        }
+        return UIColor.whiteColor;
     }
-    if (track.themeColor) return [[track.themeColor sp_clampedForDarkBackground] sp_darkenedBy:0.25];
-    return SPTheme.surfaceCardDarkColor;
+    return dominant ? [dominant sp_darkenedBy:0.25] : SPTheme.surfaceCardDarkColor;
+}
+
+- (UIColor *)tintedBackgroundForTrack:(nullable SPTrack *)track dominantColor:(nullable UIColor *)dominant {
+    BOOL isLight = [self isLightSurface];
+    UIColor *base = dominant;
+    if (!base && track.coverURL.length > 0) {
+        base = [UIImage sp_cachedDominantColorForKey:track.coverURL];
+    }
+    if (!base && track.themeColor) {
+        base = [track.themeColor sp_clampedForDarkBackground];
+    }
+    return [self surfaceColorFromDominant:base isLight:isLight];
 }
 
 - (void)configureSlot:(SPMiniPlayerTrackSlotView *)slot
@@ -414,7 +460,8 @@
                 slot.artistLabel.text = @"选一首歌开始播放";
                 [slot.coverView sd_cancelCurrentImageLoad];
                 slot.coverView.image = [SPMiniPlayerView emptyPlaceholderCoverImage];
-                self.centerTintedColor = SPTheme.surfaceCardDarkColor;
+                self.centerDominantColor = nil;
+                self.centerTintedColor = [self surfaceColorFromDominant:nil isLight:[self isLightSurface]];
             } else {
                 slot.titleLabel.text = @"";
                 slot.artistLabel.text = @"";
@@ -444,11 +491,13 @@
     NSString *trackId = track.identifier;
     [slot.coverView sp_setCoverWithItem:track dominantColorCompletion:^(UIColor *color) {
         if (!weakSelf) return;
-        UIColor *tinted = [color sp_darkenedBy:0.25];
+        UIColor *tinted = [weakSelf surfaceColorFromDominant:color isLight:[weakSelf isLightSurface]];
         SPPlayerService *player = [SPPlayerService shared];
         if (slotType == 0 && [player.previousTrack.identifier isEqualToString:trackId]) {
+            weakSelf.prevDominantColor = color;
             weakSelf.prevTintedColor = tinted;
         } else if (slotType == 1 && [player.currentTrack.identifier isEqualToString:trackId]) {
+            weakSelf.centerDominantColor = color;
             weakSelf.centerTintedColor = tinted;
             if (!weakSelf.trackPagerScrollView.isDragging && !weakSelf.trackPagerScrollView.isDecelerating
                 && ![weakSelf.backgroundView.backgroundColor isEqual:tinted]) {
@@ -462,6 +511,7 @@
                 }
             }
         } else if (slotType == 2 && [player.nextTrack.identifier isEqualToString:trackId]) {
+            weakSelf.nextDominantColor = color;
             weakSelf.nextTintedColor = tinted;
         }
     }];
@@ -485,7 +535,8 @@
 
     if (!alreadyDisplayingCenter) {
         [self configureSlot:self.centerSlot withTrack:track slotType:1];
-        UIColor *targetBg = track ? (self.centerTintedColor ?: SPTheme.surfaceCardDarkColor) : SPTheme.surfaceCardDarkColor;
+        UIColor *fallbackBg = [self surfaceColorFromDominant:nil isLight:[self isLightSurface]];
+        UIColor *targetBg = track ? (self.centerTintedColor ?: fallbackBg) : fallbackBg;
         if (![self.backgroundView.backgroundColor isEqual:targetBg]) {
             BOOL canAnimateBg = (self.window != nil) && !self.hidden && (self.alpha > 0.01);
             if (canAnimateBg) {
@@ -524,29 +575,52 @@
     [self layoutTrackPagerIfNeededForce:YES];
 }
 
+- (void)handleThemeDidChange {
+    BOOL isLight = [self isLightSurface];
+    self.prevTintedColor = [self surfaceColorFromDominant:self.prevDominantColor isLight:isLight];
+    self.centerTintedColor = [self surfaceColorFromDominant:self.centerDominantColor isLight:isLight];
+    self.nextTintedColor = [self surfaceColorFromDominant:self.nextDominantColor isLight:isLight];
+    self.backgroundView.backgroundColor = self.centerTintedColor;
+    [self updateElevationAppearance];
+    [self reloadLikeAppearance];
+    [self reloadRoomAppearance];
+}
+
 - (void)updateElevationAppearance {
-    BOOL isLight = ([SPTheme resolvedTraitCollectionForView:self].userInterfaceStyle == UIUserInterfaceStyleLight);
-    self.layer.shadowOpacity = isLight ? 0.18 : 0.38;
+    BOOL isLight = [self isLightSurface];
+    UITraitCollection *tc = [UITraitCollection traitCollectionWithUserInterfaceStyle:(isLight ? UIUserInterfaceStyleLight : UIUserInterfaceStyleDark)];
+    self.layer.shadowOpacity = isLight ? 0.14 : 0.38;
+    self.playButton.tintColor = isLight ? SPTheme.onLightSurfaceColor : UIColor.whiteColor;
+    self.loadingIndicator.color = isLight ? SPTheme.onLightSurfaceColor : UIColor.whiteColor;
+    self.progressTrack.backgroundColor = isLight ? [UIColor colorWithWhite:0.0 alpha:0.10] : [UIColor colorWithWhite:1.0 alpha:0.18];
+    self.bufferFill.backgroundColor = isLight ? [UIColor colorWithWhite:0.0 alpha:0.22] : [UIColor colorWithWhite:1.0 alpha:0.35];
+    self.progressFill.backgroundColor = isLight ? SPTheme.onLightSurfaceColor : UIColor.whiteColor;
+    [self.prevSlot applySurfaceIsLight:isLight];
+    [self.centerSlot applySurfaceIsLight:isLight];
+    [self.nextSlot applySurfaceIsLight:isLight];
+
     SPSocialManager *mgr = [SPSocialManager shared];
     if (mgr.activeRoom) {
-        UITraitCollection *darkTC = [UITraitCollection traitCollectionWithUserInterfaceStyle:UIUserInterfaceStyleDark];
-        UIColor *ring = [(mgr.roomLocallyDetached ? SPTheme.socialAmberColor : SPTheme.socialBlueColor) resolvedColorWithTraitCollection:darkTC];
+        UIColor *ring = [(mgr.roomLocallyDetached ? SPTheme.socialAmberColor : SPTheme.socialBlueColor) resolvedColorWithTraitCollection:tc];
         self.backgroundView.layer.borderWidth = 1.0;
-        self.backgroundView.layer.borderColor = [ring colorWithAlphaComponent:0.46].CGColor;
+        self.backgroundView.layer.borderColor = [ring colorWithAlphaComponent:(isLight ? 0.42 : 0.46)].CGColor;
     } else {
         self.backgroundView.layer.borderWidth = 1.0 / UIScreen.mainScreen.scale;
         self.backgroundView.layer.borderColor = isLight
-            ? [UIColor colorWithWhite:0.0 alpha:0.08].CGColor
+            ? [UIColor colorWithWhite:0.0 alpha:0.09].CGColor
             : [UIColor colorWithWhite:1.0 alpha:0.10].CGColor;
     }
 }
 
 - (void)reloadRoomAppearance {
+    BOOL isLight = [self isLightSurface];
+    UITraitCollection *tc = [UITraitCollection traitCollectionWithUserInterfaceStyle:(isLight ? UIUserInterfaceStyleLight : UIUserInterfaceStyleDark)];
     SPSocialManager *mgr = [SPSocialManager shared];
     SPSocialRoom *room = mgr.activeRoom;
     BOOL inRoom = (room != nil);
     BOOL detached = mgr.roomLocallyDetached;
-    [self.centerSlot applyRoomActive:inRoom detached:detached];
+    self.roomHotspotButton.hidden = !inRoom;
+    [self.centerSlot applyRoomActive:inRoom detached:detached isLight:isLight];
     [self updateElevationAppearance];
 
     SPTrack *track = [SPPlayerService shared].currentTrack;
@@ -555,18 +629,17 @@
         if (!track) {
             self.centerSlot.titleLabel.text = room.name ?: @"一起听房间";
         }
-        UITraitCollection *darkTC = [UITraitCollection traitCollectionWithUserInterfaceStyle:UIUserInterfaceStyleDark];
         if (detached) {
-            self.centerSlot.artistLabel.text = [NSString stringWithFormat:@"已暂离同步 · %@ · 点击返回", room.name ?: @"一起听"];
-            self.centerSlot.artistLabel.textColor = [SPTheme.socialAmberColor resolvedColorWithTraitCollection:darkTC];
+            self.centerSlot.artistLabel.text = [NSString stringWithFormat:@"已暂离同步 · %@ · 点封面返回", room.name ?: @"一起听"];
+            self.centerSlot.artistLabel.textColor = [SPTheme.socialAmberColor resolvedColorWithTraitCollection:tc];
         } else {
             self.centerSlot.artistLabel.text = [NSString stringWithFormat:@"一起听 · %@ · %lu 人", room.name ?: @"房间", (unsigned long)count];
-            self.centerSlot.artistLabel.textColor = [SPTheme.socialBlueColor resolvedColorWithTraitCollection:darkTC];
+            self.centerSlot.artistLabel.textColor = [SPTheme.socialBlueColor resolvedColorWithTraitCollection:tc];
         }
         self.centerSlot.artistLabel.font = [SPTheme fontOfSize:12 weight:UIFontWeightMedium];
     } else {
         self.centerSlot.artistLabel.font = [SPTheme fontOfSize:12 weight:UIFontWeightRegular];
-        self.centerSlot.artistLabel.textColor = [UIColor colorWithWhite:1 alpha:0.72];
+        self.centerSlot.artistLabel.textColor = isLight ? SPTheme.mutedOnLightSurfaceColor : [UIColor colorWithWhite:1 alpha:0.72];
         if (track) {
             self.centerSlot.artistLabel.text = track.artistNames;
         } else {
@@ -579,7 +652,7 @@
 - (void)traitCollectionDidChange:(UITraitCollection *)previousTraitCollection {
     [super traitCollectionDidChange:previousTraitCollection];
     if ([self.traitCollection hasDifferentColorAppearanceComparedToTraitCollection:previousTraitCollection]) {
-        [self updateElevationAppearance];
+        [self handleThemeDidChange];
     }
 }
 
@@ -767,6 +840,13 @@
         self.tapHandler();
     }
 }
+- (void)roomHotspotTapped {
+    [SPHaptics light];
+    if (self.roomBadgeTapHandler) {
+        self.roomBadgeTapHandler();
+    }
+}
+
 - (void)playTapped {
     if (![SPPlayerService shared].currentTrack) {
         [self handleTap];
@@ -787,7 +867,10 @@
                              size:18
                            weight:UIImageSymbolWeightMedium
                          animated:shouldAnimate];
-    self.likeButton.tintColor = liked ? SPTheme.brandGreenColor : [UIColor colorWithWhite:1 alpha:0.84];
+    BOOL isLight = [self isLightSurface];
+    self.likeButton.tintColor = liked
+        ? SPTheme.accentColor
+        : (isLight ? [SPTheme.onLightSurfaceColor colorWithAlphaComponent:0.72] : [UIColor colorWithWhite:1 alpha:0.84]);
     self.likeButton.accessibilityLabel = liked ? @"已喜欢" : @"喜欢";
 }
 

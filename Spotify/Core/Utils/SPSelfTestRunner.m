@@ -768,33 +768,83 @@ static CGFloat SPDockScrimBottomLuminance(SPRootViewController *rootVC) {
                                                                                             dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.35 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
                                                                                                 [self captureWindow:win named:@"snap_conversations_unread.png"];
 
-                                                                                                // 截图 6: 个人主页（新顶部背景按钮 + 精简展示与隐私单行入口 #7/#8/#9）
+                                                                                                // 截图 6: 个人主页（无自定义背景态）
                                                                                                 SPUserProfileViewController *profileVC = [[SPUserProfileViewController alloc] initWithUserId:nil];
                                                                                                 [nav pushViewController:profileVC animated:NO];
                                                                                                 dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.35 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
                                                                                                     [self captureWindow:win named:@"snap_profile_twilight.png"];
 
-                                                                                                    // 截图 7: 好友动态 vs 互关好友紧凑列表 (#6)
-                                                                                                    SPFriendsHubViewController *friendsActVC = [SPFriendsHubViewController new];
-                                                                                                    friendsActVC.initialTab = 0;
-                                                                                                    [nav pushViewController:friendsActVC animated:NO];
-                                                                                                    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.30 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-                                                                                                        [self captureWindow:win named:@"snap_friends_hub.png"];
+                                                                                                    // 上传 16:9 自定义背景并验证其严格位于灵动岛与导航栏下方不被遮挡
+                                                                                                    UIGraphicsImageRenderer *r = [[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(640, 360)];
+                                                                                                    UIImage *bannerImg = [r imageWithActions:^(UIGraphicsImageRendererContext *ctx) {
+                                                                                                        CGColorSpaceRef cs = CGColorSpaceCreateDeviceRGB();
+                                                                                                        NSArray *colors = @[(id)[UIColor colorWithRed:0.12 green:0.32 blue:0.28 alpha:1].CGColor,
+                                                                                                                            (id)[UIColor colorWithRed:0.28 green:0.56 blue:0.46 alpha:1].CGColor,
+                                                                                                                            (id)[UIColor colorWithRed:0.86 green:0.62 blue:0.36 alpha:1].CGColor];
+                                                                                                        CGFloat locs[] = {0.0, 0.55, 1.0};
+                                                                                                        CGGradientRef grad = CGGradientCreateWithColors(cs, (__bridge CFArrayRef)colors, locs);
+                                                                                                        CGContextDrawLinearGradient(ctx.CGContext, grad, CGPointMake(0, 0), CGPointMake(640, 360), 0);
+                                                                                                        CGGradientRelease(grad);
+                                                                                                        CGColorSpaceRelease(cs);
+                                                                                                        [[UIColor colorWithWhite:1 alpha:0.25] setFill];
+                                                                                                        UIBezierPath *sun = [UIBezierPath bezierPathWithOvalInRect:CGRectMake(470, 36, 92, 92)];
+                                                                                                        [sun fill];
+                                                                                                    }];
+                                                                                                    NSData *jpeg = UIImageJPEGRepresentation(bannerImg, 0.85);
+                                                                                                    [[SPSocialAPIClient shared] uploadBannerImageData:jpeg mimeType:@"image/jpeg" completion:^(SPSocialUser *updatedB, NSError *upErr) {
+                                                                                                        if (updatedB && !upErr) {
+                                                                                                            [weakMgr applyUpdatedSelfProfile:updatedB];
+                                                                                                        }
+                                                                                                        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.55 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+                                                                                                            [profileVC.view layoutIfNeeded];
+                                                                                                            UIImageView *bv = [profileVC valueForKey:@"bannerImageView"];
+                                                                                                            UIImageView *auraView = [profileVC valueForKey:@"navBannerAuraView"];
+                                                                                                            UIScrollView *pScroll = [profileVC valueForKey:@"scrollView"];
+                                                                                                            CGRect bRect = [bv convertRect:bv.bounds toView:win];
+                                                                                                            assertCheck(!bv.hidden && bRect.origin.y >= win.safeAreaInsets.top + 40.0 && CGRectGetHeight(bRect) > 150.0 && auraView.image != nil,
+                                                                                                                        [NSString stringWithFormat:@"个人主页自定义背景严格位于灵动岛与导航栏下方且灵动岛色彩虚化衔接生效 (y=%.1f, safeTop=%.1f, h=%.1f)", bRect.origin.y, win.safeAreaInsets.top, CGRectGetHeight(bRect)]);
+                                                                                                            [self captureWindow:win named:@"snap_profile_banner.png"];
 
-                                                                                                        SPFriendsHubViewController *friendsCompactVC = [SPFriendsHubViewController new];
-                                                                                                        friendsCompactVC.initialTab = 1;
-                                                                                                        [nav pushViewController:friendsCompactVC animated:NO];
-                                                                                                        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.30 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-                                                                                                            [self captureWindow:win named:@"snap_friends_compact.png"];
+                                                                                                            // 验证下拉 -80pt 时背景图紧贴导航栏下沿放大拉伸，不露黑色底色
+                                                                                                            pScroll.contentOffset = CGPointMake(0, -80.0);
+                                                                                                            [profileVC.view layoutIfNeeded];
+                                                                                                            CGRect pullRect = [bv convertRect:bv.bounds toView:win];
+                                                                                                            assertCheck(fabs(pullRect.origin.y - bRect.origin.y) < 1.5 && CGRectGetHeight(pullRect) >= CGRectGetHeight(bRect) + 75.0,
+                                                                                                                        [NSString stringWithFormat:@"个人主页下拉 -80pt 时背景图拉伸放大且不露黑底 (y=%.1f, h=%.1f->%.1f)", pullRect.origin.y, CGRectGetHeight(bRect), CGRectGetHeight(pullRect)]);
+                                                                                                            [self captureWindow:win named:@"snap_profile_banner_pull.png"];
+                                                                                                            pScroll.contentOffset = CGPointZero;
+                                                                                                            [profileVC.view layoutIfNeeded];
 
-                                                                                                            [nav popToRootViewControllerAnimated:NO];
-                                                                                                            [weakMgr leaveActiveRoomWithCompletion:^{
-                                                                                                                assertCheck(weakMgr.activeRoom == nil, @"离开一起听房间并自动清理状态成功");
-                                                                                                                [[SPPlayerService shared] pause];
-                                                                                                                finishAndRestore();
-                                                                                                            }];
+                                                                                                            // 浅色模式对比抓拍
+                                                                                                            UIUserInterfaceStyle savedBannerStyle = SPTheme.interfaceStyle;
+                                                                                                            [SPTheme applyInterfaceStyle:UIUserInterfaceStyleLight animated:NO];
+                                                                                                            [profileVC.view layoutIfNeeded];
+                                                                                                            [self captureWindow:win named:@"snap_profile_banner_light.png"];
+                                                                                                            [SPTheme applyInterfaceStyle:savedBannerStyle animated:NO];
+
+                                                                                                            // 截图 7: 好友动态 vs 互关好友紧凑列表 (#6)
+                                                                                                            SPFriendsHubViewController *friendsActVC = [SPFriendsHubViewController new];
+                                                                                                            friendsActVC.initialTab = 0;
+                                                                                                            [nav pushViewController:friendsActVC animated:NO];
+                                                                                                            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.30 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+                                                                                                                [self captureWindow:win named:@"snap_friends_hub.png"];
+
+                                                                                                                SPFriendsHubViewController *friendsCompactVC = [SPFriendsHubViewController new];
+                                                                                                                friendsCompactVC.initialTab = 1;
+                                                                                                                [nav pushViewController:friendsCompactVC animated:NO];
+                                                                                                                dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.30 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+                                                                                                                    [self captureWindow:win named:@"snap_friends_compact.png"];
+
+                                                                                                                    [nav popToRootViewControllerAnimated:NO];
+                                                                                                                    [weakMgr leaveActiveRoomWithCompletion:^{
+                                                                                                                        assertCheck(weakMgr.activeRoom == nil, @"离开一起听房间并自动清理状态成功");
+                                                                                                                        [[SPPlayerService shared] pause];
+                                                                                                                        finishAndRestore();
+                                                                                                                    }];
+                                                                                                                });
+                                                                                                            });
                                                                                                         });
-                                                                                                    });
+                                                                                                    }];
                                                                                                 });
                                                                                             });
                                                                                         });
@@ -875,9 +925,6 @@ static CGFloat SPDockScrimBottomLuminance(SPRootViewController *rootVC) {
             NSDictionary *bundleIcons = NSBundle.mainBundle.infoDictionary[@"CFBundleIcons"];
             assertCheck(bundleIcons != nil || [UIImage imageNamed:@"AppIcon60x60"] != nil,
                         @"AppIcon 资源集已编译打包至应用 Bundle");
-            [SPToast showMessage:@"测试验证码：682914（5分钟内有效，也可点击下方提示一键填入）"
-                        duration:1.2
-                        position:SPToastPositionTop];
             [self captureWindow:(authNav.view.window ?: rootVC.view.window) named:@"snap_login.png"];
 
             SPNeteaseQRLoginViewController *qrVC = [[SPNeteaseQRLoginViewController alloc] initWithContext:SPAuthPresentationContextModal];

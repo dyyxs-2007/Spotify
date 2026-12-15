@@ -22,6 +22,10 @@ NS_ASSUME_NONNULL_BEGIN
 /// 取消在途下载并清空残留图与 URL 标记（用于 Cell prepareForReuse）
 - (void)sp_cancelCoverLoadAndReset;
 
+/// 启动/停止中性灰阶骨架微光动画
+- (void)sp_startCoverShimmer;
+- (void)sp_stopCoverShimmer;
+
 /// 加载封面：占位底色 + 渐显 + 按视图尺寸降采样 + 1px 动态描边
 - (void)sp_setImageWithURLString:(nullable NSString *)urlString placeholderColor:(nullable UIColor *)color;
 

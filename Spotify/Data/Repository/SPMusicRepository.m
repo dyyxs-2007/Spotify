@@ -25,6 +25,7 @@ NSNotificationName const SPMusicSourceDidChangeNotification = @"com.dyyxs.spotif
 @property (nonatomic, strong) NSMutableDictionary<NSNumber *, NSArray<SPHomeSection *> *> *cachedHomeSectionsByCategory;
 @property (nonatomic, copy, nullable) NSArray<SPSearchCategory *> *cachedCategories;
 @property (nonatomic, copy, nullable) NSArray<id<SPMediaItem>> *cachedLibraryItems;
+@property (nonatomic, assign, readwrite) BOOL lastHomeFetchUsedStaleCache;
 @end
 
 @implementation SPMusicRepository
@@ -170,11 +171,25 @@ NSNotificationName const SPMusicSourceDidChangeNotification = @"com.dyyxs.spotif
         SP_MAIN_WORK(^{
             if (weakSelf.source != currentSource) return;
             if (!error && sections.count > 0) {
+                weakSelf.lastHomeFetchUsedStaleCache = NO;
                 @synchronized (weakSelf.cachedHomeSectionsByCategory) {
                     weakSelf.cachedHomeSectionsByCategory[@(category)] = sections;
                 }
                 [weakSelf warmCachesFromHomeSections:sections];
+                if (completion) completion(sections, nil);
+                return;
             }
+            // Stale-while-revalidate：音乐源异常时优先回退上次成功缓存，避免首页直接白屏/空态
+            NSArray<SPHomeSection *> *stale = nil;
+            @synchronized (weakSelf.cachedHomeSectionsByCategory) {
+                stale = weakSelf.cachedHomeSectionsByCategory[@(category)];
+            }
+            if (stale.count > 0) {
+                weakSelf.lastHomeFetchUsedStaleCache = YES;
+                if (completion) completion(stale, nil);
+                return;
+            }
+            weakSelf.lastHomeFetchUsedStaleCache = NO;
             if (completion) completion(sections, error);
         });
     }];

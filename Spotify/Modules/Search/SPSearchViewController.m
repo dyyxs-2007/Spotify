@@ -14,8 +14,11 @@
 #import "SPLibraryStore.h"
 #import "SPLibraryActionSheet.h"
 #import "SPPlayerService.h"
+#import "SPNeteaseSession.h"
 #import "SPHaptics.h"
 #import "SPToast.h"
+
+static NSString * const SPSearchHistoryDefaultsKey = @"sp_search_history_v1";
 
 @interface SPSearchResultSection : NSObject
 @property (nonatomic, copy) NSString *title;
@@ -40,6 +43,10 @@
 
 @property (nonatomic, strong) UICollectionView *categoryCollectionView;
 @property (nonatomic, strong) UIControl *searchDismissScrim;
+@property (nonatomic, strong) UIScrollView *discoveryScrollView;
+@property (nonatomic, strong) UIStackView *discoveryStack;
+@property (nonatomic, strong) NSMutableArray<NSString *> *recentKeywords;
+@property (nonatomic, copy) NSArray<NSString *> *hotKeywords;
 @property (nonatomic, strong) UITableView *resultTableView;
 @property (nonatomic, strong) UIView *topBarHairline;
 @property (nonatomic, strong) UILabel *emptyLabel;
@@ -65,7 +72,11 @@
     self.view.backgroundColor = SPTheme.backgroundColor;
     _categories = @[];
     _resultSections = @[];
+    NSArray *savedHist = [[NSUserDefaults standardUserDefaults] stringArrayForKey:SPSearchHistoryDefaultsKey];
+    _recentKeywords = savedHist ? [savedHist mutableCopy] : [NSMutableArray array];
+    _hotKeywords = @[@"周杰伦", @"陈奕迅", @"告五人", @"陶喆", @"林俊杰", @"毛不易", @"方大同", @"邓紫棋"];
     [self setupViews];
+    [self loadHotSearchKeywords];
     [[SPPlayerService shared] addObserver:self];
     [[NSNotificationCenter defaultCenter] addObserver:self
                                              selector:@selector(musicSourceDidChange)
@@ -164,13 +175,34 @@
                        withReuseIdentifier:[SPHomeSectionHeaderView reuseId]];
     [self.view addSubview:_categoryCollectionView];
 
-    // 搜索聚焦遮罩层：键盘弹出且未输入关键词时，点击屏幕任意浏览区立即收回键盘
+    // 搜索聚焦推荐层：展示「最近搜索」与「大家都在搜」热词，点击空白区收回键盘
     _searchDismissScrim = [UIControl new];
-    _searchDismissScrim.backgroundColor = [UIColor colorWithWhite:0.0 alpha:0.42];
+    _searchDismissScrim.backgroundColor = SPTheme.backgroundColor;
     _searchDismissScrim.alpha = 0.0;
     _searchDismissScrim.hidden = YES;
     [_searchDismissScrim addTarget:self action:@selector(scrimTapped) forControlEvents:UIControlEventTouchUpInside];
     [self.view addSubview:_searchDismissScrim];
+
+    _discoveryScrollView = [UIScrollView new];
+    _discoveryScrollView.backgroundColor = UIColor.clearColor;
+    _discoveryScrollView.showsVerticalScrollIndicator = NO;
+    _discoveryScrollView.alwaysBounceVertical = YES;
+    _discoveryScrollView.keyboardDismissMode = UIScrollViewKeyboardDismissModeOnDrag;
+    [_searchDismissScrim addSubview:_discoveryScrollView];
+
+    _discoveryStack = [UIStackView new];
+    _discoveryStack.axis = UILayoutConstraintAxisVertical;
+    _discoveryStack.spacing = 18;
+    [_discoveryScrollView addSubview:_discoveryStack];
+
+    [_discoveryScrollView mas_makeConstraints:^(MASConstraintMaker *make) {
+        make.edges.equalTo(self.searchDismissScrim);
+    }];
+    [_discoveryStack mas_makeConstraints:^(MASConstraintMaker *make) {
+        make.edges.equalTo(self.discoveryScrollView).insets(UIEdgeInsetsMake(12, SPMarginHorizontal, 28, SPMarginHorizontal));
+        make.width.equalTo(self.discoveryScrollView).offset(-SPMarginHorizontal * 2);
+    }];
+    [self rebuildSearchDiscoveryPanel];
 
     _resultTableView = [[UITableView alloc] initWithFrame:CGRectZero style:UITableViewStyleGrouped];
     _resultTableView.backgroundColor = SPTheme.backgroundColor;
@@ -339,6 +371,7 @@
     [self.searchSpinner startAnimating];
 
     __weak typeof(self) weakSelf = self;
+    [self recordSearchKeyword:trimmed];
     [[SPMusicRepository shared] searchWithKeyword:trimmed completion:^(SPSearchResult *result, NSError *error) {
         if (![weakSelf.latestKeyword isEqualToString:trimmed]) return;
         [weakSelf.searchSpinner stopAnimating];
@@ -390,6 +423,7 @@
 
     BOOL reduceMotion = UIAccessibilityIsReduceMotionEnabled();
     if (showScrim) {
+        [self rebuildSearchDiscoveryPanel];
         self.searchDismissScrim.hidden = NO;
     }
     NSTimeInterval dur = showScrim ? 0.20 : 0.15;
@@ -523,6 +557,156 @@
 - (BOOL)textFieldShouldReturn:(UITextField *)textField {
     [textField resignFirstResponder];
     return YES;
+}
+
+#pragma mark - F11 Search History & Hot Search Keywords
+
+- (void)recordSearchKeyword:(NSString *)keyword {
+    if (keyword.length < 2) return;
+    [self.recentKeywords removeObject:keyword];
+    [self.recentKeywords insertObject:keyword atIndex:0];
+    while (self.recentKeywords.count > 10) {
+        [self.recentKeywords removeLastObject];
+    }
+    [[NSUserDefaults standardUserDefaults] setObject:self.recentKeywords forKey:SPSearchHistoryDefaultsKey];
+}
+
+- (void)clearSearchHistoryTapped {
+    [SPHaptics light];
+    [self.recentKeywords removeAllObjects];
+    [[NSUserDefaults standardUserDefaults] removeObjectForKey:SPSearchHistoryDefaultsKey];
+    [self rebuildSearchDiscoveryPanel];
+}
+
+- (void)loadHotSearchKeywords {
+    NSURL *url = [NSURL URLWithString:[NSString stringWithFormat:@"%@/search/hot/detail", [SPNeteaseSession baseURLString]]];
+    if (!url) return;
+    __weak typeof(self) weakSelf = self;
+    [[[NSURLSession sharedSession] dataTaskWithURL:url completionHandler:^(NSData *data, NSURLResponse *response, NSError *error) {
+        if (error || !data) return;
+        NSDictionary *json = [NSJSONSerialization JSONObjectWithData:data options:0 error:nil];
+        NSArray *list = [json[@"data"] isKindOfClass:NSArray.class] ? json[@"data"] : nil;
+        if (list.count == 0) return;
+        NSMutableArray<NSString *> *words = [NSMutableArray array];
+        for (NSDictionary *item in list) {
+            if (![item isKindOfClass:NSDictionary.class]) continue;
+            NSString *w = [item[@"searchWord"] isKindOfClass:NSString.class] ? item[@"searchWord"] : nil;
+            if (w.length > 0 && ![words containsObject:w]) [words addObject:w];
+            if (words.count >= 12) break;
+        }
+        if (words.count > 0) {
+            dispatch_async(dispatch_get_main_queue(), ^{
+                weakSelf.hotKeywords = words;
+                if (!weakSelf.searchDismissScrim.hidden) {
+                    [weakSelf rebuildSearchDiscoveryPanel];
+                }
+            });
+        }
+    }] resume];
+}
+
+- (UIView *)buildChipSectionTitle:(NSString *)title
+                         keywords:(NSArray<NSString *> *)keywords
+                        showClear:(BOOL)showClear {
+    UIView *sec = [UIView new];
+    UILabel *hdr = [UILabel new];
+    hdr.text = title;
+    hdr.font = [SPTheme fontOfSize:15 weight:UIFontWeightBold];
+    hdr.textColor = SPTheme.textPrimaryColor;
+    [sec addSubview:hdr];
+
+    SPScaleButton *clearBtn = nil;
+    if (showClear) {
+        clearBtn = [SPScaleButton buttonWithType:UIButtonTypeSystem];
+        [clearBtn setTitle:@"清空" forState:UIControlStateNormal];
+        [clearBtn setTitleColor:SPTheme.textSecondaryColor forState:UIControlStateNormal];
+        clearBtn.titleLabel.font = [SPTheme fontOfSize:13 weight:UIFontWeightMedium];
+        [clearBtn addTarget:self action:@selector(clearSearchHistoryTapped) forControlEvents:UIControlEventTouchUpInside];
+        [sec addSubview:clearBtn];
+    }
+
+    UIStackView *rowsStack = [UIStackView new];
+    rowsStack.axis = UILayoutConstraintAxisVertical;
+    rowsStack.spacing = 8;
+    [sec addSubview:rowsStack];
+
+    CGFloat maxRowW = MAX(280.0, CGRectGetWidth(self.view.bounds) - SPMarginHorizontal * 2);
+    UIStackView *curRow = nil;
+    CGFloat curW = 0;
+    for (NSString *kw in keywords) {
+        CGFloat chipW = MIN(maxRowW, ceil([kw sizeWithAttributes:@{NSFontAttributeName: [SPTheme fontOfSize:13 weight:UIFontWeightMedium]}].width) + 28.0);
+        if (!curRow || (curW + chipW + 8.0 > maxRowW)) {
+            if (curRow) {
+                UIView *spacer = [UIView new];
+                [spacer setContentHuggingPriority:UILayoutPriorityDefaultLow forAxis:UILayoutConstraintAxisHorizontal];
+                [curRow addArrangedSubview:spacer];
+            }
+            curRow = [UIStackView new];
+            curRow.axis = UILayoutConstraintAxisHorizontal;
+            curRow.spacing = 8;
+            [rowsStack addArrangedSubview:curRow];
+            curW = 0;
+        }
+        UIButtonConfiguration *cfg = [UIButtonConfiguration filledButtonConfiguration];
+        cfg.title = kw;
+        cfg.cornerStyle = UIButtonConfigurationCornerStyleCapsule;
+        cfg.baseBackgroundColor = SPTheme.highlightColor;
+        cfg.baseForegroundColor = SPTheme.textPrimaryColor;
+        cfg.contentInsets = NSDirectionalEdgeInsetsMake(7, 13, 7, 13);
+        cfg.titleTextAttributesTransformer = ^NSDictionary *(NSDictionary *incoming) {
+            NSMutableDictionary *d = [incoming mutableCopy];
+            d[NSFontAttributeName] = [SPTheme fontOfSize:13 weight:UIFontWeightMedium];
+            return d;
+        };
+        SPScaleButton *chip = [SPScaleButton buttonWithConfiguration:cfg primaryAction:nil];
+        chip.accessibilityIdentifier = kw;
+        [chip addTarget:self action:@selector(discoveryChipTapped:) forControlEvents:UIControlEventTouchUpInside];
+        [chip setContentHuggingPriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisHorizontal];
+        [curRow addArrangedSubview:chip];
+        curW += chipW + 8.0;
+    }
+    if (curRow) {
+        UIView *spacer = [UIView new];
+        [spacer setContentHuggingPriority:UILayoutPriorityDefaultLow forAxis:UILayoutConstraintAxisHorizontal];
+        [curRow addArrangedSubview:spacer];
+    }
+
+    [hdr mas_makeConstraints:^(MASConstraintMaker *make) {
+        make.top.left.equalTo(sec);
+    }];
+    if (clearBtn) {
+        [clearBtn mas_makeConstraints:^(MASConstraintMaker *make) {
+            make.right.equalTo(sec);
+            make.centerY.equalTo(hdr);
+        }];
+    }
+    [rowsStack mas_makeConstraints:^(MASConstraintMaker *make) {
+        make.top.equalTo(hdr.mas_bottom).offset(10);
+        make.left.right.bottom.equalTo(sec);
+    }];
+    return sec;
+}
+
+- (void)rebuildSearchDiscoveryPanel {
+    for (UIView *v in [self.discoveryStack.arrangedSubviews copy]) {
+        [self.discoveryStack removeArrangedSubview:v];
+        [v removeFromSuperview];
+    }
+    if (self.recentKeywords.count > 0) {
+        [self.discoveryStack addArrangedSubview:[self buildChipSectionTitle:@"最近搜索" keywords:self.recentKeywords showClear:YES]];
+    }
+    if (self.hotKeywords.count > 0) {
+        [self.discoveryStack addArrangedSubview:[self buildChipSectionTitle:@"大家都在搜" keywords:self.hotKeywords showClear:NO]];
+    }
+}
+
+- (void)discoveryChipTapped:(SPScaleButton *)sender {
+    NSString *kw = sender.accessibilityIdentifier;
+    if (kw.length == 0) return;
+    [SPHaptics selection];
+    self.searchField.text = kw;
+    [self.searchField resignFirstResponder];
+    [self performSearchWithKeyword:kw];
 }
 
 #pragma mark - UICollectionView (Categories)

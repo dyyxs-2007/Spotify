@@ -188,7 +188,7 @@ static UIColor *SPDynamicColor(UIColor *darkColor, UIColor *lightColor) {
 }
 
 + (UIColor *)twilightTopColor {
-    return SPDynamicColor([UIColor sp_colorWithHex:0x271D46], [UIColor sp_colorWithHex:0xECE8FA]);
+    return SPDynamicColor([UIColor sp_colorWithHex:0x1E1D24], [UIColor sp_colorWithHex:0xEFF0F4]);
 }
 
 + (UIColor *)oceanTopColor {
@@ -245,8 +245,8 @@ static UIColor *SPDynamicColor(UIColor *darkColor, UIColor *lightColor) {
 + (UIColor *)playerDefaultThemeColor     { return [UIColor sp_colorWithHex:0x28282D]; }
 + (UIColor *)playerIdleTopColor          { return [UIColor sp_colorWithHex:0x1E222B]; }
 + (UIColor *)playerIdleMidColor          { return [UIColor sp_colorWithHex:0x15171C]; }
-+ (UIColor *)detailDefaultThemeColor     { return [UIColor sp_colorWithHex:0x3A2E5E]; }
-+ (UIColor *)homeAmbientVioletColor      { return [UIColor sp_colorWithHex:0x2A1F4A]; }
++ (UIColor *)detailDefaultThemeColor     { return [UIColor sp_colorWithHex:0x2A2A2E]; }
++ (UIColor *)homeAmbientVioletColor      { return [UIColor sp_colorWithHex:0x1B2420]; }
 + (UIColor *)homeAmbientGreenColor       { return [UIColor sp_colorWithHex:0x19231D]; }
 + (UIColor *)onboardingForestTopColor    { return [UIColor sp_colorWithHex:0x143828]; }
 + (UIColor *)onboardingWarmTopColor      { return [UIColor sp_colorWithHex:0x2F2217]; }
@@ -333,11 +333,11 @@ static UIColor *SPDynamicColor(UIColor *darkColor, UIColor *lightColor) {
 #pragma mark - Helpers
 
 + (UIColor *)avatarColorForSeed:(nullable NSString *)seed {
-    // 低饱和雅致莫兰迪色系（暮紫/靛蓝/星海蓝/静谧青/暖陶），绝不使用刺眼品牌绿
+    // 低饱和中性编辑色系（灰蓝/灰绿/暖陶/石墨/橄榄/岩青），避免紫色泛滥与刺眼亮绿
     static NSArray<NSNumber *> *hexPalette = nil;
     static dispatch_once_t onceToken;
     dispatch_once(&onceToken, ^{
-        hexPalette = @[@0x6E62C8, @0x4E68B8, @0x3B82A6, @0x8A63B8, @0x3A8E88, @0x9E6B52];
+        hexPalette = @[@0x526478, @0x4A7265, @0x8B6452, @0x585A66, @0x6B7558, @0x5D6E7E];
     });
     NSUInteger h = 0;
     for (NSUInteger i = 0; i < seed.length; i++) {
@@ -352,8 +352,8 @@ static UIColor *SPDynamicColor(UIColor *darkColor, UIColor *lightColor) {
     static NSArray<NSNumber *> *lightHexes = nil;
     static dispatch_once_t onceToken;
     dispatch_once(&onceToken, ^{
-        darkHexes  = @[@0x8E80F5, @0x42CF94, @0xF59E0B, @0xE8799B, @0x1ED760, @0x7C6CF6];
-        lightHexes = @[@0x5B4AD1, @0x117A54, @0xB45309, @0xBE185D, @0x15803D, @0x6D28D9];
+        darkHexes  = @[@0x6B75B5, @0x42CF94, @0xF59E0B, @0xD96B8C, @0x1ED760, @0x5D6E7E];
+        lightHexes = @[@0x48518F, @0x117A54, @0xB45309, @0xB53563, @0x15803D, @0x475569];
     });
     NSArray<NSNumber *> *arr = lightText ? lightHexes : darkHexes;
     return [UIColor sp_colorWithHex:arr[index % arr.count].unsignedIntValue];

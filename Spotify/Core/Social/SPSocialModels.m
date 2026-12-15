@@ -246,6 +246,7 @@ SPTrack * _Nullable SPSocialTrackFromDictionary(NSDictionary * _Nullable dict) {
     if (m.type.length == 0) m.type = @"text";
     m.body = SPStr(dict[@"body"]);
     m.payload = SPDict(dict[@"payload"]);
+    m.recalled = SPBool(dict[@"recalled"]) || [m.type isEqualToString:@"recalled"];
     m.createdAt = SPNullableStr(dict[@"createdAt"]);
     m.roomId = SPNullableStr(dict[@"roomId"]);
     return m;
@@ -267,6 +268,7 @@ SPTrack * _Nullable SPSocialTrackFromDictionary(NSDictionary * _Nullable dict) {
     d[@"type"] = self.type ?: @"text";
     d[@"body"] = self.body ?: @"";
     if (self.payload) d[@"payload"] = self.payload;
+    if (self.recalled) d[@"recalled"] = @YES;
     if (self.createdAt) d[@"createdAt"] = self.createdAt;
     if (self.roomId) d[@"roomId"] = self.roomId;
     return d;

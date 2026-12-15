@@ -10,6 +10,7 @@
 #import "SPAuthService.h"
 #import "SPGradientView.h"
 #import "SPScaleButton.h"
+#import "SPBottomSheetController.h"
 #import "SPDetailViewController.h"
 #import "SPMusicRepository.h"
 #import "SPPlayerService.h"
@@ -898,14 +899,15 @@ preserveSelection:(BOOL)preserveSelection {
         make.bottom.equalTo(headerView);
     }];
 
-    // 2. 下划线式时间范围标签页
+    // 2. 下划线式时间范围标签页（按时间跨度递增：24 小时 · 近 7 日 · 近 14 日）
     _tabContainer = [UIView new];
-    NSArray<NSString *> *rangeTitles = @[@"近 7 日", @"24 小时", @"近 14 日"];
+    NSArray<NSString *> *rangeTitles = @[@"24 小时", @"近 7 日", @"近 14 日"];
+    NSArray<NSNumber *> *rangeTags = @[@(SPListeningChartRangeHourly), @(SPListeningChartRange7Days), @(SPListeningChartRange14Days)];
     NSMutableArray<SPScaleButton *> *tabs = [NSMutableArray arrayWithCapacity:rangeTitles.count];
     for (NSInteger i = 0; i < (NSInteger)rangeTitles.count; i++) {
         SPScaleButton *tab = [SPScaleButton buttonWithType:UIButtonTypeCustom];
         tab.isStatic = YES;
-        tab.tag = i;
+        tab.tag = rangeTags[i].integerValue;
         [tab setTitle:rangeTitles[i] forState:UIControlStateNormal];
         [tab addTarget:self action:@selector(rangeButtonTapped:) forControlEvents:UIControlEventTouchUpInside];
         [tabs addObject:tab];
@@ -1344,11 +1346,15 @@ preserveSelection:(BOOL)preserveSelection {
 }
 
 - (void)layoutTabUnderlineAnimated:(BOOL)animated {
-    NSInteger idx = (NSInteger)self.selectedRange;
-    if (idx < 0 || idx >= (NSInteger)self.rangeTabButtons.count) return;
     [self.tabContainer layoutIfNeeded];
-    SPScaleButton *tab = self.rangeTabButtons[idx];
-    if (CGRectIsEmpty(tab.bounds)) return;
+    SPScaleButton *tab = nil;
+    for (SPScaleButton *candidate in self.rangeTabButtons) {
+        if (candidate.tag == (NSInteger)self.selectedRange) {
+            tab = candidate;
+            break;
+        }
+    }
+    if (!tab || CGRectIsEmpty(tab.bounds)) return;
 
     CGRect tabFrame = [tab convertRect:tab.bounds toView:self.tabContainer];
     NSString *title = [tab titleForState:UIControlStateNormal] ?: @"";
@@ -1790,20 +1796,149 @@ preserveSelection:(BOOL)preserveSelection {
 
 - (void)moreTapped {
     [SPHaptics medium];
-    UIAlertController *sheet = [UIAlertController alertControllerWithTitle:@"听歌统计"
-                                                                   message:@"仅清除当前账号本地累计的听歌统计数据，不影响「最近收听」列表"
-                                                            preferredStyle:UIAlertControllerStyleActionSheet];
-    sheet.overrideUserInterfaceStyle = SPTheme.interfaceStyle;
-    sheet.view.tintColor = SPTheme.accentColor;
-    [sheet addAction:[UIAlertAction actionWithTitle:@"清空本账号听歌统计"
-                                              style:UIAlertActionStyleDestructive
-                                            handler:^(UIAlertAction *action) {
+    __weak typeof(self) weakSelf = self;
+    SPBottomSheetOption *shareCardOpt = [SPBottomSheetOption optionWithIcon:@"square.and.arrow.up"
+                                                                  iconColor:SPTheme.socialBlueColor
+                                                                      title:@"生成听歌分享卡 (Wrapped)"
+                                                                   subtitle:@"生成竖版听歌报告海报，支持保存相册或发给好友"
+                                                                   selected:NO
+                                                                     action:^{
+        [weakSelf shareWrappedPosterCard];
+    }];
+    SPBottomSheetOption *clearOpt = [SPBottomSheetOption optionWithIcon:@"trash"
+                                                              iconColor:SPTheme.dangerColor
+                                                                  title:@"清空本账号听歌统计"
+                                                               subtitle:@"仅清除本地累计统计，不影响「最近收听」列表"
+                                                               selected:NO
+                                                                 action:^{
         [[SPListeningStatsStore shared] clearCurrentUserStats];
         [SPToast showMessage:@"已清空当前账号听歌统计"];
-    }]];
-    [sheet addAction:[UIAlertAction actionWithTitle:@"取消" style:UIAlertActionStyleCancel handler:nil]];
-    [SPTheme configurePopoverForViewController:sheet sourceView:self.moreButton presentingVC:self];
-    [self presentViewController:sheet animated:YES completion:nil];
+    }];
+    clearOpt.destructive = YES;
+    SPBottomSheetController *sheet = [SPBottomSheetController optionsSheetWithTitle:@"听歌统计"
+                                                                           subtitle:nil
+                                                                         headerIcon:@"chart.line.uptrend.xyaxis"
+                                                                    headerIconColor:SPTheme.accentColor
+                                                                            options:@[shareCardOpt, clearOpt]];
+    [sheet presentFrom:self];
+}
+
+- (void)shareWrappedPosterCard {
+    SPListeningStatsSnapshot *snap = self.activeSnapshot;
+    if (!snap) return;
+    CGSize size = CGSizeMake(1080, 1920);
+    UIGraphicsImageRenderer *renderer = [[UIGraphicsImageRenderer alloc] initWithSize:size];
+    UIImage *poster = [renderer imageWithActions:^(UIGraphicsImageRendererContext *ctx) {
+        CGContextRef c = ctx.CGContext;
+        CGColorSpaceRef space = CGColorSpaceCreateDeviceRGB();
+        UIColor *topColor = self.extractedAmbientColor ? [self.extractedAmbientColor sp_darkenedBy:0.35] : SPTheme.oceanTopColor;
+        UIColor *topResolved = [topColor resolvedColorWithTraitCollection:[UITraitCollection traitCollectionWithUserInterfaceStyle:UIUserInterfaceStyleDark]];
+        NSArray *gradColors = @[
+            (__bridge id)topResolved.CGColor,
+            (__bridge id)SPTheme.surfaceDarkColor.CGColor,
+            (__bridge id)SPTheme.canvasDarkColor.CGColor,
+        ];
+        CGFloat locs[] = {0.0, 0.48, 1.0};
+        CGGradientRef grad = CGGradientCreateWithColors(space, (__bridge CFArrayRef)gradColors, locs);
+        CGContextDrawLinearGradient(c, grad, CGPointZero, CGPointMake(0, size.height), 0);
+        CGGradientRelease(grad);
+        CGColorSpaceRelease(space);
+
+        // 柔和声波装饰环
+        [[SPTheme.brandGreenColor colorWithAlphaComponent:0.16] setStroke];
+        UIBezierPath *ring1 = [UIBezierPath bezierPathWithOvalInRect:CGRectMake(620, -140, 620, 620)];
+        ring1.lineWidth = 3.0;
+        [ring1 stroke];
+        UIBezierPath *ring2 = [UIBezierPath bezierPathWithOvalInRect:CGRectMake(720, -40, 420, 420)];
+        ring2.lineWidth = 2.0;
+        [ring2 stroke];
+
+        NSString *eyebrow = @"SOUNDTRACK WRAPPED";
+        [eyebrow drawAtPoint:CGPointMake(84, 130) withAttributes:@{
+            NSFontAttributeName: [SPTheme fontOfSize:28 weight:UIFontWeightBold],
+            NSForegroundColorAttributeName: SPTheme.brandGreenColor,
+            NSKernAttributeName: @4.0,
+        }];
+
+        NSString *nick = [SPAuthService shared].currentUser.nickname ?: @"我的音乐报告";
+        [[NSString stringWithFormat:@"%@ 的听歌报告", nick] drawInRect:CGRectMake(84, 186, 912, 110) withAttributes:@{
+            NSFontAttributeName: [SPTheme fontOfSize:64 weight:UIFontWeightBold],
+            NSForegroundColorAttributeName: UIColor.whiteColor,
+        }];
+
+        // 主数据指标
+        NSString *durText = SPStatsFormatSpacedDuration(snap.totalMinutes * 60.0);
+        [durText drawAtPoint:CGPointMake(84, 340) withAttributes:@{
+            NSFontAttributeName: [SPTheme monospacedDigitFontOfSize:92 weight:UIFontWeightBold],
+            NSForegroundColorAttributeName: UIColor.whiteColor,
+        }];
+        NSString *metaLine = [NSString stringWithFormat:@"累计播放 %lu 次  ·  %@",
+                              (unsigned long)snap.totalPlayCount,
+                              snap.personaTitle ?: @"音乐探索者"];
+        [metaLine drawAtPoint:CGPointMake(84, 466) withAttributes:@{
+            NSFontAttributeName: [SPTheme fontOfSize:34 weight:UIFontWeightMedium],
+            NSForegroundColorAttributeName: [UIColor colorWithWhite:1.0 alpha:0.74],
+        }];
+
+        // 常听歌手 Top 3
+        CGFloat y = 620;
+        [@"最常听的艺人" drawAtPoint:CGPointMake(84, y) withAttributes:@{
+            NSFontAttributeName: [SPTheme fontOfSize:30 weight:UIFontWeightSemibold],
+            NSForegroundColorAttributeName: [UIColor colorWithWhite:1.0 alpha:0.55],
+        }];
+        y += 58;
+        NSUInteger maxArt = MIN((NSUInteger)3, snap.topArtists.count);
+        for (NSUInteger i = 0; i < maxArt; i++) {
+            SPListeningTopArtistItem *a = snap.topArtists[i];
+            NSString *row = [NSString stringWithFormat:@"0%lu   %@", (unsigned long)(i + 1), a.artist.name ?: @""];
+            [row drawInRect:CGRectMake(84, y, 912, 64) withAttributes:@{
+                NSFontAttributeName: [SPTheme fontOfSize:44 weight:UIFontWeightBold],
+                NSForegroundColorAttributeName: UIColor.whiteColor,
+            }];
+            y += 74;
+        }
+        if (maxArt == 0) {
+            [@"继续聆听，解锁你的年度艺人榜" drawAtPoint:CGPointMake(84, y) withAttributes:@{
+                NSFontAttributeName: [SPTheme fontOfSize:34 weight:UIFontWeightMedium],
+                NSForegroundColorAttributeName: [UIColor colorWithWhite:1.0 alpha:0.5],
+            }];
+            y += 74;
+        }
+
+        // 单曲排行 Top 3
+        y += 54;
+        [@"单曲循环最多" drawAtPoint:CGPointMake(84, y) withAttributes:@{
+            NSFontAttributeName: [SPTheme fontOfSize:30 weight:UIFontWeightSemibold],
+            NSForegroundColorAttributeName: [UIColor colorWithWhite:1.0 alpha:0.55],
+        }];
+        y += 58;
+        NSUInteger maxTr = MIN((NSUInteger)3, snap.topTracks.count);
+        for (NSUInteger i = 0; i < maxTr; i++) {
+            SPListeningTopTrackItem *t = snap.topTracks[i];
+            NSString *row = [NSString stringWithFormat:@"0%lu   %@", (unsigned long)(i + 1), t.track.name ?: @""];
+            [row drawInRect:CGRectMake(84, y, 912, 60) withAttributes:@{
+                NSFontAttributeName: [SPTheme fontOfSize:40 weight:UIFontWeightBold],
+                NSForegroundColorAttributeName: UIColor.whiteColor,
+            }];
+            y += 56;
+            NSString *sub = [NSString stringWithFormat:@"       %@ · %lu 次", [t.track artistNames] ?: @"", (unsigned long)t.playCount];
+            [sub drawInRect:CGRectMake(84, y, 912, 40) withAttributes:@{
+                NSFontAttributeName: [SPTheme fontOfSize:26 weight:UIFontWeightRegular],
+                NSForegroundColorAttributeName: [UIColor colorWithWhite:1.0 alpha:0.60],
+            }];
+            y += 62;
+        }
+
+        // 底部品牌签名
+        [@"Spotify · 用音乐连接此刻" drawAtPoint:CGPointMake(84, 1780) withAttributes:@{
+            NSFontAttributeName: [SPTheme fontOfSize:30 weight:UIFontWeightSemibold],
+            NSForegroundColorAttributeName: SPTheme.brandGreenColor,
+        }];
+    }];
+
+    UIActivityViewController *act = [[UIActivityViewController alloc] initWithActivityItems:@[poster] applicationActivities:nil];
+    [SPTheme configurePopoverForViewController:act sourceView:self.moreButton presentingVC:self];
+    [self presentViewController:act animated:YES completion:nil];
 }
 
 - (void)rangeButtonTapped:(SPScaleButton *)sender {

@@ -20,6 +20,8 @@ NS_ASSUME_NONNULL_BEGIN
 
 /// 头像首字母（默认取昵称首个可见字符大写）
 @property (nonatomic, copy, readonly) NSString *avatarInitial;
+/// 对外展示的账号标识（隐藏内部 @spotify.local 占位域名，改为 @handle）
+@property (nonatomic, copy, readonly) NSString *displayHandle;
 
 @end
 

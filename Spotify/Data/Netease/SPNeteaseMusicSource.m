@@ -129,10 +129,11 @@
             NSMutableArray<SPHomeSection *> *sections = [NSMutableArray array];
 
             NSMutableArray<id<SPMediaItem>> *shortcuts = [NSMutableArray array];
-            NSUInteger topLimit = MIN((NSUInteger)4, toplists.count);
-            for (NSUInteger i = 0; i < topLimit; i++) [shortcuts addObject:toplists[i]];
-            NSUInteger persHead = MIN((NSUInteger)4, personalized.count);
+            NSUInteger persHead = MIN((NSUInteger)6, personalized.count);
             for (NSUInteger i = 0; i < persHead && shortcuts.count < 8; i++) [shortcuts addObject:personalized[i]];
+            NSUInteger hotHead = MIN((NSUInteger)2, hotPlaylists.count);
+            for (NSUInteger i = 0; i < hotHead && shortcuts.count < 8; i++) [shortcuts addObject:hotPlaylists[i]];
+            for (NSUInteger i = 0; i < toplists.count && shortcuts.count < 8; i++) [shortcuts addObject:toplists[i]];
             if (shortcuts.count > 0) {
                 SPHomeSection *sec = [SPHomeSection new];
                 sec.title = @"";
@@ -710,8 +711,8 @@
         }];
 
         dispatch_group_enter(group);
-        [strongSelf.client GET:@"/toplist" parameters:nil cookie:cookie bypassCache:NO completion:^(NSDictionary *json, NSError *err) {
-            NSArray<SPPlaylist *> *lists = [SPNeteaseParser playlistsFromArray:json[@"list"]];
+        [strongSelf.client GET:@"/top/playlist/highquality" parameters:@{@"limit": @12} cookie:cookie bypassCache:NO completion:^(NSDictionary *json, NSError *err) {
+            NSArray<SPPlaylist *> *lists = [SPNeteaseParser playlistsFromArray:json[@"playlists"]];
             for (SPPlaylist *pl in lists) {
                 if (pl.coverURL.length > 0) [covers addObject:pl.coverURL];
             }

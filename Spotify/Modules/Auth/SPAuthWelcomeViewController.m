@@ -139,6 +139,11 @@
     _demoButton = [self makeOutlinePillWithTitle:(isCloudAuth ? @"云端演示账号一键体验" : @"演示账号一键体验")
                                           symbol:@"sparkles"
                                           action:@selector(demoLoginTapped)];
+#ifdef DEBUG
+    _demoButton.hidden = ![NSProcessInfo.processInfo.arguments containsObject:@"-SPShowDemoLogin"];
+#else
+    _demoButton.hidden = YES;
+#endif
     _demoSpinner = [[UIActivityIndicatorView alloc] initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleMedium];
     _demoSpinner.color = UIColor.whiteColor;
     _demoSpinner.hidesWhenStopped = YES;

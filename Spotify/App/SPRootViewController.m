@@ -289,11 +289,11 @@ static const CGFloat SPDockTabBarHeight = 52.0;
     self.miniPlayer = [SPMiniPlayerView new];
     __weak typeof(self) weakSelf = self;
     self.miniPlayer.tapHandler = ^{
-        if ([SPSocialManager shared].activeRoom) {
-            [weakSelf openActiveListenRoom];
-        } else {
-            [weakSelf presentNowPlaying];
-        }
+        // 点按迷你播放器始终打开全屏播放页（消除在房间态下手势语义突变）
+        [weakSelf presentNowPlaying];
+    };
+    self.miniPlayer.roomBadgeTapHandler = ^{
+        [weakSelf openActiveListenRoom];
     };
     self.miniPlayer.swipeUpHandler = ^{
         [weakSelf presentNowPlaying];
@@ -796,6 +796,9 @@ shouldBeRequiredToFailByGestureRecognizer:(UIGestureRecognizer *)otherGestureRec
         if (targetTabIndex >= 0 && targetTabIndex < (NSInteger)weakSelf.tabController.viewControllers.count) {
             weakSelf.tabController.selectedIndex = (NSUInteger)targetTabIndex;
         }
+    };
+    vc.returnToRoomHandler = ^{
+        [weakSelf openActiveListenRoom];
     };
     vc.modalPresentationStyle = UIModalPresentationCustom;
     vc.transitioningDelegate = self.nowPlayingTransition;

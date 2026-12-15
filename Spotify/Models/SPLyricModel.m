@@ -14,6 +14,19 @@
 
 @implementation SPLyricDocument
 
++ (BOOL)isMetadataCreditLine:(NSString *)text {
+    if (text.length == 0) return NO;
+    static NSRegularExpression *creditRegex;
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{
+        NSString *pattern = @"^\\s*(作词|作曲|编曲|词|曲|词\\s*Lyricist|曲\\s*Composer|Lyricist|Composer|Producer|Arrangement|Mixing|Mastering|Vocal|制作人|监制|出品|出品人|混音|混音师|母带|母带工程|录音|录音师|录音室|统筹|企划|文案|封面|和声|和声编写|吉他|贝斯|鼓|弦乐|键盘|钢琴|版权|发行|鸣谢|OP|SP)\\s*[:：]";
+        creditRegex = [NSRegularExpression regularExpressionWithPattern:pattern
+                                                                options:NSRegularExpressionCaseInsensitive
+                                                                  error:nil];
+    });
+    return [creditRegex firstMatchInString:text options:0 range:NSMakeRange(0, text.length)] != nil;
+}
+
 + (NSArray<NSDictionary *> *)parsedTimedEntriesFromLRC:(nullable NSString *)rawLRC {
     if (rawLRC.length == 0) return @[];
 
@@ -119,7 +132,13 @@
             [lines addObject:line];
         }
 
-        doc.lines = lines;
+        NSMutableArray<SPLyricLine *> *filtered = [NSMutableArray arrayWithCapacity:lines.count];
+        for (SPLyricLine *line in lines) {
+            if (![self isMetadataCreditLine:line.text]) {
+                [filtered addObject:line];
+            }
+        }
+        doc.lines = (filtered.count > 0) ? filtered : lines;
         doc.hasTranslation = anyTranslation;
         doc.isInstrumental = instrumentalOnly;
         return doc;

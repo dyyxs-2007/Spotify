@@ -454,6 +454,9 @@ export async function registerRoomRoutes(app: FastifyInstance): Promise<void> {
        WHERE id = $6`,
       [track ? JSON.stringify(track) : null, startedAtServerMs, pausedPositionMs, isPlaying, nextVersion, roomId],
     );
+    if (parsed.data.action === 'switch') {
+      await query(`DELETE FROM room_skip_votes WHERE room_id = $1`, [roomId]);
+    }
 
     const full = await fetchFullRoom(roomId);
     if (full) {
@@ -607,5 +610,138 @@ export async function registerRoomRoutes(app: FastifyInstance): Promise<void> {
     const memberIds = await realtimeHub.getActiveRoomMemberIds(roomId);
     realtimeHub.sendToUsers(memberIds, 'room.chat', message);
     return reply.code(201).send({ code: 200, message });
+  });
+
+  // F5: Host transfer
+  app.post('/api/rooms/:id/transfer-host', { preHandler: requireAuth }, async (request, reply) => {
+    const uid = request.authUser!.id;
+    const roomId = String((request.params as { id: string }).id || '');
+    const body = (request.body || {}) as { targetUserId?: string | number };
+    const targetUserId = String(body.targetUserId || '');
+    if (!/^\d+$/.test(roomId) || !/^\d+$/.test(targetUserId) || targetUserId === uid) {
+      return reply.code(400).send({ code: 400, message: '参数无效' });
+    }
+    const roomRes = await query<{ host_id: string }>(`SELECT host_id::text AS host_id FROM rooms WHERE id = $1 AND closed_at IS NULL`, [roomId]);
+    if (!roomRes.rows[0] || roomRes.rows[0].host_id !== uid) {
+      return reply.code(403).send({ code: 403, message: '仅房主可转让房主权限' });
+    }
+    const targetMember = await query(
+      `SELECT 1 FROM room_members WHERE room_id = $1 AND user_id = $2 AND left_at IS NULL`,
+      [roomId, targetUserId],
+    );
+    if (!targetMember.rowCount) {
+      return reply.code(404).send({ code: 404, message: '对方当前不在房间中' });
+    }
+    await withTransaction(async (client) => {
+      await client.query(`UPDATE rooms SET host_id = $1, updated_at = NOW() WHERE id = $2`, [targetUserId, roomId]);
+      await client.query(`UPDATE room_members SET role = 'member' WHERE room_id = $1`, [roomId]);
+      await client.query(`UPDATE room_members SET role = 'host' WHERE room_id = $1 AND user_id = $2`, [roomId, targetUserId]);
+    });
+    const full = await fetchFullRoom(roomId);
+    if (full) {
+      realtimeHub.sendToUsers(
+        full.members.map((m) => m.id),
+        'room.member',
+        {
+          roomId: full.id,
+          action: 'host_transferred',
+          userId: targetUserId,
+          hostId: full.hostId,
+          members: full.members,
+        },
+      );
+    }
+    return reply.send({ code: 200, room: full });
+  });
+
+  // F5: Vote-to-skip (majority automatically advances to next queued track)
+  app.post('/api/rooms/:id/vote-skip', { preHandler: requireAuth }, async (request, reply) => {
+    const uid = request.authUser!.id;
+    const roomId = String((request.params as { id: string }).id || '');
+    if (!/^\d+$/.test(roomId)) {
+      return reply.code(400).send({ code: 400, message: '无效的房间 ID' });
+    }
+    const fullBefore = await fetchFullRoom(roomId);
+    if (!fullBefore || fullBefore.closed) {
+      return reply.code(404).send({ code: 404, message: '房间不存在或已关闭' });
+    }
+    const voter = fullBefore.members.find((m) => m.id === uid);
+    if (!voter) {
+      return reply.code(403).send({ code: 403, message: '请先加入房间' });
+    }
+    const trackId = fullBefore.currentTrack?.id || 'none';
+    await query(
+      `INSERT INTO room_skip_votes (room_id, track_id, user_id) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING`,
+      [roomId, trackId, uid],
+    );
+    const votesRes = await query<{ cnt: string }>(
+      `SELECT COUNT(*)::text AS cnt FROM room_skip_votes WHERE room_id = $1 AND track_id = $2`,
+      [roomId, trackId],
+    );
+    const voteCount = Number(votesRes.rows[0]?.cnt || 0);
+    const required = Math.max(1, Math.ceil(fullBefore.members.length / 2));
+    const passed = voteCount >= required;
+
+    let updatedRoom = fullBefore;
+    if (passed) {
+      await query(`DELETE FROM room_skip_votes WHERE room_id = $1`, [roomId]);
+      const nextItem = fullBefore.queue[0];
+      const nowMs = Date.now();
+      if (nextItem) {
+        await query(`DELETE FROM room_queue WHERE id = $1`, [nextItem.id]);
+        await query(
+          `UPDATE rooms SET current_track = $1, started_at_server_ms = $2, paused_position_ms = 0,
+                            is_playing = TRUE, version = version + 1, updated_at = NOW()
+           WHERE id = $3`,
+          [JSON.stringify(nextItem.track), nowMs + SWITCH_PREBUFFER_LEAD_MS, roomId],
+        );
+      } else {
+        await query(
+          `UPDATE rooms SET is_playing = FALSE, started_at_server_ms = NULL, version = version + 1, updated_at = NOW()
+           WHERE id = $1`,
+          [roomId],
+        );
+      }
+      updatedRoom = (await fetchFullRoom(roomId)) || fullBefore;
+      realtimeHub.sendToUsers(
+        updatedRoom.members.map((m) => m.id),
+        'room.state',
+        {
+          roomId: updatedRoom.id,
+          actorId: uid,
+          action: nextItem ? 'switch' : 'pause',
+          currentTrack: updatedRoom.currentTrack,
+          startedAtServerMs: updatedRoom.startedAtServerMs,
+          pausedPositionMs: updatedRoom.pausedPositionMs,
+          computedPositionMs: updatedRoom.computedPositionMs,
+          isPlaying: updatedRoom.isPlaying,
+          version: updatedRoom.version,
+          serverTimeMs: updatedRoom.serverTimeMs,
+        },
+      );
+      if (nextItem) {
+        realtimeHub.sendToUsers(
+          updatedRoom.members.map((m) => m.id),
+          'room.queue',
+          { roomId: updatedRoom.id, queue: updatedRoom.queue },
+        );
+      }
+    }
+
+    realtimeHub.sendToUsers(
+      updatedRoom.members.map((m) => m.id),
+      'room.vote_skip',
+      {
+        roomId: updatedRoom.id,
+        trackId,
+        count: voteCount,
+        required,
+        passed,
+        voterId: uid,
+        voterNickname: voter.nickname || voter.username,
+      },
+    );
+
+    return reply.send({ code: 200, count: voteCount, required, passed, room: updatedRoom });
   });
 }

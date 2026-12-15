@@ -16,6 +16,8 @@ FOUNDATION_EXPORT NSNotificationName const SPSocialMessageDidReceiveNotification
 FOUNDATION_EXPORT NSNotificationName const SPSocialRoomDidUpdateNotification;
 FOUNDATION_EXPORT NSNotificationName const SPSocialRoomChatDidReceiveNotification;
 FOUNDATION_EXPORT NSNotificationName const SPSocialTypingDidUpdateNotification;
+FOUNDATION_EXPORT NSNotificationName const SPSocialRoomReactionDidReceiveNotification;
+FOUNDATION_EXPORT NSNotificationName const SPSocialMessageDidRecallNotification;
 
 @interface SPSocialManager : NSObject
 
@@ -91,6 +93,11 @@ FOUNDATION_EXPORT NSNotificationName const SPSocialTypingDidUpdateNotification;
 - (void)roomSeekToSeconds:(NSTimeInterval)seconds completion:(void (^ _Nullable)(NSError *_Nullable error))completion;
 - (void)roomAddTrackToQueue:(SPTrack *)track completion:(void (^ _Nullable)(NSError *_Nullable error))completion;
 - (void)roomSendChatText:(NSString *)text completion:(void (^ _Nullable)(NSError *_Nullable error))completion;
+- (void)roomSendReactionEmoji:(NSString *)emoji;
+- (void)roomVoteSkipWithCompletion:(void (^ _Nullable)(NSInteger count, NSInteger required, BOOL passed, NSError *_Nullable error))completion;
+- (void)roomTransferHostToUserId:(NSString *)targetUserId completion:(void (^ _Nullable)(NSError *_Nullable error))completion;
+/// 缓存并上报 APNs 设备推送令牌（登录态有效时自动同步到云端）
+- (void)registerDevicePushTokenHex:(NSString *)hexToken;
 
 /// 计算房间当前理论播放位置（秒，基于服务器时钟偏移）
 - (NSTimeInterval)expectedActiveRoomPositionSeconds;
