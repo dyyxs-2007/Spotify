@@ -93,7 +93,7 @@
 
     UILabel *hintLabel = [UILabel new];
     hintLabel.text = @"双指缩放 · 拖动调整显示区域";
-    hintLabel.font = [SPTheme fontOfSize:12.5 weight:UIFontWeightMedium];
+    hintLabel.font = [SPTheme fontOfSize:12 weight:UIFontWeightMedium];
     hintLabel.textColor = [UIColor colorWithWhite:1.0 alpha:0.65];
     hintLabel.textAlignment = NSTextAlignmentCenter;
     [self.view addSubview:hintLabel];
@@ -119,7 +119,7 @@
     confirmBtn.layer.cornerCurve = kCACornerCurveContinuous;
     [confirmBtn setTitle:@"使用照片" forState:UIControlStateNormal];
     [confirmBtn setTitleColor:[UIColor sp_colorWithHex:0x0B0B0C] forState:UIControlStateNormal];
-    confirmBtn.titleLabel.font = [SPTheme fontOfSize:14.5 weight:UIFontWeightBold];
+    confirmBtn.titleLabel.font = [SPTheme fontOfSize:15 weight:UIFontWeightBold];
     [confirmBtn addTarget:self action:@selector(confirmTapped) forControlEvents:UIControlEventTouchUpInside];
     [bottomBar addSubview:confirmBtn];
 

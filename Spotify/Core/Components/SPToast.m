@@ -19,7 +19,7 @@ static CGFloat sCurrentKeyboardOverlap = 0.0;
         sCurrentToast = nil;
     }
     toast.userInteractionEnabled = NO;
-    [UIView animateWithDuration:0.18
+    [UIView animateWithDuration:SPMotionQuick
                           delay:0
                         options:UIViewAnimationOptionBeginFromCurrentState | UIViewAnimationOptionCurveEaseOut | UIViewAnimationOptionAllowUserInteraction
                      animations:^{
@@ -71,7 +71,7 @@ static CGFloat sCurrentKeyboardOverlap = 0.0;
 }
 
 + (void)showMessage:(NSString *)message {
-    [self showMessage:message duration:2.2 position:SPToastPositionAuto];
+    [self showMessage:message duration:2.0 position:SPToastPositionAuto];
 }
 
 + (void)showMessage:(NSString *)message
@@ -93,23 +93,19 @@ static CGFloat sCurrentKeyboardOverlap = 0.0;
     sCurrentToastToken += 1;
     NSUInteger token = sCurrentToastToken;
 
-    BOOL showAtTop = (position == SPToastPositionTop)
-        || (position == SPToastPositionAuto && sCurrentKeyboardOverlap > 60.0);
+    // 默认统一展示在顶部安全区下方胶囊位，绝不遮挡底部迷你播放器、聊天输入框或键盘
+    BOOL showAtTop = (position != SPToastPositionBottom);
 
     UIView *toast = [UIView new];
     toast.backgroundColor = SPTheme.toastBackgroundColor;
-    toast.layer.cornerRadius = 14;
+    toast.layer.cornerRadius = SPRadiusLG;
     toast.layer.cornerCurve = kCACornerCurveContinuous;
     toast.layer.borderWidth = 1.0 / UIScreen.mainScreen.scale;
-    toast.layer.borderColor = [[UIColor colorWithDynamicProvider:^UIColor *(UITraitCollection *tc) {
-        return (tc.userInterfaceStyle == UIUserInterfaceStyleLight)
-            ? [UIColor colorWithWhite:1.0 alpha:0.12]
-            : [UIColor colorWithWhite:0.0 alpha:0.10];
-    }] resolvedColorWithTraitCollection:window.traitCollection].CGColor;
+    toast.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.12].CGColor;
     toast.layer.shadowColor = UIColor.blackColor.CGColor;
-    toast.layer.shadowOpacity = (window.traitCollection.userInterfaceStyle == UIUserInterfaceStyleLight) ? 0.22 : 0.34;
-    toast.layer.shadowRadius = 14;
-    toast.layer.shadowOffset = CGSizeMake(0, 4);
+    toast.layer.shadowOpacity = (window.traitCollection.userInterfaceStyle == UIUserInterfaceStyleLight) ? 0.18 : 0.36;
+    toast.layer.shadowRadius = 16;
+    toast.layer.shadowOffset = CGSizeMake(0, 6);
 
     UITapGestureRecognizer *dismissTap = [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(handleToastDismissGesture:)];
     [toast addGestureRecognizer:dismissTap];
@@ -122,8 +118,8 @@ static CGFloat sCurrentKeyboardOverlap = 0.0;
     UILabel *label = [UILabel new];
     label.text = message;
     label.textColor = SPTheme.toastTextColor;
-    label.font = [SPTheme fontOfSize:13.5 weight:UIFontWeightSemibold];
-    label.numberOfLines = 3;
+    label.font = [SPTheme fontOfSize:13 weight:UIFontWeightSemibold];
+    label.numberOfLines = 2;
     label.textAlignment = NSTextAlignmentCenter;
     label.lineBreakStrategy = NSLineBreakStrategyStandard;
     [toast addSubview:label];
@@ -131,15 +127,14 @@ static CGFloat sCurrentKeyboardOverlap = 0.0;
     sCurrentToast = toast;
 
     [label mas_makeConstraints:^(MASConstraintMaker *make) {
-        make.edges.mas_equalTo(UIEdgeInsetsMake(10, 14, 10, 14));
+        make.edges.mas_equalTo(UIEdgeInsetsMake(9, 16, 9, 16));
     }];
     [toast mas_makeConstraints:^(MASConstraintMaker *make) {
         make.centerX.equalTo(window);
         if (showAtTop) {
-            // 下移至 48pt 自定义导航栏下方，避免遮挡返回按钮与页面标题，点击或上滑可提前收起
             make.left.greaterThanOrEqualTo(window).offset(20);
             make.right.lessThanOrEqualTo(window).offset(-20);
-            make.top.equalTo(window.mas_safeAreaLayoutGuideTop).offset(52);
+            make.top.equalTo(window.mas_safeAreaLayoutGuideTop).offset(8);
         } else {
             make.left.greaterThanOrEqualTo(window).offset(20);
             make.right.lessThanOrEqualTo(window).offset(-20);
@@ -149,15 +144,17 @@ static CGFloat sCurrentKeyboardOverlap = 0.0;
     [UIView performWithoutAnimation:^{
         [window layoutIfNeeded];
     }];
-    toast.layer.shadowPath = [UIBezierPath bezierPathWithRoundedRect:toast.bounds cornerRadius:14].CGPath;
+    CGFloat pillRadius = MIN(CGRectGetHeight(toast.bounds) * 0.5, SPRadiusLG);
+    toast.layer.cornerRadius = pillRadius;
+    toast.layer.shadowPath = [UIBezierPath bezierPathWithRoundedRect:toast.bounds cornerRadius:pillRadius].CGPath;
 
     BOOL reduceMotion = UIAccessibilityIsReduceMotionEnabled();
     CGFloat entryOffsetY = (reduceMotion ? 0.0 : (showAtTop ? -14.0 : 12.0));
     toast.alpha = 0;
     toast.transform = reduceMotion ? CGAffineTransformIdentity : CGAffineTransformMakeTranslation(0, entryOffsetY);
-    [UIView animateWithDuration:reduceMotion ? 0.16 : 0.28
+    [UIView animateWithDuration:reduceMotion ? SPMotionQuick : SPMotionStandard
                           delay:0
-         usingSpringWithDamping:reduceMotion ? 1.0 : 0.86
+         usingSpringWithDamping:reduceMotion ? 1.0 : 0.88
           initialSpringVelocity:0
                         options:UIViewAnimationOptionCurveEaseOut | UIViewAnimationOptionAllowUserInteraction
                      animations:^{

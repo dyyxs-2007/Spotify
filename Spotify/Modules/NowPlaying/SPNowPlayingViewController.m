@@ -247,7 +247,7 @@
 - (void)viewDidLoad {
     [super viewDidLoad];
     self.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
-    self.view.backgroundColor = [UIColor sp_colorWithHex:0x121214];
+    self.view.backgroundColor = SPTheme.surfaceDarkColor;
     [self setupViews];
     [self setupGestures];
     [[SPPlayerService shared] addObserver:self];
@@ -353,7 +353,8 @@
 
 - (void)setupViews {
     _backgroundGradient = [SPGradientView new];
-    _backgroundGradient.colors = @[[UIColor sp_colorWithHex:0x28282D], [UIColor sp_colorWithHex:0x121214]];
+    _backgroundGradient.colors = @[SPTheme.playerDefaultThemeColor, SPTheme.surfaceDarkColor];
+    _backgroundGradient.locations = @[@0.0, @0.35, @0.72, @1.0];
     [self.view addSubview:_backgroundGradient];
 
     // 顶部提示可下拉的精致手势条（Grabber）
@@ -678,7 +679,7 @@
 
     // 暗夜磨砂唱片卡
     UIView *discOuter = [UIView new];
-    discOuter.backgroundColor = [UIColor sp_colorWithHex:0x1C1D24];
+    discOuter.backgroundColor = SPTheme.elevatedColor;
     discOuter.layer.cornerRadius = 28;
     discOuter.layer.cornerCurve = kCACornerCurveContinuous;
     discOuter.layer.borderWidth = 1.0 / UIScreen.mainScreen.scale;
@@ -712,7 +713,7 @@
 
     UILabel *subLabel = [UILabel new];
     subLabel.text = @"首次进入、退出登录或切换账号后已自动静音待机\n从首页或我的音乐库挑选一首歌，随时开始畅听";
-    subLabel.font = [SPTheme fontOfSize:13.5 weight:UIFontWeightRegular];
+    subLabel.font = [SPTheme fontOfSize:13 weight:UIFontWeightRegular];
     subLabel.textColor = [UIColor colorWithWhite:1.0 alpha:0.62];
     subLabel.textAlignment = NSTextAlignmentCenter;
     subLabel.numberOfLines = 0;
@@ -724,7 +725,7 @@
     homeBtn.layer.cornerRadius = 24;
     homeBtn.layer.cornerCurve = kCACornerCurveContinuous;
     [homeBtn setTitle:@"去首页发现音乐" forState:UIControlStateNormal];
-    [homeBtn setTitleColor:[UIColor sp_colorWithHex:0x0B0B0C] forState:UIControlStateNormal];
+    [homeBtn setTitleColor:SPTheme.onAccentColor forState:UIControlStateNormal];
     homeBtn.titleLabel.font = [SPTheme fontOfSize:15 weight:UIFontWeightBold];
     [homeBtn addTarget:self action:@selector(emptyDiscoverTapped) forControlEvents:UIControlEventTouchUpInside];
     [centerBox addSubview:homeBtn];
@@ -902,20 +903,27 @@ shouldBeRequiredToFailByGestureRecognizer:(UIGestureRecognizer *)otherGestureRec
 #pragma mark - Reload & Theme Morphing
 
 - (UIColor *)initialThemeColorForTrack:(nullable SPTrack *)track {
-    if (!track) return [UIColor sp_colorWithHex:0x28282D];
+    if (!track) return SPTheme.playerDefaultThemeColor;
     NSString *cacheKey = track.coverURL.length ? track.coverURL : track.identifier;
     UIColor *cached = [UIImage sp_cachedDominantColorForKey:cacheKey];
     if (cached) return cached;
     if (track.themeColor) return [track.themeColor sp_clampedForDarkBackground];
-    return [UIColor sp_colorWithHex:0x28282D];
+    return SPTheme.playerDefaultThemeColor;
 }
 
 - (void)applyGradientWithTopColor:(UIColor *)topColor animated:(BOOL)animated {
-    UIColor *darkCanvas = [UIColor sp_colorWithHex:0x121214];
-    [self.backgroundGradient setColors:@[topColor, [topColor sp_darkenedBy:0.55], darkCanvas] animated:animated];
-    UIColor *edgeTint = [topColor sp_darkenedBy:0.08];
+    UIColor *richTop = [topColor sp_clampedForDarkBackground];
+    UIColor *darkCanvas = SPTheme.surfaceDarkColor;
+    self.backgroundGradient.locations = @[@0.0, @0.36, @0.72, @1.0];
+    [self.backgroundGradient setColors:@[
+        richTop,
+        [richTop sp_darkenedBy:0.32],
+        [richTop sp_darkenedBy:0.68],
+        darkCanvas
+    ] animated:animated];
+    UIColor *edgeTint = [richTop sp_darkenedBy:0.08];
     [self.scrollTopFadeView setColors:@[[edgeTint colorWithAlphaComponent:0.95], [edgeTint colorWithAlphaComponent:0.0]] animated:animated];
-    [self.lyricsCardView applyThemeColor:topColor animated:animated];
+    [self.lyricsCardView applyThemeColor:richTop animated:animated];
 }
 
 - (void)reloadAllAnimated:(BOOL)animated {
@@ -966,9 +974,10 @@ shouldBeRequiredToFailByGestureRecognizer:(UIGestureRecognizer *)otherGestureRec
         self.moreButton.hidden = YES;
         self.mainScrollView.hidden = YES;
         self.emptyStateView.hidden = NO;
-        UIColor *idleTop = [UIColor sp_colorWithHex:0x1E222B];
-        UIColor *idleDark = [UIColor sp_colorWithHex:0x121214];
-        [self.backgroundGradient setColors:@[idleTop, [UIColor sp_colorWithHex:0x15171C], idleDark] animated:animated];
+        UIColor *idleTop = SPTheme.playerIdleTopColor;
+        UIColor *idleDark = SPTheme.surfaceDarkColor;
+        self.backgroundGradient.locations = @[@0.0, @0.45, @1.0];
+        [self.backgroundGradient setColors:@[idleTop, SPTheme.playerIdleMidColor, idleDark] animated:animated];
         [self.centerCard configureWithTrack:nil dominantColorCompletion:nil];
         [self.lyricsCardView configureWithDocument:nil];
         return;
@@ -1127,15 +1136,16 @@ shouldBeRequiredToFailByGestureRecognizer:(UIGestureRecognizer *)otherGestureRec
     if (!(scrollView.isDragging || scrollView.isDecelerating)) return;
 
     CGFloat delta = (scrollView.contentOffset.x - self.lastPagerWidth) / self.lastPagerWidth;
-    UIColor *base = self.currentThemeColor ?: [UIColor sp_colorWithHex:0x28282D];
+    UIColor *base = self.currentThemeColor ?: SPTheme.playerDefaultThemeColor;
     UIColor *morphed = base;
     if (delta > 0 && self.nextThemeColor) {
         morphed = [base sp_interpolatedToColor:self.nextThemeColor fraction:delta];
     } else if (delta < 0 && self.prevThemeColor) {
         morphed = [base sp_interpolatedToColor:self.prevThemeColor fraction:-delta];
     }
-    UIColor *darkCanvas = [UIColor sp_colorWithHex:0x121214];
-    self.backgroundGradient.colors = @[morphed, [morphed sp_darkenedBy:0.55], darkCanvas];
+    UIColor *darkCanvas = SPTheme.surfaceDarkColor;
+    self.backgroundGradient.locations = @[@0.0, @0.36, @0.72, @1.0];
+    self.backgroundGradient.colors = @[morphed, [morphed sp_darkenedBy:0.32], [morphed sp_darkenedBy:0.68], darkCanvas];
 }
 
 - (void)scrollViewDidEndDecelerating:(UIScrollView *)scrollView {

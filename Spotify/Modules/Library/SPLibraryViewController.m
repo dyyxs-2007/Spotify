@@ -53,7 +53,7 @@
         actionConfig.baseForegroundColor = SPTheme.textPrimaryColor;
         actionConfig.titleTextAttributesTransformer = ^NSDictionary<NSAttributedStringKey, id> *(NSDictionary<NSAttributedStringKey, id> *incoming) {
             NSMutableDictionary *attrs = [incoming mutableCopy];
-            attrs[NSFontAttributeName] = [SPTheme fontOfSize:12.5 weight:UIFontWeightSemibold];
+            attrs[NSFontAttributeName] = [SPTheme fontOfSize:12 weight:UIFontWeightSemibold];
             return attrs;
         };
         _actionButton = [SPScaleButton buttonWithType:UIButtonTypeCustom];
@@ -367,14 +367,11 @@
 #pragma mark - Actions
 
 - (void)updateChipStyles {
-    UIColor *selectedTextColor = [UIColor colorWithDynamicProvider:^UIColor *(UITraitCollection *traitCollection) {
-        return (traitCollection.userInterfaceStyle == UIUserInterfaceStyleLight) ? UIColor.whiteColor : UIColor.blackColor;
-    }];
     for (UIButton *btn in self.chipButtons) {
         BOOL selected = (btn.tag == self.selectedFilterIndex);
         UIButtonConfiguration *config = [btn.configuration copy];
-        config.baseBackgroundColor = selected ? SPTheme.accentColor : SPTheme.highlightColor;
-        config.baseForegroundColor = selected ? selectedTextColor : SPTheme.textPrimaryColor;
+        config.baseBackgroundColor = selected ? SPTheme.selectedChipBackgroundColor : SPTheme.highlightColor;
+        config.baseForegroundColor = selected ? SPTheme.selectedChipTextColor : SPTheme.textPrimaryColor;
         btn.configuration = config;
     }
 }
@@ -459,18 +456,15 @@
     SPLibrarySectionHeaderView *header = [collectionView dequeueReusableSupplementaryViewOfKind:kind
                                                                             withReuseIdentifier:[SPLibrarySectionHeaderView reuseId]
                                                                                    forIndexPath:indexPath];
-    __weak typeof(self) weakSelf = self;
     if (indexPath.section == 0) {
-        NSString *sub = [NSString stringWithFormat:@"已点赞歌曲 · 自建歌单 · 关注艺人 (%lu)",
-                         (unsigned long)self.personalItems.count];
+        NSString *sub = [NSString stringWithFormat:@"%lu 项收藏与自建", (unsigned long)self.personalItems.count];
         [header configureWithTitle:@"我的音乐"
                           subtitle:sub
-                       actionTitle:@"新建歌单"
-                     actionHandler:^{ [weakSelf addTapped]; }];
+                       actionTitle:nil
+                     actionHandler:nil];
     } else {
-        NSString *sub = [NSString stringWithFormat:@"为你挑选的精选歌单、新碟与艺人 (%lu)",
-                         (unsigned long)self.recommendedItems.count];
-        [header configureWithTitle:@"网易云精选推荐"
+        NSString *sub = [NSString stringWithFormat:@"%lu 项", (unsigned long)self.recommendedItems.count];
+        [header configureWithTitle:@"精选推荐"
                           subtitle:sub
                        actionTitle:nil
                      actionHandler:nil];

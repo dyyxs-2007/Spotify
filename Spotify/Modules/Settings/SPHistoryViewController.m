@@ -53,13 +53,13 @@
 
     UILabel *titleLabel = [UILabel new];
     titleLabel.text = @"最近收听";
-    titleLabel.font = [SPTheme fontOfSize:17 weight:UIFontWeightBold];
+    titleLabel.font = [SPTheme fontOfSize:16 weight:UIFontWeightBold];
     titleLabel.textColor = SPTheme.textPrimaryColor;
     [_navBar addSubview:titleLabel];
 
     _clearButton = [SPScaleButton buttonWithType:UIButtonTypeSystem];
     [_clearButton setTitle:@"清空" forState:UIControlStateNormal];
-    _clearButton.titleLabel.font = [SPTheme fontOfSize:14 weight:UIFontWeightMedium];
+    _clearButton.titleLabel.font = [SPTheme fontOfSize:15 weight:UIFontWeightMedium];
     _clearButton.tintColor = SPTheme.textSecondaryColor;
     [_clearButton addTarget:self action:@selector(clearTapped) forControlEvents:UIControlEventTouchUpInside];
     [_navBar addSubview:_clearButton];
@@ -86,7 +86,7 @@
     emptyIcon.tintColor = SPTheme.textTertiaryColor;
     UILabel *emptyLabel = [UILabel new];
     emptyLabel.text = @"还没有播放记录\n点击任意歌曲即可在此记录收听足迹";
-    emptyLabel.font = [SPTheme fontOfSize:14 weight:UIFontWeightRegular];
+    emptyLabel.font = [SPTheme fontOfSize:15 weight:UIFontWeightRegular];
     emptyLabel.textColor = SPTheme.textSecondaryColor;
     emptyLabel.textAlignment = NSTextAlignmentCenter;
     emptyLabel.numberOfLines = 0;

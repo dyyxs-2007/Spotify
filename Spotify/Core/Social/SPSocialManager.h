@@ -49,6 +49,7 @@ FOUNDATION_EXPORT NSNotificationName const SPSocialTypingDidUpdateNotification;
 - (void)syncWithCurrentAuthUser;
 - (void)refreshAllSocialData;
 - (void)refreshProfileAndCounts:(void (^ _Nullable)(SPSocialUser *_Nullable me))completion;
+- (void)applyUpdatedSelfProfile:(SPSocialUser *)profile;
 - (void)refreshFriendsAndActivity:(void (^ _Nullable)(void))completion;
 - (void)refreshConversations:(void (^ _Nullable)(void))completion;
 

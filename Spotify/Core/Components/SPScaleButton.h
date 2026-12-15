@@ -9,7 +9,19 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
+/// 全局统一的 4 种按钮语义样式
+typedef NS_ENUM(NSInteger, SPButtonStyle) {
+    SPButtonStylePrimary = 0,   ///< 品牌绿实心（仅限主播放 / 关键主 CTA）
+    SPButtonStyleSecondary,     ///< 主文字实心（深色白底黑字 / 浅色黑底白字）
+    SPButtonStyleOutline,       ///< 透明底 + 1px 描边
+    SPButtonStyleText,          ///< 纯文字无边框
+};
+
 @interface SPScaleButton : UIButton
+
+/// 按全局 4 级按钮规范快速创建按钮
++ (instancetype)buttonWithStyle:(SPButtonStyle)style title:(nullable NSString *)title;
+- (void)applyButtonStyle:(SPButtonStyle)style;
 
 /// 禁用按下缩放动画（默认 NO）
 @property (nonatomic, assign) BOOL isStatic;

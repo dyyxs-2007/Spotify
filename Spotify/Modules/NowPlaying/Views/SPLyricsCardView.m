@@ -29,7 +29,7 @@
         _lyricLabel.numberOfLines = 0;
         _lyricLabel.lineBreakStrategy = NSLineBreakStrategyStandard;
         // 固定使用高亮最大字号以确保 AutoLayout 行高始终完整预留，避免切行变大时截断长歌词
-        _lyricLabel.font = [SPTheme fontOfSize:18.5 weight:UIFontWeightBold];
+        _lyricLabel.font = [SPTheme fontOfSize:18 weight:UIFontWeightBold];
 
         _translationLabel = [UILabel new];
         _translationLabel.numberOfLines = 0;
@@ -158,8 +158,8 @@
 }
 
 - (void)setupViews {
-    self.backgroundColor = [UIColor sp_colorWithHex:0x23262E];
-    self.layer.cornerRadius = 18;
+    self.backgroundColor = SPTheme.surfaceMediaDarkColor;
+    self.layer.cornerRadius = SPRadiusMD;
     self.layer.cornerCurve = kCACornerCurveContinuous;
     self.layer.borderWidth = 1.0 / UIScreen.mainScreen.scale;
     self.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.12].CGColor;
@@ -340,9 +340,9 @@
 }
 
 - (void)applyThemeColor:(nullable UIColor *)color animated:(BOOL)animated {
-    UIColor *base = color ? [[color sp_clampedForDarkBackground] sp_darkenedBy:0.28] : [UIColor sp_colorWithHex:0x23262E];
+    UIColor *base = color ? [[color sp_clampedForDarkBackground] sp_darkenedBy:0.28] : SPTheme.surfaceMediaDarkColor;
     if (animated && !UIAccessibilityIsReduceMotionEnabled()) {
-        [UIView animateWithDuration:0.35 animations:^{
+        [UIView animateWithDuration:SPMotionEmphasis animations:^{
             self.backgroundColor = base;
         }];
     } else {
@@ -354,7 +354,7 @@
 
 - (void)updateTranslationButtonAppearance {
     UIButtonConfiguration *cfg = [self.translationButton.configuration copy];
-    cfg.baseForegroundColor = self.showTranslation ? [UIColor sp_colorWithHex:0x111214] : [UIColor colorWithWhite:1.0 alpha:0.85];
+    cfg.baseForegroundColor = self.showTranslation ? SPTheme.onLightSurfaceColor : [UIColor colorWithWhite:1.0 alpha:0.85];
     self.translationButton.configuration = cfg;
     self.translationButton.backgroundColor = self.showTranslation
         ? [UIColor colorWithWhite:1.0 alpha:0.92]

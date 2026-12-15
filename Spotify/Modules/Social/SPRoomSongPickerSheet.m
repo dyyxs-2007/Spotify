@@ -43,12 +43,12 @@
         [self.contentView addSubview:_coverView];
 
         _titleLabel = [UILabel new];
-        _titleLabel.font = [SPTheme fontOfSize:14.5 weight:UIFontWeightSemibold];
+        _titleLabel.font = [SPTheme fontOfSize:15 weight:UIFontWeightSemibold];
         _titleLabel.textColor = SPTheme.textPrimaryColor;
         [self.contentView addSubview:_titleLabel];
 
         _artistLabel = [UILabel new];
-        _artistLabel.font = [SPTheme fontOfSize:12.5 weight:UIFontWeightRegular];
+        _artistLabel.font = [SPTheme fontOfSize:12 weight:UIFontWeightRegular];
         _artistLabel.textColor = SPTheme.textSecondaryColor;
         [self.contentView addSubview:_artistLabel];
 
@@ -196,7 +196,7 @@
 
     UIView *searchBox = [UIView new];
     searchBox.backgroundColor = SPTheme.elevatedColor;
-    searchBox.layer.cornerRadius = 14.0;
+    searchBox.layer.cornerRadius = SPRadiusSM;
     searchBox.layer.cornerCurve = kCACornerCurveContinuous;
     searchBox.layer.borderWidth = 1.0 / UIScreen.mainScreen.scale;
     searchBox.layer.borderColor = [SPTheme.separatorColor resolvedColorWithTraitCollection:[SPTheme resolvedTraitCollectionForView:self.view]].CGColor;
@@ -230,7 +230,7 @@
     [searchBox addSubview:_clearBtn];
 
     _sectionCaption = [UILabel new];
-    _sectionCaption.font = [SPTheme fontOfSize:12.5 weight:UIFontWeightSemibold];
+    _sectionCaption.font = [SPTheme fontOfSize:12 weight:UIFontWeightSemibold];
     _sectionCaption.textColor = SPTheme.textSecondaryColor;
     [self.view addSubview:_sectionCaption];
 
@@ -246,7 +246,7 @@
     [self.view addSubview:_tableView];
 
     _emptyLabel = [UILabel new];
-    _emptyLabel.font = [SPTheme fontOfSize:13.5 weight:UIFontWeightMedium];
+    _emptyLabel.font = [SPTheme fontOfSize:13 weight:UIFontWeightMedium];
     _emptyLabel.textColor = SPTheme.textSecondaryColor;
     _emptyLabel.textAlignment = NSTextAlignmentCenter;
     _emptyLabel.numberOfLines = 0;

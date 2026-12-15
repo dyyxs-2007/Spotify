@@ -7,9 +7,59 @@
 
 @interface SPScaleButton ()
 @property (nonatomic, copy, nullable) NSString *currentSymbolName;
+@property (nonatomic, assign) BOOL hasAppliedButtonStyle;
+@property (nonatomic, assign) SPButtonStyle appliedButtonStyle;
 @end
 
 @implementation SPScaleButton
+
++ (instancetype)buttonWithStyle:(SPButtonStyle)style title:(nullable NSString *)title {
+    SPScaleButton *btn = [self buttonWithType:UIButtonTypeCustom];
+    if (title) [btn setTitle:title forState:UIControlStateNormal];
+    btn.titleLabel.font = SPTheme.headlineFont;
+    btn.layer.cornerCurve = kCACornerCurveContinuous;
+    [btn applyButtonStyle:style];
+    return btn;
+}
+
+- (void)applyButtonStyle:(SPButtonStyle)style {
+    self.hasAppliedButtonStyle = YES;
+    self.appliedButtonStyle = style;
+    UITraitCollection *tc = [SPTheme resolvedTraitCollectionForView:self];
+    switch (style) {
+        case SPButtonStylePrimary:
+            self.backgroundColor = SPTheme.accentColor;
+            [self setTitleColor:SPTheme.onAccentColor forState:UIControlStateNormal];
+            self.layer.borderWidth = 0;
+            self.layer.borderColor = nil;
+            break;
+        case SPButtonStyleSecondary:
+            self.backgroundColor = SPTheme.selectedChipBackgroundColor;
+            [self setTitleColor:SPTheme.selectedChipTextColor forState:UIControlStateNormal];
+            self.layer.borderWidth = 0;
+            self.layer.borderColor = nil;
+            break;
+        case SPButtonStyleOutline:
+            self.backgroundColor = UIColor.clearColor;
+            [self setTitleColor:SPTheme.textPrimaryColor forState:UIControlStateNormal];
+            self.layer.borderWidth = 1.0;
+            self.layer.borderColor = [[SPTheme.textPrimaryColor colorWithAlphaComponent:0.24] resolvedColorWithTraitCollection:tc].CGColor;
+            break;
+        case SPButtonStyleText:
+            self.backgroundColor = UIColor.clearColor;
+            [self setTitleColor:SPTheme.textSecondaryColor forState:UIControlStateNormal];
+            self.layer.borderWidth = 0;
+            self.layer.borderColor = nil;
+            break;
+    }
+}
+
+- (void)traitCollectionDidChange:(UITraitCollection *)previousTraitCollection {
+    [super traitCollectionDidChange:previousTraitCollection];
+    if (self.hasAppliedButtonStyle && [self.traitCollection hasDifferentColorAppearanceComparedToTraitCollection:previousTraitCollection]) {
+        [self applyButtonStyle:self.appliedButtonStyle];
+    }
+}
 
 - (BOOL)pointInside:(CGPoint)point withEvent:(UIEvent *)event {
     CGFloat minSize = 44.0;
@@ -39,7 +89,7 @@
     if (self.isStatic || UIAccessibilityIsReduceMotionEnabled()) return;
 
     CGAffineTransform target = highlighted ? CGAffineTransformMakeScale(0.96, 0.96) : CGAffineTransformIdentity;
-    [UIView animateWithDuration:0.15
+    [UIView animateWithDuration:SPMotionQuick
                           delay:0
                         options:UIViewAnimationOptionBeginFromCurrentState | UIViewAnimationOptionAllowUserInteraction | UIViewAnimationOptionCurveEaseOut
                      animations:^{
@@ -75,7 +125,7 @@
     self.imageView.alpha = 0;
     self.imageView.transform = CGAffineTransformMakeScale(0.25, 0.25);
 
-    [UIView animateWithDuration:0.28
+    [UIView animateWithDuration:SPMotionStandard
                           delay:0
          usingSpringWithDamping:1.0
           initialSpringVelocity:0

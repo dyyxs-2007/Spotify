@@ -27,7 +27,7 @@
 - (void)viewDidLoad {
     [super viewDidLoad];
     self.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
-    self.view.backgroundColor = [UIColor sp_colorWithHex:0x121214];
+    self.view.backgroundColor = SPTheme.surfaceDarkColor;
     [self setupViews];
     [[SPPlayerService shared] addObserver:self];
     [self updateEmptyState];
@@ -40,7 +40,7 @@
 
     UILabel *titleLabel = [UILabel new];
     titleLabel.text = @"播放队列";
-    titleLabel.font = [SPTheme fontOfSize:17 weight:UIFontWeightBold];
+    titleLabel.font = [SPTheme fontOfSize:16 weight:UIFontWeightBold];
     titleLabel.textColor = SPTheme.textPrimaryColor;
     [_navBar addSubview:titleLabel];
 
@@ -71,7 +71,7 @@
     emptyIcon.tintColor = SPTheme.textTertiaryColor;
     UILabel *emptyLabel = [UILabel new];
     emptyLabel.text = @"播放队列为空\n去首页或音乐库挑选喜欢的歌曲开始播放";
-    emptyLabel.font = [SPTheme fontOfSize:14 weight:UIFontWeightRegular];
+    emptyLabel.font = [SPTheme fontOfSize:15 weight:UIFontWeightRegular];
     emptyLabel.textColor = SPTheme.textSecondaryColor;
     emptyLabel.textAlignment = NSTextAlignmentCenter;
     emptyLabel.numberOfLines = 0;

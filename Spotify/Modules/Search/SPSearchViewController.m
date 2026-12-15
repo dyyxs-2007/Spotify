@@ -102,24 +102,24 @@
 
     _searchContainer = [UIView new];
     _searchContainer.backgroundColor = UIColor.whiteColor;
-    _searchContainer.layer.cornerRadius = 8;
+    _searchContainer.layer.cornerRadius = SPRadiusSM;
     _searchContainer.layer.cornerCurve = kCACornerCurveContinuous;
     [self updateSearchBarAppearance];
     [self.view addSubview:_searchContainer];
 
     UIImageView *searchIcon = [[UIImageView alloc] initWithImage:[SPTheme symbol:@"magnifyingglass" size:18 weight:UIImageSymbolWeightMedium]];
-    searchIcon.tintColor = [UIColor sp_colorWithHex:0x121212];
+    searchIcon.tintColor = SPTheme.onLightSurfaceColor;
     [_searchContainer addSubview:searchIcon];
 
     _searchField = [UITextField new];
-    _searchField.textColor = [UIColor sp_colorWithHex:0x121212];
-    _searchField.tintColor = [UIColor sp_colorWithHex:0x121212];
+    _searchField.textColor = SPTheme.onLightSurfaceColor;
+    _searchField.tintColor = SPTheme.onLightSurfaceColor;
     _searchField.font = [SPTheme fontOfSize:15 weight:UIFontWeightMedium];
     _searchField.returnKeyType = UIReturnKeySearch;
     _searchField.delegate = self;
     _searchField.attributedPlaceholder = [[NSAttributedString alloc] initWithString:@"你想听什么？"
                                                                        attributes:@{
-        NSForegroundColorAttributeName: [UIColor sp_colorWithHex:0x535353],
+        NSForegroundColorAttributeName: SPTheme.mutedOnLightSurfaceColor,
         NSFontAttributeName: [SPTheme fontOfSize:15 weight:UIFontWeightMedium],
     }];
     [_searchField addTarget:self action:@selector(textDidChange:) forControlEvents:UIControlEventEditingChanged];
@@ -127,13 +127,13 @@
 
     _clearButton = [SPScaleButton buttonWithType:UIButtonTypeSystem];
     [_clearButton sp_setSymbol:@"xmark.circle.fill" size:17 weight:UIImageSymbolWeightMedium animated:NO];
-    _clearButton.tintColor = [UIColor sp_colorWithHex:0x535353];
+    _clearButton.tintColor = SPTheme.mutedOnLightSurfaceColor;
     _clearButton.hidden = YES;
     [_clearButton addTarget:self action:@selector(clearTapped) forControlEvents:UIControlEventTouchUpInside];
     [_searchContainer addSubview:_clearButton];
 
     _searchSpinner = [[UIActivityIndicatorView alloc] initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleMedium];
-    _searchSpinner.color = [UIColor sp_colorWithHex:0x535353];
+    _searchSpinner.color = SPTheme.mutedOnLightSurfaceColor;
     _searchSpinner.transform = CGAffineTransformMakeScale(0.76, 0.76);
     _searchSpinner.hidesWhenStopped = YES;
     _searchSpinner.userInteractionEnabled = NO;
@@ -545,7 +545,7 @@
                                                                                 forIndexPath:indexPath];
     header.horizontalInset = SPMarginHorizontal;
     header.titleLabel.text = @"浏览全部";
-    header.titleLabel.font = [SPTheme fontOfSize:17 weight:UIFontWeightBold];
+    header.titleLabel.font = [SPTheme fontOfSize:16 weight:UIFontWeightBold];
     return header;
 }
 

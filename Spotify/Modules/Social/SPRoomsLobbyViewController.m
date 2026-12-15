@@ -15,9 +15,7 @@
 #import "SPToast.h"
 
 static UIColor *SPLobbyInversePrimaryColor(void) {
-    return [UIColor colorWithDynamicProvider:^UIColor *(UITraitCollection *tc) {
-        return (tc.userInterfaceStyle == UIUserInterfaceStyleLight) ? UIColor.whiteColor : [UIColor sp_colorWithHex:0x0E0E10];
-    }];
+    return SPTheme.selectedChipTextColor;
 }
 
 @interface SPRoomLobbyCell : UITableViewCell
@@ -41,7 +39,7 @@ static UIColor *SPLobbyInversePrimaryColor(void) {
 
         _card = [UIView new];
         _card.backgroundColor = SPTheme.elevatedColor;
-        _card.layer.cornerRadius = 14.0;
+        _card.layer.cornerRadius = SPRadiusMD;
         _card.layer.cornerCurve = kCACornerCurveContinuous;
         [self.contentView addSubview:_card];
 
@@ -54,17 +52,17 @@ static UIColor *SPLobbyInversePrimaryColor(void) {
         [_card addSubview:_coverView];
 
         _nameLabel = [UILabel new];
-        _nameLabel.font = [SPTheme fontOfSize:15.5 weight:UIFontWeightBold];
+        _nameLabel.font = [SPTheme fontOfSize:15 weight:UIFontWeightBold];
         _nameLabel.textColor = SPTheme.textPrimaryColor;
         [_card addSubview:_nameLabel];
 
         _subLabel = [UILabel new];
-        _subLabel.font = [SPTheme fontOfSize:12.5 weight:UIFontWeightRegular];
+        _subLabel.font = [SPTheme fontOfSize:12 weight:UIFontWeightRegular];
         _subLabel.textColor = SPTheme.textSecondaryColor;
         [_card addSubview:_subLabel];
 
         _badgeLabel = [UILabel new];
-        _badgeLabel.font = [SPTheme monospacedDigitFontOfSize:11.5 weight:UIFontWeightBold];
+        _badgeLabel.font = [SPTheme monospacedDigitFontOfSize:11 weight:UIFontWeightBold];
         _badgeLabel.textColor = SPTheme.socialBlueColor;
         _badgeLabel.backgroundColor = [SPTheme.socialBlueColor colorWithAlphaComponent:0.14];
         _badgeLabel.textAlignment = NSTextAlignmentCenter;
@@ -210,7 +208,7 @@ static UIColor *SPLobbyInversePrimaryColor(void) {
 
     UILabel *titleLabel = [UILabel new];
     titleLabel.text = @"一起听房间";
-    titleLabel.font = [SPTheme fontOfSize:17 weight:UIFontWeightBold];
+    titleLabel.font = [SPTheme fontOfSize:16 weight:UIFontWeightBold];
     titleLabel.textColor = SPTheme.textPrimaryColor;
     [navBar addSubview:titleLabel];
 
@@ -239,7 +237,7 @@ static UIColor *SPLobbyInversePrimaryColor(void) {
 
     // 次级内联输入栏：输入 6 位邀请码直接加入（磨砂边框，聚焦星海蓝）
     _inviteBar = [UIView new];
-    _inviteBar.layer.cornerRadius = 14.0;
+    _inviteBar.layer.cornerRadius = SPRadiusMD;
     _inviteBar.layer.cornerCurve = kCACornerCurveContinuous;
     _inviteBar.layer.borderWidth = 1.0 / UIScreen.mainScreen.scale;
     [self.view addSubview:_inviteBar];
@@ -290,7 +288,7 @@ static UIColor *SPLobbyInversePrimaryColor(void) {
 
     _activeBanner = [UIView new];
     _activeBanner.backgroundColor = [SPTheme.socialBlueColor colorWithAlphaComponent:0.14];
-    _activeBanner.layer.cornerRadius = 14.0;
+    _activeBanner.layer.cornerRadius = SPRadiusMD;
     _activeBanner.layer.cornerCurve = kCACornerCurveContinuous;
     _activeBanner.layer.borderWidth = 1.0 / UIScreen.mainScreen.scale;
     _activeBanner.hidden = YES;
@@ -298,7 +296,7 @@ static UIColor *SPLobbyInversePrimaryColor(void) {
     [self.view addSubview:_activeBanner];
 
     _activeBannerLabel = [UILabel new];
-    _activeBannerLabel.font = [SPTheme fontOfSize:14 weight:UIFontWeightBold];
+    _activeBannerLabel.font = [SPTheme fontOfSize:15 weight:UIFontWeightBold];
     _activeBannerLabel.textColor = SPTheme.socialBlueColor;
     [_activeBanner addSubview:_activeBannerLabel];
     [_activeBannerLabel mas_makeConstraints:^(MASConstraintMaker *make) {
@@ -320,7 +318,7 @@ static UIColor *SPLobbyInversePrimaryColor(void) {
     [self.view addSubview:_tableView];
 
     _emptyLabel = [UILabel new];
-    _emptyLabel.font = [SPTheme fontOfSize:14 weight:UIFontWeightMedium];
+    _emptyLabel.font = [SPTheme fontOfSize:15 weight:UIFontWeightMedium];
     _emptyLabel.textColor = SPTheme.textSecondaryColor;
     _emptyLabel.textAlignment = NSTextAlignmentCenter;
     _emptyLabel.numberOfLines = 0;

@@ -145,6 +145,9 @@ NSNotificationName const SPSocialTypingDidUpdateNotification = @"com.dyyxs.spoti
         // 优先从本地 SQLite 秒级回填缓存，随后联网同步
         self.meProfile = [[SPSocialDatabase shared] loadSelfProfile];
         self.statusHidden = self.meProfile.statusHidden;
+        if (self.meProfile.nickname.length > 0) {
+            [[SPAuthService shared] updateCurrentUserNickname:self.meProfile.nickname];
+        }
         self.friends = [[SPSocialDatabase shared] loadUsersForRelation:@"friends"];
         self.following = [[SPSocialDatabase shared] loadUsersForRelation:@"following"];
         self.followers = [[SPSocialDatabase shared] loadUsersForRelation:@"followers"];
@@ -212,10 +215,27 @@ NSNotificationName const SPSocialTypingDidUpdateNotification = @"com.dyyxs.spoti
             strongSelf.statusHidden = user.statusHidden;
             strongSelf.totalUnreadCount = user.unreadCount;
             [[SPSocialDatabase shared] saveSelfProfile:user];
+            if (user.nickname.length > 0) {
+                [[SPAuthService shared] updateCurrentUserNickname:user.nickname];
+            }
             [strongSelf postStateUpdate];
         }
         if (completion) completion(user);
     }];
+}
+
+- (void)applyUpdatedSelfProfile:(SPSocialUser *)profile {
+    if (!profile) return;
+    profile.unreadCount = self.totalUnreadCount;
+    self.meProfile = profile;
+    if (profile.nowPlayingVisibility.length > 0) self.nowPlayingVisibility = profile.nowPlayingVisibility;
+    self.incognitoListening = profile.incognito;
+    self.statusHidden = profile.statusHidden;
+    [[SPSocialDatabase shared] saveSelfProfile:profile];
+    if (profile.nickname.length > 0) {
+        [[SPAuthService shared] updateCurrentUserNickname:profile.nickname];
+    }
+    [self postStateUpdate];
 }
 
 - (void)refreshFriendsAndActivity:(void (^ _Nullable)(void))completion {

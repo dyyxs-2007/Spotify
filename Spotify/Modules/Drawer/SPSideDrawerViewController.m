@@ -67,7 +67,9 @@
 @property (nonatomic, strong) UILabel *sleepSubtitleLabel;
 @property (nonatomic, strong) SPToggleSwitch *themeSwitch;
 
+@property (nonatomic, strong) UIView *footerLoggedInRow;
 @property (nonatomic, strong) SPScaleButton *switchAccountButton;
+@property (nonatomic, strong) SPScaleButton *logoutInlineButton;
 @property (nonatomic, strong) SPScaleButton *authActionButton;
 @end
 
@@ -89,6 +91,7 @@
     [nc addObserver:self selector:@selector(reloadStatsAndBadges) name:SPLibraryDidUpdateNotification object:nil];
     [nc addObserver:self selector:@selector(reloadStatsAndBadges) name:SPHistoryDidUpdateNotification object:nil];
     [nc addObserver:self selector:@selector(reloadSleepTimerBadge) name:SPPlayerSleepTimerDidUpdateNotification object:nil];
+    [nc addObserver:self selector:@selector(reloadUserState) name:SPAuthUserProfileDidUpdateNotification object:nil];
     [nc addObserver:self selector:@selector(reloadSocialState) name:SPSocialStateDidUpdateNotification object:nil];
     [nc addObserver:self selector:@selector(reloadSocialState) name:SPSocialRoomDidUpdateNotification object:nil];
     [nc addObserver:self selector:@selector(themeDidChange) name:SPThemeDidChangeNotification object:nil];
@@ -124,24 +127,24 @@
     [profileCard addSubview:_avatarButton];
 
     _nameLabel = [UILabel new];
-    _nameLabel.font = [SPTheme fontOfSize:20 weight:UIFontWeightBold];
+    _nameLabel.font = SPTheme.title2Font;
     _nameLabel.textColor = SPTheme.textPrimaryColor;
     [profileCard addSubview:_nameLabel];
 
     _subLabel = [UILabel new];
-    _subLabel.font = [SPTheme fontOfSize:13 weight:UIFontWeightRegular];
+    _subLabel.font = SPTheme.subheadFont;
     _subLabel.textColor = SPTheme.textSecondaryColor;
     [profileCard addSubview:_subLabel];
 
     _planBadgeLabel = [UILabel new];
-    _planBadgeLabel.font = [SPTheme fontOfSize:11 weight:UIFontWeightSemibold];
-    _planBadgeLabel.textColor = SPTheme.accentColor;
-    _planBadgeLabel.backgroundColor = [SPTheme.accentColor colorWithAlphaComponent:0.14];
+    _planBadgeLabel.font = SPTheme.microFont;
+    _planBadgeLabel.textColor = SPTheme.textSecondaryColor;
+    _planBadgeLabel.backgroundColor = UIColor.clearColor;
     _planBadgeLabel.textAlignment = NSTextAlignmentCenter;
-    _planBadgeLabel.layer.cornerRadius = 9.5;
+    _planBadgeLabel.layer.cornerRadius = SPRadiusSM;
     _planBadgeLabel.layer.cornerCurve = kCACornerCurveContinuous;
     _planBadgeLabel.layer.borderWidth = 1.0 / UIScreen.mainScreen.scale;
-    _planBadgeLabel.layer.borderColor = [[SPTheme.accentColor resolvedColorWithTraitCollection:[SPTheme resolvedTraitCollectionForView:self.view]] colorWithAlphaComponent:0.32].CGColor;
+    _planBadgeLabel.layer.borderColor = [SPTheme.separatorColor resolvedColorWithTraitCollection:[SPTheme resolvedTraitCollectionForView:self.view]].CGColor;
     _planBadgeLabel.clipsToBounds = YES;
     [profileCard addSubview:_planBadgeLabel];
 
@@ -182,7 +185,7 @@
     // 个人音乐库三栏实时概览卡
     _statsCard = [UIView new];
     _statsCard.backgroundColor = SPTheme.highlightColor;
-    _statsCard.layer.cornerRadius = 12;
+    _statsCard.layer.cornerRadius = SPRadiusMD;
     _statsCard.layer.cornerCurve = kCACornerCurveContinuous;
     _statsCard.layer.borderWidth = 1.0 / UIScreen.mainScreen.scale;
     _statsCard.layer.borderColor = [SPTheme.separatorColor resolvedColorWithTraitCollection:[SPTheme resolvedTraitCollectionForView:self.view]].CGColor;
@@ -228,12 +231,10 @@
 
     _dmUnreadBadgeLabel = [UILabel new];
     _dmUnreadBadgeLabel.font = [SPTheme monospacedDigitFontOfSize:11 weight:UIFontWeightBold];
-    _dmUnreadBadgeLabel.textColor = [UIColor colorWithDynamicProvider:^UIColor *(UITraitCollection *tc) {
-        return (tc.userInterfaceStyle == UIUserInterfaceStyleLight) ? UIColor.whiteColor : [UIColor sp_colorWithHex:0x0B0B0C];
-    }];
-    _dmUnreadBadgeLabel.backgroundColor = SPTheme.accentColor;
+    _dmUnreadBadgeLabel.textColor = UIColor.whiteColor;
+    _dmUnreadBadgeLabel.backgroundColor = SPTheme.socialVioletFillColor;
     _dmUnreadBadgeLabel.textAlignment = NSTextAlignmentCenter;
-    _dmUnreadBadgeLabel.layer.cornerRadius = 10.0;
+    _dmUnreadBadgeLabel.layer.cornerRadius = SPRadiusSM;
     _dmUnreadBadgeLabel.layer.cornerCurve = kCACornerCurveContinuous;
     _dmUnreadBadgeLabel.clipsToBounds = YES;
     _dmUnreadBadgeLabel.hidden = YES;
@@ -251,7 +252,7 @@
     _dmSubtitleLabel = dmSub;
 
     _roomLiveBadgeLabel = [UILabel new];
-    _roomLiveBadgeLabel.font = [SPTheme fontOfSize:10.5 weight:UIFontWeightSemibold];
+    _roomLiveBadgeLabel.font = [SPTheme fontOfSize:11 weight:UIFontWeightSemibold];
     _roomLiveBadgeLabel.textColor = SPTheme.socialBlueColor;
     _roomLiveBadgeLabel.backgroundColor = [SPTheme.socialBlueColor colorWithAlphaComponent:0.15];
     _roomLiveBadgeLabel.textAlignment = NSTextAlignmentCenter;
@@ -288,8 +289,8 @@
         make.height.mas_equalTo(1.0 / UIScreen.mainScreen.scale);
     }];
 
-    UIView *rowActivity = [self menuRowWithIcon:@"bolt"
-                                        title:@"新动态"
+    UIView *rowActivity = [self menuRowWithIcon:@"sparkles"
+                                        title:@"新歌速递"
                                 subtitleLabel:nil
                                  trailingView:nil
                                        action:@selector(activityTapped)];
@@ -331,25 +332,52 @@
     menuStack.spacing = 2;
     [menuScroll addSubview:menuStack];
 
-    // 底部账号操作区
-    _switchAccountButton = [SPScaleButton buttonWithType:UIButtonTypeCustom];
-    _switchAccountButton.backgroundColor = SPTheme.highlightColor;
-    _switchAccountButton.layer.cornerRadius = 21;
-    _switchAccountButton.layer.cornerCurve = kCACornerCurveContinuous;
-    [_switchAccountButton setTitle:@"切换账号" forState:UIControlStateNormal];
-    [_switchAccountButton setTitleColor:SPTheme.textPrimaryColor forState:UIControlStateNormal];
-    _switchAccountButton.titleLabel.font = [SPTheme fontOfSize:14 weight:UIFontWeightSemibold];
+    // 底部轻量账号操作区（登录态：单行轻文字「切换账号 · 退出登录」；未登录：单一按钮）
+    _footerLoggedInRow = [UIView new];
+    UIView *footerLine = [UIView new];
+    footerLine.backgroundColor = SPTheme.separatorColor;
+    [_footerLoggedInRow addSubview:footerLine];
+
+    _switchAccountButton = [SPScaleButton buttonWithStyle:SPButtonStyleText title:@"切换账号"];
+    _switchAccountButton.titleLabel.font = [SPTheme fontOfSize:13 weight:UIFontWeightMedium];
+    [_switchAccountButton setTitleColor:SPTheme.textSecondaryColor forState:UIControlStateNormal];
     [_switchAccountButton addTarget:self action:@selector(switchAccountTapped) forControlEvents:UIControlEventTouchUpInside];
 
-    _authActionButton = [SPScaleButton buttonWithType:UIButtonTypeCustom];
-    _authActionButton.layer.cornerRadius = 23;
-    _authActionButton.layer.cornerCurve = kCACornerCurveContinuous;
+    UILabel *dotSep = [UILabel new];
+    dotSep.text = @"·";
+    dotSep.font = SPTheme.subheadFont;
+    dotSep.textColor = SPTheme.textTertiaryColor;
+
+    _logoutInlineButton = [SPScaleButton buttonWithStyle:SPButtonStyleText title:@"退出登录"];
+    _logoutInlineButton.titleLabel.font = [SPTheme fontOfSize:13 weight:UIFontWeightMedium];
+    [_logoutInlineButton setTitleColor:SPTheme.dangerColor forState:UIControlStateNormal];
+    [_logoutInlineButton addTarget:self action:@selector(authActionTapped) forControlEvents:UIControlEventTouchUpInside];
+
+    UIStackView *inlineRow = [[UIStackView alloc] initWithArrangedSubviews:@[_switchAccountButton, dotSep, _logoutInlineButton]];
+    inlineRow.axis = UILayoutConstraintAxisHorizontal;
+    inlineRow.alignment = UIStackViewAlignmentCenter;
+    inlineRow.spacing = 12;
+    [_footerLoggedInRow addSubview:inlineRow];
+
+    [footerLine mas_makeConstraints:^(MASConstraintMaker *make) {
+        make.top.left.right.equalTo(self.footerLoggedInRow);
+        make.height.mas_equalTo(1.0 / UIScreen.mainScreen.scale);
+    }];
+    [inlineRow mas_makeConstraints:^(MASConstraintMaker *make) {
+        make.top.equalTo(footerLine.mas_bottom).offset(10);
+        make.centerX.equalTo(self.footerLoggedInRow);
+        make.bottom.equalTo(self.footerLoggedInRow);
+        make.height.mas_equalTo(36);
+    }];
+
+    _authActionButton = [SPScaleButton buttonWithStyle:SPButtonStyleSecondary title:@"登录 / 注册"];
+    _authActionButton.layer.cornerRadius = SPRadiusLG;
     _authActionButton.titleLabel.font = [SPTheme fontOfSize:15 weight:UIFontWeightBold];
     [_authActionButton addTarget:self action:@selector(authActionTapped) forControlEvents:UIControlEventTouchUpInside];
 
-    UIStackView *footerStack = [[UIStackView alloc] initWithArrangedSubviews:@[_switchAccountButton, _authActionButton]];
+    UIStackView *footerStack = [[UIStackView alloc] initWithArrangedSubviews:@[_footerLoggedInRow, _authActionButton]];
     footerStack.axis = UILayoutConstraintAxisVertical;
-    footerStack.spacing = 10;
+    footerStack.spacing = 8;
     [self.view addSubview:footerStack];
 
     [rightBorder mas_makeConstraints:^(MASConstraintMaker *make) {
@@ -409,16 +437,13 @@
         make.edges.equalTo(menuScroll);
         make.width.equalTo(menuScroll);
     }];
-    [_switchAccountButton mas_makeConstraints:^(MASConstraintMaker *make) {
-        make.height.mas_equalTo(42);
-    }];
     [_authActionButton mas_makeConstraints:^(MASConstraintMaker *make) {
-        make.height.mas_equalTo(46);
+        make.height.mas_equalTo(44);
     }];
     [footerStack mas_makeConstraints:^(MASConstraintMaker *make) {
-        make.left.equalTo(self.view).offset(20);
-        make.right.equalTo(self.view).offset(-20);
-        make.bottom.equalTo(self.view.mas_safeAreaLayoutGuideBottom).offset(-20);
+        make.left.equalTo(self.view).offset(SPMarginHorizontal);
+        make.right.equalTo(self.view).offset(-SPMarginHorizontal);
+        make.bottom.equalTo(self.view.mas_safeAreaLayoutGuideBottom).offset(-14);
     }];
 }
 
@@ -427,7 +452,7 @@
     [btn addTarget:self action:action forControlEvents:UIControlEventTouchUpInside];
 
     UILabel *val = [UILabel new];
-    val.font = [SPTheme monospacedDigitFontOfSize:17 weight:UIFontWeightBold];
+    val.font = [SPTheme monospacedDigitFontOfSize:16 weight:UIFontWeightBold];
     val.textColor = SPTheme.textPrimaryColor;
     val.textAlignment = NSTextAlignmentCenter;
     val.text = @"0";
@@ -477,7 +502,7 @@
 
     UILabel *titleLabel = [UILabel new];
     titleLabel.text = title;
-    titleLabel.font = [SPTheme fontOfSize:15.5 weight:UIFontWeightMedium];
+    titleLabel.font = [SPTheme fontOfSize:15 weight:UIFontWeightMedium];
     titleLabel.textColor = SPTheme.textPrimaryColor;
     titleLabel.userInteractionEnabled = NO;
 
@@ -506,17 +531,18 @@
     }
 
     [row mas_makeConstraints:^(MASConstraintMaker *make) {
-        make.height.mas_equalTo(outSubtitleLabel ? 58 : 48);
+        make.height.mas_greaterThanOrEqualTo(48);
     }];
     [iconView mas_makeConstraints:^(MASConstraintMaker *make) {
         make.left.equalTo(row).offset(20);
         make.centerY.equalTo(row);
-        make.size.mas_equalTo(CGSizeMake(24, 24));
+        make.size.mas_equalTo(CGSizeMake(22, 22));
     }];
     [stack mas_makeConstraints:^(MASConstraintMaker *make) {
-        make.left.equalTo(iconView.mas_right).offset(16);
+        make.left.equalTo(iconView.mas_right).offset(14);
         make.right.equalTo(trailingView ? trailingView.mas_left : row).offset(-12);
-        make.centerY.equalTo(row);
+        make.top.equalTo(row).offset(10);
+        make.bottom.equalTo(row).offset(-10);
     }];
     return row;
 }
@@ -527,30 +553,19 @@
     SPAuthService *auth = [SPAuthService shared];
     if (auth.isLoggedIn) {
         SPUser *u = auth.currentUser;
-        self.nameLabel.text = u.nickname;
+        SPSocialUser *me = [SPSocialManager shared].meProfile;
+        self.nameLabel.text = (me.nickname.length > 0) ? me.nickname : u.nickname;
         self.subLabel.text = u.account;
         self.planBadgeLabel.hidden = NO;
         self.planBadgeLabel.text = [NSString stringWithFormat:@"  %@  ", u.planName ?: @"Premium"];
-        self.switchAccountButton.hidden = NO;
-
-        self.authActionButton.backgroundColor = UIColor.clearColor;
-        self.authActionButton.layer.borderWidth = 1.0;
-        self.authActionButton.layer.borderColor = [[SPTheme.textPrimaryColor colorWithAlphaComponent:0.25] resolvedColorWithTraitCollection:[SPTheme resolvedTraitCollectionForView:self.view]].CGColor;
-        [self.authActionButton setTitle:@"退出登录" forState:UIControlStateNormal];
-        [self.authActionButton setTitleColor:SPTheme.textPrimaryColor forState:UIControlStateNormal];
+        self.footerLoggedInRow.hidden = NO;
+        self.authActionButton.hidden = YES;
     } else {
         self.nameLabel.text = @"未登录";
-        self.subLabel.text = @"点击登录或免费注册";
+        self.subLabel.text = @"登录以同步收藏与好友";
         self.planBadgeLabel.hidden = YES;
-        self.switchAccountButton.hidden = YES;
-
-        self.authActionButton.backgroundColor = SPTheme.accentColor;
-        self.authActionButton.layer.borderWidth = 0;
-        [self.authActionButton setTitle:@"登录 / 注册" forState:UIControlStateNormal];
-        UIColor *onAccent = [UIColor colorWithDynamicProvider:^UIColor *(UITraitCollection *tc) {
-            return (tc.userInterfaceStyle == UIUserInterfaceStyleLight) ? UIColor.whiteColor : [UIColor sp_colorWithHex:0x0B0B0C];
-        }];
-        [self.authActionButton setTitleColor:onAccent forState:UIControlStateNormal];
+        self.footerLoggedInRow.hidden = YES;
+        self.authActionButton.hidden = NO;
     }
 }
 
@@ -561,12 +576,14 @@
     self.followedCountLabel.text = [NSString stringWithFormat:@"%lu", (unsigned long)lib.followedArtists.count];
 
     NSUInteger histCount = [SPHistoryStore shared].recentTracks.count;
+    self.historySubtitleLabel.hidden = (histCount == 0);
     self.historySubtitleLabel.text = histCount > 0
         ? [NSString stringWithFormat:@"最近播放 %lu 首", (unsigned long)histCount]
-        : @"暂无播放记录";
+        : nil;
 }
 
 - (void)reloadSocialState {
+    [self reloadUserState];
     SPSocialManager *mgr = [SPSocialManager shared];
     BOOL active = mgr.isCloudSessionActive;
     SPSocialStatus *st = mgr.meProfile.status;
@@ -575,7 +592,7 @@
     self.statusEntryButton.hidden = !active;
     self.statusEntryButton.layer.borderColor = [SPTheme.separatorColor resolvedColorWithTraitCollection:tc].CGColor;
     self.avatarStatusBadge.layer.borderColor = [SPTheme.elevatedColor resolvedColorWithTraitCollection:tc].CGColor;
-    self.planBadgeLabel.layer.borderColor = [[SPTheme.accentColor resolvedColorWithTraitCollection:tc] colorWithAlphaComponent:0.32].CGColor;
+    self.planBadgeLabel.layer.borderColor = [SPTheme.separatorColor resolvedColorWithTraitCollection:tc].CGColor;
     self.roomLiveBadgeLabel.layer.borderColor = [[SPTheme.socialBlueColor resolvedColorWithTraitCollection:tc] colorWithAlphaComponent:0.35].CGColor;
     BOOL hasStatus = (active && st && (st.emoji.length > 0 || st.text.length > 0 || st.isBusy));
     self.avatarStatusBadge.hidden = !hasStatus;
@@ -585,7 +602,7 @@
         self.avatarStatusBadge.backgroundColor = st.isBusy
             ? SPTheme.socialAmberColor
             : SPTheme.highlightColor;
-        self.statusEntryButton.tintColor = st.isBusy ? SPTheme.socialAmberColor : SPTheme.accentColor;
+        self.statusEntryButton.tintColor = st.isBusy ? SPTheme.socialAmberColor : SPTheme.socialVioletColor;
     } else {
         self.statusEntryButton.tintColor = SPTheme.textSecondaryColor;
     }
@@ -595,14 +612,15 @@
     for (SPSocialUser *u in mgr.activityFeed) {
         if (u.nowPlaying && u.nowPlaying.track) listeningCount++;
     }
-    if (!active) {
-        self.friendsSubtitleLabel.text = @"互相关注自动成为好友";
-    } else if (listeningCount > 0) {
-        self.friendsSubtitleLabel.text = [NSString stringWithFormat:@"%lu 位好友 · %lu 人正在听歌", (unsigned long)friendCount, (unsigned long)listeningCount];
+    if (active && listeningCount > 0) {
+        self.friendsSubtitleLabel.hidden = NO;
+        self.friendsSubtitleLabel.text = [NSString stringWithFormat:@"%lu 人正在听歌", (unsigned long)listeningCount];
+    } else if (active && friendCount > 0) {
+        self.friendsSubtitleLabel.hidden = NO;
+        self.friendsSubtitleLabel.text = [NSString stringWithFormat:@"%lu 位好友", (unsigned long)friendCount];
     } else {
-        self.friendsSubtitleLabel.text = friendCount > 0
-            ? [NSString stringWithFormat:@"%lu 位互关好友", (unsigned long)friendCount]
-            : @"搜索并互关好友";
+        self.friendsSubtitleLabel.hidden = YES;
+        self.friendsSubtitleLabel.text = nil;
     }
 
     NSInteger unread = mgr.totalUnreadCount;
@@ -610,47 +628,45 @@
     if (unread > 0) {
         NSString *badge = unread > 99 ? @" 99+ " : [NSString stringWithFormat:@" %ld ", (long)unread];
         self.dmUnreadBadgeLabel.text = badge;
-        self.dmSubtitleLabel.text = [NSString stringWithFormat:@"%ld 条未读私信", (long)unread];
-        self.dmSubtitleLabel.textColor = SPTheme.accentColor;
+        self.dmSubtitleLabel.hidden = NO;
+        self.dmSubtitleLabel.text = [NSString stringWithFormat:@"%ld 条未读", (long)unread];
+        self.dmSubtitleLabel.textColor = SPTheme.socialVioletColor;
     } else {
-        self.dmSubtitleLabel.textColor = SPTheme.textSecondaryColor;
-        self.dmSubtitleLabel.text = mgr.conversations.count > 0
-            ? [NSString stringWithFormat:@"%lu 个私聊会话", (unsigned long)mgr.conversations.count]
-            : @"好友私信与分享歌曲";
+        self.dmSubtitleLabel.hidden = YES;
+        self.dmSubtitleLabel.text = nil;
     }
 
     SPSocialRoom *room = mgr.activeRoom;
     self.roomLiveBadgeLabel.hidden = (room == nil);
     if (room) {
+        self.roomsSubtitleLabel.hidden = NO;
         self.roomsSubtitleLabel.text = [NSString stringWithFormat:@"%@ · %lu 人", room.name, (unsigned long)room.members.count];
         self.roomsSubtitleLabel.textColor = SPTheme.socialBlueColor;
     } else {
-        self.roomsSubtitleLabel.text = @"创建或输入邀请码同听";
-        self.roomsSubtitleLabel.textColor = SPTheme.textSecondaryColor;
+        self.roomsSubtitleLabel.hidden = YES;
+        self.roomsSubtitleLabel.text = nil;
     }
 }
 
 - (void)reloadSleepTimerBadge {
     SPPlayerService *player = [SPPlayerService shared];
     if (!player.isSleepTimerActive) {
-        self.sleepSubtitleLabel.text = @"未开启";
-        self.sleepSubtitleLabel.textColor = SPTheme.textSecondaryColor;
+        self.sleepSubtitleLabel.hidden = YES;
+        self.sleepSubtitleLabel.text = nil;
         return;
     }
     NSInteger sec = (NSInteger)ceil(player.sleepTimerRemaining);
     NSInteger m = sec / 60;
     NSInteger s = sec % 60;
-    self.sleepSubtitleLabel.text = [NSString stringWithFormat:@"剩余 %02ld:%02ld 后暂停", (long)m, (long)s];
-    self.sleepSubtitleLabel.textColor = SPTheme.accentColor;
+    self.sleepSubtitleLabel.hidden = NO;
+    self.sleepSubtitleLabel.text = [NSString stringWithFormat:@"剩余 %02ld:%02ld", (long)m, (long)s];
+    self.sleepSubtitleLabel.textColor = SPTheme.socialVioletColor;
 }
 
 - (void)themeDidChange {
     [self.themeSwitch setOn:SPTheme.isDarkMode animated:YES];
     UITraitCollection *tc = [SPTheme resolvedTraitCollectionForView:self.view];
     self.statsCard.layer.borderColor = [SPTheme.separatorColor resolvedColorWithTraitCollection:tc].CGColor;
-    if ([SPAuthService shared].isLoggedIn) {
-        self.authActionButton.layer.borderColor = [[SPTheme.textPrimaryColor colorWithAlphaComponent:0.25] resolvedColorWithTraitCollection:tc].CGColor;
-    }
     [self reloadSocialState];
 }
 
@@ -659,9 +675,6 @@
     if ([self.traitCollection hasDifferentColorAppearanceComparedToTraitCollection:previousTraitCollection]) {
         UITraitCollection *tc = [SPTheme resolvedTraitCollectionForView:self.view];
         self.statsCard.layer.borderColor = [SPTheme.separatorColor resolvedColorWithTraitCollection:tc].CGColor;
-        if ([SPAuthService shared].isLoggedIn) {
-            self.authActionButton.layer.borderColor = [[SPTheme.textPrimaryColor colorWithAlphaComponent:0.25] resolvedColorWithTraitCollection:tc].CGColor;
-        }
         [self reloadSocialState];
     }
 }
@@ -759,18 +772,18 @@
     for (NSNumber *mins in durations) {
         NSInteger m = mins.integerValue;
         [opts addObject:[SPBottomSheetOption optionWithIcon:@"moon.zzz.fill"
-                                                  iconColor:[UIColor sp_colorWithHex:0x7C6CF6]
+                                                  iconColor:SPTheme.socialVioletColor
                                                       title:[NSString stringWithFormat:@"%ld 分钟后暂停", (long)m]
                                                    subtitle:nil
                                                    selected:NO
                                                      action:^{
             [[SPPlayerService shared] setSleepTimerMinutes:m];
-            [SPToast showMessage:[NSString stringWithFormat:@"已开启睡眠定时：%ld 分钟后暂停播放", (long)m]];
+            [SPToast showMessage:[NSString stringWithFormat:@"已开启睡眠定时：%ld 分钟后暂停", (long)m]];
         }]];
     }
     if ([SPPlayerService shared].isSleepTimerActive) {
         SPBottomSheetOption *stop = [SPBottomSheetOption optionWithIcon:@"xmark.circle.fill"
-                                                              iconColor:[UIColor sp_colorWithHex:0xEF4444]
+                                                              iconColor:SPTheme.dangerColor
                                                                   title:@"关闭当前定时"
                                                                subtitle:nil
                                                                selected:NO
@@ -781,10 +794,10 @@
         stop.destructive = YES;
         [opts addObject:stop];
     }
-    SPBottomSheetController *sheet = [SPBottomSheetController optionsSheetWithTitle:@"睡眠定时关闭"
-                                                                           subtitle:@"计时结束后将自动为你暂停音乐播放"
+    SPBottomSheetController *sheet = [SPBottomSheetController optionsSheetWithTitle:@"睡眠定时"
+                                                                           subtitle:nil
                                                                          headerIcon:@"moon.zzz.fill"
-                                                                    headerIconColor:[UIColor sp_colorWithHex:0x7C6CF6]
+                                                                    headerIconColor:SPTheme.socialVioletColor
                                                                             options:opts];
     [sheet presentFrom:self];
 }
@@ -793,9 +806,9 @@
     [SPHaptics medium];
     if ([SPAuthService shared].isLoggedIn) {
         SPBottomSheetController *sheet = [SPBottomSheetController confirmSheetWithTitle:@"退出登录"
-                                                                               subtitle:@"退出后将停止当前播放并返回登录欢迎页"
+                                                                               subtitle:@"退出后将返回登录页"
                                                                              headerIcon:@"rectangle.portrait.and.arrow.right"
-                                                                        headerIconColor:[UIColor sp_colorWithHex:0xEF4444]
+                                                                        headerIconColor:SPTheme.dangerColor
                                                                           highlightCode:nil
                                                                            primaryTitle:@"退出登录"
                                                                             destructive:YES

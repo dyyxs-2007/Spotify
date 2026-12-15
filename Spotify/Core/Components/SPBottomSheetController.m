@@ -57,14 +57,14 @@
 - (instancetype)initWithOption:(SPBottomSheetOption *)option {
     if (self = [super initWithFrame:CGRectZero]) {
         _option = option;
-        self.layer.cornerRadius = 13.0;
+        self.layer.cornerRadius = SPRadiusMD;
         self.layer.cornerCurve = kCACornerCurveContinuous;
 
-        UIColor *tint = option.destructive ? [UIColor sp_colorWithHex:0xEF4444] : option.iconColor;
+        UIColor *tint = option.destructive ? SPTheme.dangerColor : option.iconColor;
 
         _iconBox = [UIView new];
         _iconBox.userInteractionEnabled = NO;
-        _iconBox.layer.cornerRadius = 9.0;
+        _iconBox.layer.cornerRadius = SPRadiusSM;
         _iconBox.layer.cornerCurve = kCACornerCurveContinuous;
         [self addSubview:_iconBox];
 
@@ -78,7 +78,7 @@
         titleLabel.userInteractionEnabled = NO;
         titleLabel.text = option.title;
         titleLabel.font = [SPTheme fontOfSize:15 weight:UIFontWeightSemibold];
-        titleLabel.textColor = option.destructive ? [UIColor sp_colorWithHex:0xEF4444] : SPTheme.textPrimaryColor;
+        titleLabel.textColor = option.destructive ? SPTheme.dangerColor : SPTheme.textPrimaryColor;
         titleLabel.numberOfLines = 1;
 
         UILabel *subLabel = [UILabel new];
@@ -139,7 +139,7 @@
 - (void)refreshAppearance {
     UITraitCollection *tc = [SPTheme resolvedTraitCollectionForView:self];
     BOOL isLight = (tc.userInterfaceStyle == UIUserInterfaceStyleLight);
-    UIColor *tint = self.option.destructive ? [UIColor sp_colorWithHex:0xEF4444] : self.option.iconColor;
+    UIColor *tint = self.option.destructive ? SPTheme.dangerColor : self.option.iconColor;
     self.iconBox.backgroundColor = [tint colorWithAlphaComponent:(isLight ? 0.14 : 0.18)];
     if (self.option.selected) {
         self.backgroundColor = [SPTheme.accentColor colorWithAlphaComponent:(isLight ? 0.10 : 0.14)];
@@ -154,7 +154,7 @@
 
 - (void)setHighlighted:(BOOL)highlighted {
     [super setHighlighted:highlighted];
-    [UIView animateWithDuration:0.14 delay:0 options:UIViewAnimationOptionBeginFromCurrentState | UIViewAnimationOptionAllowUserInteraction animations:^{
+    [UIView animateWithDuration:SPMotionQuick delay:0 options:UIViewAnimationOptionBeginFromCurrentState | UIViewAnimationOptionAllowUserInteraction animations:^{
         self.transform = highlighted ? CGAffineTransformMakeScale(0.96, 0.96) : CGAffineTransformIdentity;
         self.alpha = highlighted ? 0.90 : 1.0;
     } completion:nil];
@@ -289,7 +289,7 @@ typedef NS_ENUM(NSInteger, SPBottomSheetMode) {
 
     _sheetView = [UIView new];
     _sheetView.backgroundColor = SPTheme.elevatedColor;
-    _sheetView.layer.cornerRadius = 26.0;
+    _sheetView.layer.cornerRadius = SPRadiusLG;
     _sheetView.layer.cornerCurve = kCACornerCurveContinuous;
     _sheetView.layer.shadowColor = UIColor.blackColor.CGColor;
     _sheetView.layer.shadowOffset = CGSizeMake(0, 10);
@@ -315,7 +315,7 @@ typedef NS_ENUM(NSInteger, SPBottomSheetMode) {
         UIColor *tint = self.headerIconColor ?: SPTheme.accentColor;
         badgeView = [UIView new];
         badgeView.backgroundColor = [tint colorWithAlphaComponent:0.15];
-        badgeView.layer.cornerRadius = 11.0;
+        badgeView.layer.cornerRadius = SPRadiusSM;
         badgeView.layer.cornerCurve = kCACornerCurveContinuous;
         UIImageView *iv = [[UIImageView alloc] initWithImage:[SPTheme symbol:self.headerIconName size:17 weight:UIImageSymbolWeightSemibold]];
         iv.tintColor = tint;
@@ -363,9 +363,8 @@ typedef NS_ENUM(NSInteger, SPBottomSheetMode) {
     [contentStack setCustomSpacing:16 afterView:headerWrap];
 
     __weak typeof(self) weakSelf = self;
-    UIColor *onAccent = [UIColor colorWithDynamicProvider:^UIColor *(UITraitCollection *tc) {
-        return (tc.userInterfaceStyle == UIUserInterfaceStyleLight) ? UIColor.whiteColor : UIColor.blackColor;
-    }];
+    UIColor *primaryBg = SPTheme.selectedChipBackgroundColor;
+    UIColor *primaryFg = SPTheme.selectedChipTextColor;
 
     if (self.mode == SPBottomSheetModeOptions) {
         UIStackView *optStack = [UIStackView new];
@@ -412,14 +411,14 @@ typedef NS_ENUM(NSInteger, SPBottomSheetMode) {
             if (spec.label.length > 0) {
                 UILabel *lbl = [UILabel new];
                 lbl.text = spec.label;
-                lbl.font = [SPTheme fontOfSize:12.5 weight:UIFontWeightSemibold];
+                lbl.font = [SPTheme fontOfSize:12 weight:UIFontWeightSemibold];
                 lbl.textColor = SPTheme.textSecondaryColor;
                 [fieldGroup addArrangedSubview:lbl];
             }
 
             UIView *box = [UIView new];
             box.backgroundColor = SPTheme.highlightColor;
-            box.layer.cornerRadius = 12.0;
+            box.layer.cornerRadius = SPRadiusSM;
             box.layer.cornerCurve = kCACornerCurveContinuous;
             box.layer.borderWidth = 1.5;
 
@@ -460,20 +459,20 @@ typedef NS_ENUM(NSInteger, SPBottomSheetMode) {
             if (self.segmentTitle.length > 0) {
                 UILabel *sl = [UILabel new];
                 sl.text = self.segmentTitle;
-                sl.font = [SPTheme fontOfSize:12.5 weight:UIFontWeightSemibold];
+                sl.font = [SPTheme fontOfSize:12 weight:UIFontWeightSemibold];
                 sl.textColor = SPTheme.textSecondaryColor;
                 [segGroup addArrangedSubview:sl];
             }
             _segmentControl = [[UISegmentedControl alloc] initWithItems:self.segmentItems];
             _segmentControl.selectedSegmentIndex = MAX(0, MIN(self.initialSegmentIndex, (NSInteger)self.segmentItems.count - 1));
-            _segmentControl.selectedSegmentTintColor = SPTheme.accentColor;
+            _segmentControl.selectedSegmentTintColor = primaryBg;
             [_segmentControl setTitleTextAttributes:@{
                 NSFontAttributeName: [SPTheme fontOfSize:13 weight:UIFontWeightMedium],
                 NSForegroundColorAttributeName: SPTheme.textSecondaryColor
             } forState:UIControlStateNormal];
             [_segmentControl setTitleTextAttributes:@{
                 NSFontAttributeName: [SPTheme fontOfSize:13 weight:UIFontWeightBold],
-                NSForegroundColorAttributeName: onAccent
+                NSForegroundColorAttributeName: primaryFg
             } forState:UIControlStateSelected];
             [_segmentControl mas_makeConstraints:^(MASConstraintMaker *make) {
                 make.height.mas_equalTo(36);
@@ -487,7 +486,7 @@ typedef NS_ENUM(NSInteger, SPBottomSheetMode) {
         SPScaleButton *cancelBtn = [self makePillTitle:@"取消" bg:SPTheme.highlightColor fg:SPTheme.textPrimaryColor height:46];
         [cancelBtn addTarget:self action:@selector(dismissSheet) forControlEvents:UIControlEventTouchUpInside];
 
-        SPScaleButton *submitBtn = [self makePillTitle:(self.primaryTitle ?: @"确定") bg:SPTheme.accentColor fg:onAccent height:46];
+        SPScaleButton *submitBtn = [self makePillTitle:(self.primaryTitle ?: @"确定") bg:primaryBg fg:primaryFg height:46];
         [submitBtn addTarget:self action:@selector(handleFormSubmit) forControlEvents:UIControlEventTouchUpInside];
 
         UIStackView *btnRow = [[UIStackView alloc] initWithArrangedSubviews:@[cancelBtn, submitBtn]];
@@ -504,7 +503,7 @@ typedef NS_ENUM(NSInteger, SPBottomSheetMode) {
         if (self.highlightCode.length > 0) {
             SPScaleButton *codeBox = [SPScaleButton buttonWithType:UIButtonTypeCustom];
             codeBox.backgroundColor = [SPTheme.accentColor colorWithAlphaComponent:0.12];
-            codeBox.layer.cornerRadius = 14.0;
+            codeBox.layer.cornerRadius = SPRadiusMD;
             codeBox.layer.cornerCurve = kCACornerCurveContinuous;
             codeBox.layer.borderWidth = 1.2;
             codeBox.layer.borderColor = [SPTheme.accentColor colorWithAlphaComponent:0.45].CGColor;
@@ -519,7 +518,7 @@ typedef NS_ENUM(NSInteger, SPBottomSheetMode) {
 
             UILabel *copyTip = [UILabel new];
             copyTip.text = @"轻触复制恢复码 · 请截图或保存到备忘录";
-            copyTip.font = [SPTheme fontOfSize:11.5 weight:UIFontWeightMedium];
+            copyTip.font = [SPTheme fontOfSize:12 weight:UIFontWeightMedium];
             copyTip.textColor = SPTheme.textSecondaryColor;
             copyTip.textAlignment = NSTextAlignmentCenter;
             copyTip.userInteractionEnabled = NO;
@@ -536,8 +535,8 @@ typedef NS_ENUM(NSInteger, SPBottomSheetMode) {
             [contentStack setCustomSpacing:16 afterView:codeBox];
         }
 
-        UIColor *bg = self.primaryDestructive ? [UIColor sp_colorWithHex:0xEF4444] : SPTheme.accentColor;
-        UIColor *fg = self.primaryDestructive ? UIColor.whiteColor : onAccent;
+        UIColor *bg = self.primaryDestructive ? SPTheme.dangerColor : primaryBg;
+        UIColor *fg = self.primaryDestructive ? UIColor.whiteColor : primaryFg;
         SPScaleButton *primaryBtn = [self makePillTitle:(self.primaryTitle ?: @"确定") bg:bg fg:fg height:48];
         [primaryBtn addTarget:self action:@selector(handleConfirm) forControlEvents:UIControlEventTouchUpInside];
         [contentStack addArrangedSubview:primaryBtn];
@@ -593,7 +592,7 @@ typedef NS_ENUM(NSInteger, SPBottomSheetMode) {
     self.sheetView.layer.shadowOpacity = isLight ? 0.16f : 0.42f;
     for (NSInteger i = 0; i < (NSInteger)self.fieldContainers.count; i++) {
         BOOL active = self.textFields[i].isFirstResponder;
-        UIColor *ring = active ? SPTheme.accentColor : SPTheme.separatorColor;
+        UIColor *ring = active ? SPTheme.textPrimaryColor : SPTheme.separatorColor;
         self.fieldContainers[i].layer.borderColor = [ring resolvedColorWithTraitCollection:tc].CGColor;
         self.fieldContainers[i].layer.borderWidth = active ? 1.5 : (1.0 / UIScreen.mainScreen.scale);
     }

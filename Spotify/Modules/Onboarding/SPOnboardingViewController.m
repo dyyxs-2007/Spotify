@@ -52,7 +52,7 @@
 - (instancetype)initWithFrame:(CGRect)frame {
     if (self = [super initWithFrame:frame]) {
         self.clipsToBounds = YES;
-        self.contentView.backgroundColor = [UIColor sp_colorWithHex:0x0E0E10];
+        self.contentView.backgroundColor = SPTheme.canvasDarkColor;
 
         _ambientBackground = [SPGradientView new];
         [self.contentView addSubview:_ambientBackground];
@@ -97,7 +97,7 @@
             [UIColor colorWithWhite:0.055 alpha:0.25],
             [UIColor colorWithWhite:0.055 alpha:0.10],
             [UIColor colorWithWhite:0.055 alpha:0.78],
-            [UIColor sp_colorWithHex:0x0E0E10],
+            SPTheme.canvasDarkColor,
         ];
         _vignetteOverlay.locations = @[@0.0, @0.32, @0.66, @0.88];
         [self.contentView addSubview:_vignetteOverlay];
@@ -116,7 +116,7 @@
         [_eyebrowPill addSubview:_eyebrowLabel];
 
         _titleLabel = [UILabel new];
-        _titleLabel.font = [SPTheme fontOfSize:30 weight:UIFontWeightBold];
+        _titleLabel.font = [SPTheme fontOfSize:28 weight:UIFontWeightBold];
         _titleLabel.textColor = UIColor.whiteColor;
         _titleLabel.numberOfLines = 0;
         _titleLabel.lineBreakStrategy = NSLineBreakStrategyStandard;
@@ -197,7 +197,7 @@
     self.ambientBackground.colors = @[
         slide.topColor,
         [slide.topColor colorWithAlphaComponent:0.55],
-        [UIColor sp_colorWithHex:0x0E0E10]
+        SPTheme.canvasDarkColor
     ];
     self.ambientBackground.locations = @[@0.0, @0.48, @0.92];
 
@@ -213,7 +213,7 @@
     style.lineSpacing = 4;
     self.titleLabel.attributedText = [[NSAttributedString alloc] initWithString:slide.title attributes:@{
         NSParagraphStyleAttributeName: style,
-        NSFontAttributeName: [SPTheme fontOfSize:30 weight:UIFontWeightBold],
+        NSFontAttributeName: [SPTheme fontOfSize:28 weight:UIFontWeightBold],
         NSForegroundColorAttributeName: UIColor.whiteColor,
     }];
 
@@ -270,7 +270,7 @@
 - (void)viewDidLoad {
     [super viewDidLoad];
     self.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
-    self.view.backgroundColor = [UIColor sp_colorWithHex:0x0E0E10];
+    self.view.backgroundColor = SPTheme.canvasDarkColor;
     [self buildSlides];
     [self setupViews];
     [self updateControlsForPage:0 animated:NO];
@@ -287,7 +287,7 @@
     s1.title = @"每一首歌，\n都有专属氛围";
     s1.subtitle = @"封面实时取色与流体渐变背景，让每次播放都拥有细腻高级的沉浸质感。";
     s1.imageURL = @"https://picsum.photos/seed/sp-onboard-1/900/1600";
-    s1.topColor = [UIColor sp_colorWithHex:0x143828];
+    s1.topColor = SPTheme.onboardingForestTopColor;
     s1.accentColor = SPTheme.brandGreenColor;
     s1.symbolName = @"waveform";
 
@@ -296,8 +296,8 @@
     s2.title = @"极速缓存，\n切歌零等待";
     s2.subtitle = @"三级 LRU 缓存与上下首自动预加载，切换上一首、下一首瞬间响应不卡顿。";
     s2.imageURL = @"https://picsum.photos/seed/sp-onboard-2/900/1600";
-    s2.topColor = [UIColor sp_colorWithHex:0x271D46];
-    s2.accentColor = [UIColor sp_colorWithHex:0xA78BFA];
+    s2.topColor = SPTheme.twilightTopColor;
+    s2.accentColor = SPTheme.socialVioletColor;
     s2.symbolName = @"bolt.fill";
 
     SPOnboardingSlide *s3 = [SPOnboardingSlide new];
@@ -305,8 +305,8 @@
     s3.title = @"后台随行，\n灵动岛常伴";
     s3.subtitle = @"完整适配后台连续播放、锁屏控制中心进度拖动与灵动岛实时状态。";
     s3.imageURL = @"https://picsum.photos/seed/sp-onboard-3/900/1600";
-    s3.topColor = [UIColor sp_colorWithHex:0x132B42];
-    s3.accentColor = [UIColor sp_colorWithHex:0x38BDF8];
+    s3.topColor = SPTheme.oceanTopColor;
+    s3.accentColor = SPTheme.socialBlueColor;
     s3.symbolName = @"hifispeaker.2.fill";
 
     SPOnboardingSlide *s4 = [SPOnboardingSlide new];
@@ -314,7 +314,7 @@
     s4.title = @"开启你的\n私人音乐空间";
     s4.subtitle = @"登录或免费注册，同步你的喜爱歌单与收听足迹。继续滑动即可进入。";
     s4.imageURL = @"https://picsum.photos/seed/sp-onboard-4/900/1600";
-    s4.topColor = [UIColor sp_colorWithHex:0x2F2217];
+    s4.topColor = SPTheme.onboardingWarmTopColor;
     s4.accentColor = SPTheme.brandGreenColor;
     s4.symbolName = @"music.note.list";
 
@@ -328,7 +328,7 @@
     layout.minimumInteritemSpacing = 0;
 
     _collectionView = [[UICollectionView alloc] initWithFrame:CGRectZero collectionViewLayout:layout];
-    _collectionView.backgroundColor = [UIColor sp_colorWithHex:0x0E0E10];
+    _collectionView.backgroundColor = SPTheme.canvasDarkColor;
     _collectionView.pagingEnabled = YES;
     _collectionView.bounces = YES;
     _collectionView.alwaysBounceHorizontal = YES;
@@ -344,12 +344,12 @@
     [self.view addSubview:_topChromeBar];
 
     _brandMark = [[SPBrandMarkView alloc] initWithCircleColor:SPTheme.brandGreenColor
-                                                    waveColor:[UIColor sp_colorWithHex:0x0B0B0C]];
+                                                    waveColor:SPTheme.onAccentColor];
     [_topChromeBar addSubview:_brandMark];
 
     UILabel *brandTitle = [UILabel new];
     brandTitle.text = @"Spotify";
-    brandTitle.font = [SPTheme fontOfSize:17 weight:UIFontWeightBold];
+    brandTitle.font = [SPTheme fontOfSize:16 weight:UIFontWeightBold];
     brandTitle.textColor = UIColor.whiteColor;
     [_topChromeBar addSubview:brandTitle];
 
@@ -399,7 +399,7 @@
 
     _nextRoundButton = [SPScaleButton buttonWithType:UIButtonTypeCustom];
     _nextRoundButton.backgroundColor = UIColor.whiteColor;
-    _nextRoundButton.tintColor = [UIColor sp_colorWithHex:0x0B0B0C];
+    _nextRoundButton.tintColor = SPTheme.onAccentColor;
     _nextRoundButton.layer.cornerRadius = 26;
     _nextRoundButton.layer.cornerCurve = kCACornerCurveCircular;
     [_nextRoundButton sp_setSymbol:@"arrow.right" size:19 weight:UIImageSymbolWeightBold animated:NO];
@@ -411,7 +411,7 @@
     _finalCTAButton.layer.cornerRadius = 25;
     _finalCTAButton.layer.cornerCurve = kCACornerCurveContinuous;
     [_finalCTAButton setTitle:self.replayMode ? @"回到设置" : @"进入登录 / 注册" forState:UIControlStateNormal];
-    [_finalCTAButton setTitleColor:[UIColor sp_colorWithHex:0x0B0B0C] forState:UIControlStateNormal];
+    [_finalCTAButton setTitleColor:SPTheme.onAccentColor forState:UIControlStateNormal];
     _finalCTAButton.titleLabel.font = [SPTheme fontOfSize:16 weight:UIFontWeightBold];
     _finalCTAButton.alpha = 0;
     _finalCTAButton.hidden = YES;

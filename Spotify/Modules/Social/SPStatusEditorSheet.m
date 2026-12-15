@@ -78,7 +78,7 @@
 
     _sheetView = [UIView new];
     _sheetView.backgroundColor = SPTheme.elevatedColor;
-    _sheetView.layer.cornerRadius = 26.0;
+    _sheetView.layer.cornerRadius = SPRadiusLG;
     _sheetView.layer.cornerCurve = kCACornerCurveContinuous;
     _sheetView.layer.shadowColor = UIColor.blackColor.CGColor;
     _sheetView.layer.shadowOffset = CGSizeMake(0, 10);
@@ -108,7 +108,7 @@
     SPScaleButton *saveBtn = [SPScaleButton buttonWithType:UIButtonTypeSystem];
     [saveBtn setTitle:@"保存" forState:UIControlStateNormal];
     [saveBtn setTitleColor:SPTheme.socialVioletColor forState:UIControlStateNormal];
-    saveBtn.titleLabel.font = [SPTheme fontOfSize:15.5 weight:UIFontWeightBold];
+    saveBtn.titleLabel.font = [SPTheme fontOfSize:15 weight:UIFontWeightBold];
     [saveBtn addTarget:self action:@selector(saveTapped) forControlEvents:UIControlEventTouchUpInside];
 
     [headerRow addSubview:cancelBtn];
@@ -130,7 +130,7 @@
     // 2. 核心单行输入槽（大呼吸感留白）
     _inputBox = [UIView new];
     _inputBox.backgroundColor = SPTheme.highlightColor;
-    _inputBox.layer.cornerRadius = 14.0;
+    _inputBox.layer.cornerRadius = SPRadiusSM;
     _inputBox.layer.cornerCurve = kCACornerCurveContinuous;
     _inputBox.layer.borderWidth = 1.0 / UIScreen.mainScreen.scale;
 
@@ -228,7 +228,7 @@
     if (hadStatus) {
         SPScaleButton *clearLink = [SPScaleButton buttonWithType:UIButtonTypeSystem];
         [clearLink setTitle:@"清除当前状态" forState:UIControlStateNormal];
-        [clearLink setTitleColor:[UIColor sp_colorWithHex:0xEF4444] forState:UIControlStateNormal];
+        [clearLink setTitleColor:SPTheme.dangerColor forState:UIControlStateNormal];
         clearLink.titleLabel.font = [SPTheme fontOfSize:13 weight:UIFontWeightMedium];
         [clearLink addTarget:self action:@selector(clearTapped) forControlEvents:UIControlEventTouchUpInside];
         [clearLink mas_makeConstraints:^(MASConstraintMaker *make) {
@@ -291,8 +291,8 @@
 
     if (self.isBusySelected) {
         [self.busyChip setTitle:@"● 忙碌中" forState:UIControlStateNormal];
-        [self.busyChip setTitleColor:[UIColor sp_colorWithHex:0xF59E0B] forState:UIControlStateNormal];
-        self.busyChip.backgroundColor = [[UIColor sp_colorWithHex:0xF59E0B] colorWithAlphaComponent:0.16];
+        [self.busyChip setTitleColor:SPTheme.socialAmberColor forState:UIControlStateNormal];
+        self.busyChip.backgroundColor = [SPTheme.socialAmberColor colorWithAlphaComponent:0.16];
     } else {
         [self.busyChip setTitle:@"○ 忙碌" forState:UIControlStateNormal];
         [self.busyChip setTitleColor:SPTheme.textSecondaryColor forState:UIControlStateNormal];

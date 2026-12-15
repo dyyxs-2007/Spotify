@@ -16,6 +16,9 @@
 #import "SPListenRoomViewController.h"
 #import "SPAuthService.h"
 #import "SPPlayerService.h"
+#import "SPLibraryStore.h"
+#import "SPHistoryStore.h"
+#import "SPDetailViewController.h"
 #import "SPGradientView.h"
 #import "SPScaleButton.h"
 #import "SPToggleSwitch.h"
@@ -73,7 +76,7 @@ typedef NS_ENUM(NSInteger, SPProfilePickMode) {
 
     _sheetView = [UIView new];
     _sheetView.backgroundColor = SPTheme.elevatedColor;
-    _sheetView.layer.cornerRadius = 26.0;
+    _sheetView.layer.cornerRadius = SPRadiusLG;
     _sheetView.layer.cornerCurve = kCACornerCurveContinuous;
     _sheetView.layer.borderWidth = 1.0 / UIScreen.mainScreen.scale;
     _sheetView.layer.borderColor = [SPTheme.separatorColor resolvedColorWithTraitCollection:[SPTheme resolvedTraitCollectionForView:self.view]].CGColor;
@@ -92,12 +95,12 @@ typedef NS_ENUM(NSInteger, SPProfilePickMode) {
 
     UILabel *subLbl = [UILabel new];
     subLbl.text = @"随时控制好友能否看到你的实时听歌动态与个人状态";
-    subLbl.font = [SPTheme fontOfSize:12.5 weight:UIFontWeightRegular];
+    subLbl.font = [SPTheme fontOfSize:12 weight:UIFontWeightRegular];
     subLbl.textColor = SPTheme.textSecondaryColor;
 
     UILabel *sec1Lbl = [UILabel new];
     sec1Lbl.text = @"正在播放可见范围";
-    sec1Lbl.font = [SPTheme fontOfSize:12.5 weight:UIFontWeightSemibold];
+    sec1Lbl.font = [SPTheme fontOfSize:12 weight:UIFontWeightSemibold];
     sec1Lbl.textColor = SPTheme.textSecondaryColor;
 
     NSArray<NSDictionary *> *visOpts = @[
@@ -115,20 +118,20 @@ typedef NS_ENUM(NSInteger, SPProfilePickMode) {
         NSDictionary *info = visOpts[i];
         SPScaleButton *row = [SPScaleButton buttonWithType:UIButtonTypeCustom];
         row.tag = i;
-        row.layer.cornerRadius = 13.0;
+        row.layer.cornerRadius = SPRadiusMD;
         row.layer.cornerCurve = kCACornerCurveContinuous;
         row.layer.borderWidth = 1.0 / UIScreen.mainScreen.scale;
         [row addTarget:self action:@selector(visOptionTapped:) forControlEvents:UIControlEventTouchUpInside];
 
         UILabel *t = [UILabel new];
         t.text = info[@"title"];
-        t.font = [SPTheme fontOfSize:14.5 weight:UIFontWeightSemibold];
+        t.font = [SPTheme fontOfSize:15 weight:UIFontWeightSemibold];
         t.textColor = SPTheme.textPrimaryColor;
         t.userInteractionEnabled = NO;
 
         UILabel *s = [UILabel new];
         s.text = info[@"sub"];
-        s.font = [SPTheme fontOfSize:11.5 weight:UIFontWeightRegular];
+        s.font = [SPTheme fontOfSize:11 weight:UIFontWeightRegular];
         s.textColor = SPTheme.textSecondaryColor;
         s.userInteractionEnabled = NO;
 
@@ -165,12 +168,12 @@ typedef NS_ENUM(NSInteger, SPProfilePickMode) {
 
     UILabel *sec2Lbl = [UILabel new];
     sec2Lbl.text = @"状态与隐身";
-    sec2Lbl.font = [SPTheme fontOfSize:12.5 weight:UIFontWeightSemibold];
+    sec2Lbl.font = [SPTheme fontOfSize:12 weight:UIFontWeightSemibold];
     sec2Lbl.textColor = SPTheme.textSecondaryColor;
 
     UIView *togglesCard = [UIView new];
     togglesCard.backgroundColor = SPTheme.highlightColor;
-    togglesCard.layer.cornerRadius = 14.0;
+    togglesCard.layer.cornerRadius = SPRadiusMD;
     togglesCard.layer.cornerCurve = kCACornerCurveContinuous;
 
     _incogSwitch = [SPToggleSwitch new];
@@ -248,11 +251,11 @@ typedef NS_ENUM(NSInteger, SPProfilePickMode) {
     UIView *row = [UIView new];
     UILabel *t = [UILabel new];
     t.text = title;
-    t.font = [SPTheme fontOfSize:14.5 weight:UIFontWeightSemibold];
+    t.font = [SPTheme fontOfSize:15 weight:UIFontWeightSemibold];
     t.textColor = SPTheme.textPrimaryColor;
     UILabel *s = [UILabel new];
     s.text = sub;
-    s.font = [SPTheme fontOfSize:11.5 weight:UIFontWeightRegular];
+    s.font = [SPTheme fontOfSize:11 weight:UIFontWeightRegular];
     s.textColor = SPTheme.textSecondaryColor;
 
     [row addSubview:t];
@@ -364,12 +367,9 @@ typedef NS_ENUM(NSInteger, SPProfilePickMode) {
 
 @property (nonatomic, strong) UILabel *nicknameLabel;
 @property (nonatomic, strong) UILabel *usernameLabel;
+@property (nonatomic, strong) UIButton *inlineStatsButton;
 @property (nonatomic, strong) UILabel *bioLabel;
 @property (nonatomic, strong) UILabel *statusCaptionLabel;
-
-@property (nonatomic, strong) UILabel *friendsValLabel;
-@property (nonatomic, strong) UILabel *followingValLabel;
-@property (nonatomic, strong) UILabel *followersValLabel;
 
 @property (nonatomic, strong) UIStackView *mainStack;
 @property (nonatomic, strong) UIStackView *actionRow;
@@ -388,6 +388,8 @@ typedef NS_ENUM(NSInteger, SPProfilePickMode) {
 
 @property (nonatomic, strong) SPScaleButton *privacyEntryRow;
 @property (nonatomic, strong) UILabel *privacySummaryLabel;
+@property (nonatomic, strong) UIView *tasteSectionWrap;
+@property (nonatomic, strong) UIStackView *tasteItemsStack;
 @property (nonatomic, strong) SPScaleButton *statusNavButton;
 @property (nonatomic, strong) SPScaleButton *moreButton;
 @end
@@ -453,6 +455,7 @@ typedef NS_ENUM(NSInteger, SPProfilePickMode) {
     self.onlineDot.layer.borderColor = bg.CGColor;
     self.secondaryActionBtn.layer.borderColor = [SPTheme.separatorColor resolvedColorWithTraitCollection:tc].CGColor;
     self.privacyEntryRow.layer.borderColor = [SPTheme.separatorColor resolvedColorWithTraitCollection:tc].CGColor;
+    self.roomBannerCard.layer.borderColor = [[SPTheme.socialBlueColor resolvedColorWithTraitCollection:tc] colorWithAlphaComponent:0.38].CGColor;
     self.bannerBottomScrim.colors = @[[bg colorWithAlphaComponent:0.0], [bg colorWithAlphaComponent:0.78], bg];
     [self updateNavBarContrastForBanner];
 }
@@ -466,10 +469,8 @@ typedef NS_ENUM(NSInteger, SPProfilePickMode) {
     self.backNavButton.backgroundColor = pillBg;
     self.moreButton.tintColor = fg;
     self.moreButton.backgroundColor = pillBg;
+    self.statusNavButton.tintColor = fg;
     self.statusNavButton.backgroundColor = pillBg;
-    if (overPhoto) {
-        self.statusNavButton.tintColor = UIColor.whiteColor;
-    }
 }
 
 - (void)socialStateUpdated {
@@ -537,22 +538,22 @@ typedef NS_ENUM(NSInteger, SPProfilePickMode) {
 
     _navTitleLabel = [UILabel new];
     _navTitleLabel.text = self.isSelfProfile ? @"我的主页" : @"个人主页";
-    _navTitleLabel.font = [SPTheme fontOfSize:17 weight:UIFontWeightBold];
+    _navTitleLabel.font = [SPTheme fontOfSize:16 weight:UIFontWeightBold];
     _navTitleLabel.textColor = SPTheme.textPrimaryColor;
     [navBar addSubview:_navTitleLabel];
 
     _moreButton = [SPScaleButton buttonWithType:UIButtonTypeSystem];
-    [_moreButton sp_setSymbol:(self.isSelfProfile ? @"pencil" : @"ellipsis") size:18 weight:UIImageSymbolWeightMedium animated:NO];
+    [_moreButton sp_setSymbol:@"ellipsis" size:18 weight:UIImageSymbolWeightMedium animated:NO];
     _moreButton.tintColor = SPTheme.textPrimaryColor;
     _moreButton.layer.cornerRadius = 18.0;
     [_moreButton addTarget:self action:@selector(moreTapped) forControlEvents:UIControlEventTouchUpInside];
     [navBar addSubview:_moreButton];
 
     _statusNavButton = [SPScaleButton buttonWithType:UIButtonTypeSystem];
-    [_statusNavButton sp_setSymbol:@"face.smiling" size:18 weight:UIImageSymbolWeightMedium animated:NO];
+    [_statusNavButton sp_setSymbol:@"face.smiling" size:18 weight:UIImageSymbolWeightRegular animated:NO];
     _statusNavButton.tintColor = SPTheme.textPrimaryColor;
     _statusNavButton.layer.cornerRadius = 18.0;
-    _statusNavButton.hidden = !self.isSelfProfile;
+    _statusNavButton.hidden = YES;
     _statusNavButton.accessibilityLabel = @"设置个人状态";
     [_statusNavButton addTarget:self action:@selector(statusBadgeTapped) forControlEvents:UIControlEventTouchUpInside];
     [navBar addSubview:_statusNavButton];
@@ -565,36 +566,13 @@ typedef NS_ENUM(NSInteger, SPProfilePickMode) {
     UIView *content = [UIView new];
     [_scrollView addSubview:content];
 
-    if (self.isSelfProfile) {
-        UIButtonConfiguration *bCfg = [UIButtonConfiguration plainButtonConfiguration];
-        bCfg.title = @"背景";
-        bCfg.image = [SPTheme symbol:@"photo" size:11.5 weight:UIImageSymbolWeightSemibold];
-        bCfg.imagePadding = 4;
-        bCfg.baseForegroundColor = UIColor.whiteColor;
-        bCfg.contentInsets = NSDirectionalEdgeInsetsMake(0, 10, 0, 10);
-        bCfg.titleTextAttributesTransformer = ^NSDictionary *(NSDictionary *incoming) {
-            NSMutableDictionary *d = [incoming mutableCopy];
-            d[NSFontAttributeName] = [SPTheme fontOfSize:11.5 weight:UIFontWeightSemibold];
-            return d;
-        };
-        _bannerEditPill = [SPScaleButton buttonWithType:UIButtonTypeCustom];
-        _bannerEditPill.configuration = bCfg;
-        _bannerEditPill.backgroundColor = [UIColor colorWithWhite:0.08 alpha:0.46];
-        _bannerEditPill.layer.cornerRadius = 14.0;
-        _bannerEditPill.layer.cornerCurve = kCACornerCurveContinuous;
-        _bannerEditPill.layer.borderWidth = 1.0 / UIScreen.mainScreen.scale;
-        _bannerEditPill.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.22].CGColor;
-        [_bannerEditPill addTarget:self action:@selector(bannerEditTapped) forControlEvents:UIControlEventTouchUpInside];
-        [content addSubview:_bannerEditPill];
-    }
-
-    // Avatar + GitHub-style bottom-right status badge
+    // Spotify 杂志风左对齐头部：88pt 种子色头像 + 30pt 状态徽标 + 28pt Bold 大标题昵称 + 内联一行统计
     UIView *avatarWrap = [UIView new];
     [content addSubview:avatarWrap];
 
     _avatarButton = [UIControl new];
-    _avatarButton.backgroundColor = SPTheme.accentColor;
-    _avatarButton.layer.cornerRadius = 42.0;
+    _avatarButton.backgroundColor = [SPTheme avatarColorForSeed:@"profile"];
+    _avatarButton.layer.cornerRadius = 44.0;
     _avatarButton.layer.cornerCurve = kCACornerCurveCircular;
     _avatarButton.clipsToBounds = YES;
     if (self.isSelfProfile) {
@@ -603,11 +581,9 @@ typedef NS_ENUM(NSInteger, SPProfilePickMode) {
     [avatarWrap addSubview:_avatarButton];
 
     _avatarLabel = [UILabel new];
-    _avatarLabel.font = [SPTheme fontOfSize:34 weight:UIFontWeightBold];
+    _avatarLabel.font = [SPTheme fontOfSize:28 weight:UIFontWeightBold];
     _avatarLabel.textAlignment = NSTextAlignmentCenter;
-    _avatarLabel.textColor = [UIColor colorWithDynamicProvider:^UIColor *(UITraitCollection *tc) {
-        return (tc.userInterfaceStyle == UIUserInterfaceStyleLight) ? UIColor.whiteColor : [UIColor sp_colorWithHex:0x0B0B0C];
-    }];
+    _avatarLabel.textColor = UIColor.whiteColor;
     _avatarLabel.userInteractionEnabled = NO;
     [_avatarButton addSubview:_avatarLabel];
 
@@ -618,19 +594,22 @@ typedef NS_ENUM(NSInteger, SPProfilePickMode) {
     _avatarImageView.hidden = YES;
     [_avatarButton addSubview:_avatarImageView];
 
-    // 头像右下角状态徽标：纯展示，不拦截点击，避免换头像时误触
+    // 30pt 头像右下角状态徽标（2pt 描边 + 16pt 表情，本人主页可直接点击修改状态）
     _avatarStatusBadge = [UIView new];
     _avatarStatusBadge.backgroundColor = SPTheme.elevatedColor;
-    _avatarStatusBadge.layer.cornerRadius = 14.0;
+    _avatarStatusBadge.layer.cornerRadius = 15.0;
     _avatarStatusBadge.layer.cornerCurve = kCACornerCurveCircular;
-    _avatarStatusBadge.layer.borderWidth = 2.5;
+    _avatarStatusBadge.layer.borderWidth = 2.0;
     _avatarStatusBadge.layer.borderColor = [SPTheme.backgroundColor resolvedColorWithTraitCollection:[SPTheme resolvedTraitCollectionForView:self.view]].CGColor;
-    _avatarStatusBadge.userInteractionEnabled = NO;
+    _avatarStatusBadge.userInteractionEnabled = self.isSelfProfile;
     _avatarStatusBadge.hidden = YES;
+    if (self.isSelfProfile) {
+        [_avatarStatusBadge addGestureRecognizer:[[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(statusBadgeTapped)]];
+    }
     [avatarWrap addSubview:_avatarStatusBadge];
 
     _avatarStatusEmojiLabel = [UILabel new];
-    _avatarStatusEmojiLabel.font = [UIFont systemFontOfSize:14];
+    _avatarStatusEmojiLabel.font = [UIFont systemFontOfSize:16];
     _avatarStatusEmojiLabel.textAlignment = NSTextAlignmentCenter;
     _avatarStatusEmojiLabel.userInteractionEnabled = NO;
     [_avatarStatusBadge addSubview:_avatarStatusEmojiLabel];
@@ -643,72 +622,64 @@ typedef NS_ENUM(NSInteger, SPProfilePickMode) {
     [avatarWrap addSubview:_onlineDot];
 
     _nicknameLabel = [UILabel new];
-    _nicknameLabel.font = [SPTheme fontOfSize:24 weight:UIFontWeightBold];
+    _nicknameLabel.font = SPTheme.displayFont;
     _nicknameLabel.textColor = SPTheme.textPrimaryColor;
-    _nicknameLabel.textAlignment = NSTextAlignmentCenter;
+    _nicknameLabel.textAlignment = NSTextAlignmentNatural;
+    _nicknameLabel.numberOfLines = 2;
     [content addSubview:_nicknameLabel];
 
     _usernameLabel = [UILabel new];
-    _usernameLabel.font = [SPTheme monospacedDigitFontOfSize:13.5 weight:UIFontWeightMedium];
+    _usernameLabel.font = [SPTheme monospacedDigitFontOfSize:13 weight:UIFontWeightMedium];
     _usernameLabel.textColor = SPTheme.textSecondaryColor;
-    _usernameLabel.textAlignment = NSTextAlignmentCenter;
+    _usernameLabel.textAlignment = NSTextAlignmentNatural;
     [content addSubview:_usernameLabel];
 
+    _inlineStatsButton = [UIButton buttonWithType:UIButtonTypeCustom];
+    _inlineStatsButton.contentHorizontalAlignment = UIControlContentHorizontalAlignmentLeft;
+    _inlineStatsButton.titleLabel.font = [SPTheme monospacedDigitFontOfSize:13 weight:UIFontWeightMedium];
+    if (self.isSelfProfile) {
+        [_inlineStatsButton addTarget:self action:@selector(inlineStatsTapped) forControlEvents:UIControlEventTouchUpInside];
+    } else {
+        _inlineStatsButton.userInteractionEnabled = NO;
+    }
+    [content addSubview:_inlineStatsButton];
+
     _bioLabel = [UILabel new];
-    _bioLabel.font = [SPTheme fontOfSize:13.5 weight:UIFontWeightRegular];
+    _bioLabel.font = SPTheme.subheadFont;
     _bioLabel.textColor = SPTheme.textSecondaryColor;
-    _bioLabel.textAlignment = NSTextAlignmentCenter;
-    _bioLabel.numberOfLines = 0;
+    _bioLabel.textAlignment = NSTextAlignmentNatural;
+    _bioLabel.numberOfLines = 3;
+    _bioLabel.userInteractionEnabled = self.isSelfProfile;
+    if (self.isSelfProfile) {
+        [_bioLabel addGestureRecognizer:[[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(promptEditProfile)]];
+    }
     [content addSubview:_bioLabel];
 
-    // Subtle status caption (tappable for self; no redundant green button)
     _statusCaptionLabel = [UILabel new];
-    _statusCaptionLabel.font = [SPTheme fontOfSize:12.5 weight:UIFontWeightMedium];
-    _statusCaptionLabel.textColor = SPTheme.accentColor;
-    _statusCaptionLabel.textAlignment = NSTextAlignmentCenter;
+    _statusCaptionLabel.font = SPTheme.captionFont;
+    _statusCaptionLabel.textColor = SPTheme.socialVioletColor;
+    _statusCaptionLabel.textAlignment = NSTextAlignmentNatural;
     _statusCaptionLabel.numberOfLines = 1;
     _statusCaptionLabel.userInteractionEnabled = self.isSelfProfile;
     if (self.isSelfProfile) {
         [_statusCaptionLabel addGestureRecognizer:[[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(statusBadgeTapped)]];
     }
 
-    // 3-column metrics
-    UIView *metricsCard = [UIView new];
-    metricsCard.backgroundColor = SPTheme.elevatedColor;
-    metricsCard.layer.cornerRadius = 16.0;
-    metricsCard.layer.cornerCurve = kCACornerCurveContinuous;
-
-    UILabel *fVal = nil, *ingVal = nil, *erVal = nil;
-    UIView *c1 = [self metricCol:@"互关好友" valueLabel:&fVal tag:1];
-    UIView *c2 = [self metricCol:@"关注" valueLabel:&ingVal tag:2];
-    UIView *c3 = [self metricCol:@"粉丝" valueLabel:&erVal tag:3];
-    _friendsValLabel = fVal;
-    _followingValLabel = ingVal;
-    _followersValLabel = erVal;
-
-    UIStackView *metricStack = [[UIStackView alloc] initWithArrangedSubviews:@[c1, c2, c3]];
-    metricStack.axis = UILayoutConstraintAxisHorizontal;
-    metricStack.distribution = UIStackViewDistributionFillEqually;
-    [metricsCard addSubview:metricStack];
-    [metricStack mas_makeConstraints:^(MASConstraintMaker *make) {
-        make.edges.equalTo(metricsCard).insets(UIEdgeInsetsMake(12, 8, 12, 8));
-    }];
-
-    // Action row (ONLY for viewing other users — hidden on self profile to eliminate duplicate buttons!)
+    // Action row (ONLY for viewing other users)
     _primaryActionBtn = [SPScaleButton buttonWithType:UIButtonTypeCustom];
-    _primaryActionBtn.layer.cornerRadius = 22.0;
+    _primaryActionBtn.layer.cornerRadius = SPRadiusLG;
     _primaryActionBtn.layer.cornerCurve = kCACornerCurveContinuous;
-    _primaryActionBtn.titleLabel.font = [SPTheme fontOfSize:14.5 weight:UIFontWeightBold];
+    _primaryActionBtn.titleLabel.font = [SPTheme fontOfSize:15 weight:UIFontWeightBold];
     [_primaryActionBtn addTarget:self action:@selector(primaryActionTapped) forControlEvents:UIControlEventTouchUpInside];
 
     _secondaryActionBtn = [SPScaleButton buttonWithType:UIButtonTypeCustom];
     _secondaryActionBtn.backgroundColor = SPTheme.elevatedColor;
-    _secondaryActionBtn.layer.cornerRadius = 22.0;
+    _secondaryActionBtn.layer.cornerRadius = SPRadiusLG;
     _secondaryActionBtn.layer.cornerCurve = kCACornerCurveContinuous;
     _secondaryActionBtn.layer.borderWidth = 1.0 / UIScreen.mainScreen.scale;
     _secondaryActionBtn.layer.borderColor = SPTheme.separatorColor.CGColor;
     [_secondaryActionBtn setTitleColor:SPTheme.textPrimaryColor forState:UIControlStateNormal];
-    _secondaryActionBtn.titleLabel.font = [SPTheme fontOfSize:14.5 weight:UIFontWeightSemibold];
+    _secondaryActionBtn.titleLabel.font = [SPTheme fontOfSize:15 weight:UIFontWeightSemibold];
     [_secondaryActionBtn addTarget:self action:@selector(secondaryActionTapped) forControlEvents:UIControlEventTouchUpInside];
 
     _actionRow = [[UIStackView alloc] initWithArrangedSubviews:@[_primaryActionBtn, _secondaryActionBtn]];
@@ -723,18 +694,18 @@ typedef NS_ENUM(NSInteger, SPProfilePickMode) {
     // Now Playing Card
     _nowPlayingCard = [UIView new];
     _nowPlayingCard.backgroundColor = SPTheme.elevatedColor;
-    _nowPlayingCard.layer.cornerRadius = 16.0;
+    _nowPlayingCard.layer.cornerRadius = SPRadiusMD;
     _nowPlayingCard.layer.cornerCurve = kCACornerCurveContinuous;
     _nowPlayingCard.hidden = YES;
 
     _npCoverView = [UIImageView new];
     _npCoverView.contentMode = UIViewContentModeScaleAspectFill;
     _npCoverView.clipsToBounds = YES;
-    _npCoverView.layer.cornerRadius = 10.0;
+    _npCoverView.layer.cornerRadius = SPRadiusXS;
     [_nowPlayingCard addSubview:_npCoverView];
 
     _npBadgeLabel = [UILabel new];
-    _npBadgeLabel.font = [SPTheme fontOfSize:11.5 weight:UIFontWeightBold];
+    _npBadgeLabel.font = SPTheme.microFont;
     _npBadgeLabel.textColor = SPTheme.accentColor;
     [_nowPlayingCard addSubview:_npBadgeLabel];
 
@@ -744,7 +715,7 @@ typedef NS_ENUM(NSInteger, SPProfilePickMode) {
     [_nowPlayingCard addSubview:_npTrackLabel];
 
     _npArtistLabel = [UILabel new];
-    _npArtistLabel.font = [SPTheme fontOfSize:12.5 weight:UIFontWeightRegular];
+    _npArtistLabel.font = SPTheme.captionFont;
     _npArtistLabel.textColor = SPTheme.textSecondaryColor;
     [_nowPlayingCard addSubview:_npArtistLabel];
 
@@ -755,9 +726,9 @@ typedef NS_ENUM(NSInteger, SPProfilePickMode) {
     [_nowPlayingCard addSubview:_npPlayBtn];
 
     [_npCoverView mas_makeConstraints:^(MASConstraintMaker *make) {
-        make.left.top.equalTo(self.nowPlayingCard).offset(14);
-        make.bottom.equalTo(self.nowPlayingCard).offset(-14);
-        make.size.mas_equalTo(CGSizeMake(56, 56));
+        make.left.top.equalTo(self.nowPlayingCard).offset(12);
+        make.bottom.equalTo(self.nowPlayingCard).offset(-12);
+        make.size.mas_equalTo(CGSizeMake(54, 54));
     }];
     [_npPlayBtn mas_makeConstraints:^(MASConstraintMaker *make) {
         make.right.equalTo(self.nowPlayingCard).offset(-12);
@@ -781,7 +752,7 @@ typedef NS_ENUM(NSInteger, SPProfilePickMode) {
     // Active Listen Together Room Banner
     _roomBannerCard = [UIView new];
     _roomBannerCard.backgroundColor = [SPTheme.socialBlueColor colorWithAlphaComponent:0.14];
-    _roomBannerCard.layer.cornerRadius = 14.0;
+    _roomBannerCard.layer.cornerRadius = SPRadiusMD;
     _roomBannerCard.layer.cornerCurve = kCACornerCurveContinuous;
     _roomBannerCard.layer.borderWidth = 1.0;
     _roomBannerCard.layer.borderColor = [SPTheme.socialBlueColor colorWithAlphaComponent:0.38].CGColor;
@@ -789,44 +760,37 @@ typedef NS_ENUM(NSInteger, SPProfilePickMode) {
     [_roomBannerCard addGestureRecognizer:[[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(joinUserRoomTapped)]];
 
     _roomBannerLabel = [UILabel new];
-    _roomBannerLabel.font = [SPTheme fontOfSize:14 weight:UIFontWeightSemibold];
+    _roomBannerLabel.font = [SPTheme fontOfSize:15 weight:UIFontWeightSemibold];
     _roomBannerLabel.textColor = SPTheme.socialBlueColor;
     [_roomBannerCard addSubview:_roomBannerLabel];
     [_roomBannerLabel mas_makeConstraints:^(MASConstraintMaker *make) {
         make.edges.equalTo(self.roomBannerCard).insets(UIEdgeInsetsMake(12, 14, 12, 14));
     }];
 
-    // Self-only compact Privacy & Visibility entry row (opens refined sheet — no bulky segmented card!)
+    // Self-only compact Privacy & Visibility entry row
     _privacyEntryRow = [SPScaleButton buttonWithType:UIButtonTypeCustom];
     _privacyEntryRow.backgroundColor = SPTheme.elevatedColor;
-    _privacyEntryRow.layer.cornerRadius = 15.0;
+    _privacyEntryRow.layer.cornerRadius = SPRadiusMD;
     _privacyEntryRow.layer.cornerCurve = kCACornerCurveContinuous;
     _privacyEntryRow.layer.borderWidth = 1.0 / UIScreen.mainScreen.scale;
     _privacyEntryRow.hidden = !self.isSelfProfile;
     [_privacyEntryRow addTarget:self action:@selector(openPrivacySheet) forControlEvents:UIControlEventTouchUpInside];
 
-    UIView *privIconBox = [UIView new];
-    privIconBox.backgroundColor = [SPTheme.socialVioletColor colorWithAlphaComponent:0.14];
-    privIconBox.layer.cornerRadius = 10.0;
-    privIconBox.layer.cornerCurve = kCACornerCurveContinuous;
-    privIconBox.userInteractionEnabled = NO;
-    [_privacyEntryRow addSubview:privIconBox];
-
-    UIImageView *privIcon = [[UIImageView alloc] initWithImage:[SPTheme symbol:@"eye.slash.fill" size:15 weight:UIImageSymbolWeightSemibold]];
-    privIcon.tintColor = SPTheme.socialVioletColor;
+    UIImageView *privIcon = [[UIImageView alloc] initWithImage:[SPTheme symbol:@"eye.slash" size:18 weight:UIImageSymbolWeightRegular]];
+    privIcon.tintColor = SPTheme.textPrimaryColor;
     privIcon.contentMode = UIViewContentModeScaleAspectFit;
     privIcon.userInteractionEnabled = NO;
-    [privIconBox addSubview:privIcon];
+    [_privacyEntryRow addSubview:privIcon];
 
     UILabel *privTitle = [UILabel new];
     privTitle.text = @"展示与隐私";
-    privTitle.font = [SPTheme fontOfSize:14.5 weight:UIFontWeightSemibold];
+    privTitle.font = [SPTheme fontOfSize:15 weight:UIFontWeightSemibold];
     privTitle.textColor = SPTheme.textPrimaryColor;
     privTitle.userInteractionEnabled = NO;
     [_privacyEntryRow addSubview:privTitle];
 
     _privacySummaryLabel = [UILabel new];
-    _privacySummaryLabel.font = [SPTheme fontOfSize:12 weight:UIFontWeightRegular];
+    _privacySummaryLabel.font = SPTheme.captionFont;
     _privacySummaryLabel.textColor = SPTheme.textSecondaryColor;
     _privacySummaryLabel.userInteractionEnabled = NO;
     [_privacyEntryRow addSubview:_privacySummaryLabel];
@@ -836,14 +800,10 @@ typedef NS_ENUM(NSInteger, SPProfilePickMode) {
     privChev.userInteractionEnabled = NO;
     [_privacyEntryRow addSubview:privChev];
 
-    [privIconBox mas_makeConstraints:^(MASConstraintMaker *make) {
-        make.left.equalTo(self.privacyEntryRow).offset(14);
-        make.centerY.equalTo(self.privacyEntryRow);
-        make.size.mas_equalTo(CGSizeMake(34, 34));
-    }];
     [privIcon mas_makeConstraints:^(MASConstraintMaker *make) {
-        make.center.equalTo(privIconBox);
-        make.size.mas_equalTo(CGSizeMake(18, 18));
+        make.left.equalTo(self.privacyEntryRow).offset(16);
+        make.centerY.equalTo(self.privacyEntryRow);
+        make.size.mas_equalTo(CGSizeMake(22, 22));
     }];
     [privChev mas_makeConstraints:^(MASConstraintMaker *make) {
         make.right.equalTo(self.privacyEntryRow).offset(-14);
@@ -851,21 +811,43 @@ typedef NS_ENUM(NSInteger, SPProfilePickMode) {
         make.size.mas_equalTo(CGSizeMake(10, 14));
     }];
     [privTitle mas_makeConstraints:^(MASConstraintMaker *make) {
-        make.top.equalTo(self.privacyEntryRow).offset(11);
-        make.left.equalTo(privIconBox.mas_right).offset(12);
+        make.top.equalTo(self.privacyEntryRow).offset(12);
+        make.left.equalTo(privIcon.mas_right).offset(12);
         make.right.equalTo(privChev.mas_left).offset(-8);
     }];
     [_privacySummaryLabel mas_makeConstraints:^(MASConstraintMaker *make) {
         make.top.equalTo(privTitle.mas_bottom).offset(2);
         make.left.right.equalTo(privTitle);
-        make.bottom.equalTo(self.privacyEntryRow).offset(-11);
+        make.bottom.equalTo(self.privacyEntryRow).offset(-12);
+    }];
+
+    // 个人音乐品味区（歌单与最近常听，告别下半屏留白）
+    _tasteSectionWrap = [UIView new];
+    _tasteSectionWrap.hidden = !self.isSelfProfile;
+    UILabel *tasteTitle = [UILabel new];
+    tasteTitle.text = @"歌单与最近常听";
+    tasteTitle.font = SPTheme.title2Font;
+    tasteTitle.textColor = SPTheme.textPrimaryColor;
+    [_tasteSectionWrap addSubview:tasteTitle];
+
+    _tasteItemsStack = [UIStackView new];
+    _tasteItemsStack.axis = UILayoutConstraintAxisVertical;
+    _tasteItemsStack.spacing = 10;
+    [_tasteSectionWrap addSubview:_tasteItemsStack];
+
+    [tasteTitle mas_makeConstraints:^(MASConstraintMaker *make) {
+        make.top.left.right.equalTo(self.tasteSectionWrap);
+    }];
+    [_tasteItemsStack mas_makeConstraints:^(MASConstraintMaker *make) {
+        make.top.equalTo(tasteTitle.mas_bottom).offset(12);
+        make.left.right.bottom.equalTo(self.tasteSectionWrap);
     }];
 
     _mainStack = [[UIStackView alloc] initWithArrangedSubviews:@[
-        _statusCaptionLabel, metricsCard, _actionRow, _nowPlayingCard, _roomBannerCard, _privacyEntryRow
+        _statusCaptionLabel, _actionRow, _nowPlayingCard, _roomBannerCard, _privacyEntryRow, _tasteSectionWrap
     ]];
     _mainStack.axis = UILayoutConstraintAxisVertical;
-    _mainStack.spacing = 14;
+    _mainStack.spacing = 16;
     [content addSubview:_mainStack];
 
     // Layout
@@ -916,18 +898,11 @@ typedef NS_ENUM(NSInteger, SPProfilePickMode) {
         make.edges.equalTo(self.scrollView);
         make.width.equalTo(self.scrollView);
     }];
-    if (_bannerEditPill) {
-        [_bannerEditPill mas_makeConstraints:^(MASConstraintMaker *make) {
-            make.top.equalTo(content).offset(10);
-            make.right.equalTo(content).offset(-SPMarginHorizontal);
-            make.height.mas_equalTo(28);
-        }];
-    }
     [self refreshDynamicBorders];
     [avatarWrap mas_makeConstraints:^(MASConstraintMaker *make) {
-        make.top.equalTo(content).offset(16);
-        make.centerX.equalTo(content);
-        make.size.mas_equalTo(CGSizeMake(84, 84));
+        make.top.equalTo(content).offset(14);
+        make.left.equalTo(content).offset(SPMarginHorizontal);
+        make.size.mas_equalTo(CGSizeMake(88, 88));
     }];
     [_avatarButton mas_makeConstraints:^(MASConstraintMaker *make) {
         make.edges.equalTo(avatarWrap);
@@ -939,9 +914,9 @@ typedef NS_ENUM(NSInteger, SPProfilePickMode) {
         make.edges.equalTo(self.avatarButton);
     }];
     [_avatarStatusBadge mas_makeConstraints:^(MASConstraintMaker *make) {
-        make.right.equalTo(avatarWrap).offset(2);
-        make.bottom.equalTo(avatarWrap).offset(2);
-        make.size.mas_equalTo(CGSizeMake(28, 28));
+        make.right.equalTo(avatarWrap).offset(3);
+        make.bottom.equalTo(avatarWrap).offset(3);
+        make.size.mas_equalTo(CGSizeMake(30, 30));
     }];
     [_avatarStatusEmojiLabel mas_makeConstraints:^(MASConstraintMaker *make) {
         make.edges.equalTo(self.avatarStatusBadge);
@@ -952,69 +927,148 @@ typedef NS_ENUM(NSInteger, SPProfilePickMode) {
         make.size.mas_equalTo(CGSizeMake(12, 12));
     }];
     [_nicknameLabel mas_makeConstraints:^(MASConstraintMaker *make) {
-        make.top.equalTo(avatarWrap.mas_bottom).offset(12);
-        make.left.equalTo(content).offset(20);
-        make.right.equalTo(content).offset(-20);
+        make.top.equalTo(avatarWrap).offset(4);
+        make.left.equalTo(avatarWrap.mas_right).offset(16);
+        make.right.equalTo(content).offset(-SPMarginHorizontal);
     }];
     [_usernameLabel mas_makeConstraints:^(MASConstraintMaker *make) {
-        make.top.equalTo(self.nicknameLabel.mas_bottom).offset(3);
+        make.top.equalTo(self.nicknameLabel.mas_bottom).offset(2);
         make.left.right.equalTo(self.nicknameLabel);
     }];
-    [_bioLabel mas_makeConstraints:^(MASConstraintMaker *make) {
+    [_inlineStatsButton mas_makeConstraints:^(MASConstraintMaker *make) {
         make.top.equalTo(self.usernameLabel.mas_bottom).offset(6);
-        make.left.equalTo(content).offset(28);
-        make.right.equalTo(content).offset(-28);
+        make.left.right.equalTo(self.nicknameLabel);
+        make.height.mas_greaterThanOrEqualTo(22);
+    }];
+    [_bioLabel mas_makeConstraints:^(MASConstraintMaker *make) {
+        make.top.greaterThanOrEqualTo(avatarWrap.mas_bottom).offset(14);
+        make.top.greaterThanOrEqualTo(self.inlineStatsButton.mas_bottom).offset(12);
+        make.left.equalTo(content).offset(SPMarginHorizontal);
+        make.right.equalTo(content).offset(-SPMarginHorizontal);
     }];
     [_mainStack mas_makeConstraints:^(MASConstraintMaker *make) {
-        make.top.equalTo(self.bioLabel.mas_bottom).offset(14);
+        make.top.equalTo(self.bioLabel.mas_bottom).offset(16);
         make.left.equalTo(content).offset(SPMarginHorizontal);
         make.right.equalTo(content).offset(-SPMarginHorizontal);
         make.bottom.equalTo(content).offset(-32);
     }];
 }
 
-- (UIView *)metricCol:(NSString *)title valueLabel:(UILabel * __strong *)outVal tag:(NSInteger)tabTag {
-    SPScaleButton *v = [SPScaleButton buttonWithType:UIButtonTypeCustom];
-    v.tag = tabTag;
-    if (self.isSelfProfile) {
-        [v addTarget:self action:@selector(metricTapped:) forControlEvents:UIControlEventTouchUpInside];
-    } else {
-        v.userInteractionEnabled = NO;
-    }
-
-    UILabel *val = [UILabel new];
-    val.font = [SPTheme monospacedDigitFontOfSize:19 weight:UIFontWeightBold];
-    val.textColor = SPTheme.textPrimaryColor;
-    val.textAlignment = NSTextAlignmentCenter;
-    val.text = @"0";
-    val.userInteractionEnabled = NO;
-
-    UILabel *lbl = [UILabel new];
-    lbl.font = [SPTheme fontOfSize:12 weight:UIFontWeightRegular];
-    lbl.textColor = SPTheme.textSecondaryColor;
-    lbl.textAlignment = NSTextAlignmentCenter;
-    lbl.text = title;
-    lbl.userInteractionEnabled = NO;
-
-    [v addSubview:val];
-    [v addSubview:lbl];
-    [val mas_makeConstraints:^(MASConstraintMaker *make) {
-        make.top.left.right.equalTo(v);
-    }];
-    [lbl mas_makeConstraints:^(MASConstraintMaker *make) {
-        make.top.equalTo(val.mas_bottom).offset(3);
-        make.left.right.bottom.equalTo(v);
-    }];
-    if (outVal) *outVal = val;
-    return v;
-}
-
-- (void)metricTapped:(UIButton *)sender {
+- (void)inlineStatsTapped {
     if (!self.isSelfProfile) return;
     [SPHaptics light];
     SPFriendsHubViewController *vc = [SPFriendsHubViewController new];
-    vc.initialTab = sender.tag;
+    vc.initialTab = 1;
     [self.navigationController pushViewController:vc animated:YES];
+}
+
+- (void)rebuildTasteShowcase {
+    for (UIView *v in [self.tasteItemsStack.arrangedSubviews copy]) {
+        [self.tasteItemsStack removeArrangedSubview:v];
+        [v removeFromSuperview];
+    }
+    if (!self.isSelfProfile) {
+        self.tasteSectionWrap.hidden = YES;
+        return;
+    }
+    NSMutableArray<UIView *> *rows = [NSMutableArray array];
+    NSArray<SPPlaylist *> *playlists = [SPLibraryStore shared].userPlaylists;
+    NSInteger plLimit = MIN((NSInteger)playlists.count, 3);
+    for (NSInteger i = 0; i < plLimit; i++) {
+        SPPlaylist *pl = playlists[i];
+        UIView *row = [self tasteRowWithItem:pl subtitle:[NSString stringWithFormat:@"自建歌单 · %lu 首", (unsigned long)pl.tracks.count] isTrack:NO index:i];
+        [rows addObject:row];
+    }
+    NSArray<SPTrack *> *recent = [SPHistoryStore shared].recentTracks;
+    NSInteger recLimit = MIN((NSInteger)recent.count, 3);
+    for (NSInteger i = 0; i < recLimit; i++) {
+        SPTrack *t = recent[i];
+        UIView *row = [self tasteRowWithItem:t subtitle:[NSString stringWithFormat:@"最近常听 · %@", t.artistNames] isTrack:YES index:i];
+        [rows addObject:row];
+    }
+    self.tasteSectionWrap.hidden = (rows.count == 0);
+    for (UIView *r in rows) {
+        [self.tasteItemsStack addArrangedSubview:r];
+    }
+}
+
+- (UIView *)tasteRowWithItem:(id<SPMediaItem>)item subtitle:(NSString *)subtitle isTrack:(BOOL)isTrack index:(NSInteger)idx {
+    SPScaleButton *row = [SPScaleButton buttonWithType:UIButtonTypeCustom];
+    row.isStatic = YES;
+    row.backgroundColor = SPTheme.elevatedColor;
+    row.layer.cornerRadius = SPRadiusMD;
+    row.layer.cornerCurve = kCACornerCurveContinuous;
+    row.tag = (isTrack ? 1000 : 2000) + idx;
+    [row addTarget:self action:@selector(tasteRowTapped:) forControlEvents:UIControlEventTouchUpInside];
+
+    UIImageView *cover = [UIImageView new];
+    cover.contentMode = UIViewContentModeScaleAspectFill;
+    cover.clipsToBounds = YES;
+    cover.layer.cornerRadius = SPRadiusXS;
+    cover.userInteractionEnabled = NO;
+    [cover sp_setCoverWithItem:item];
+    [row addSubview:cover];
+
+    UILabel *title = [UILabel new];
+    title.text = item.title;
+    title.font = [SPTheme fontOfSize:15 weight:UIFontWeightSemibold];
+    title.textColor = SPTheme.textPrimaryColor;
+    title.userInteractionEnabled = NO;
+
+    UILabel *sub = [UILabel new];
+    sub.text = subtitle;
+    sub.font = SPTheme.captionFont;
+    sub.textColor = SPTheme.textSecondaryColor;
+    sub.userInteractionEnabled = NO;
+
+    UIStackView *ts = [[UIStackView alloc] initWithArrangedSubviews:@[title, sub]];
+    ts.axis = UILayoutConstraintAxisVertical;
+    ts.spacing = 2;
+    ts.userInteractionEnabled = NO;
+    [row addSubview:ts];
+
+    UIImageView *chev = [[UIImageView alloc] initWithImage:[SPTheme symbol:(isTrack ? @"play.fill" : @"chevron.right") size:13 weight:UIImageSymbolWeightSemibold]];
+    chev.tintColor = SPTheme.textTertiaryColor;
+    chev.contentMode = UIViewContentModeScaleAspectFit;
+    chev.userInteractionEnabled = NO;
+    [chev setContentHuggingPriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisHorizontal];
+    [chev setContentCompressionResistancePriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisHorizontal];
+    [row addSubview:chev];
+
+    [cover mas_makeConstraints:^(MASConstraintMaker *make) {
+        make.left.top.equalTo(row).offset(10);
+        make.bottom.equalTo(row).offset(-10);
+        make.size.mas_equalTo(CGSizeMake(44, 44));
+    }];
+    [chev mas_makeConstraints:^(MASConstraintMaker *make) {
+        make.right.equalTo(row).offset(-14);
+        make.centerY.equalTo(row);
+        make.size.mas_equalTo(CGSizeMake(14, 14));
+    }];
+    [ts mas_makeConstraints:^(MASConstraintMaker *make) {
+        make.left.equalTo(cover.mas_right).offset(12);
+        make.right.equalTo(chev.mas_left).offset(-10);
+        make.centerY.equalTo(row);
+    }];
+    return row;
+}
+
+- (void)tasteRowTapped:(UIButton *)sender {
+    [SPHaptics light];
+    if (sender.tag >= 2000) {
+        NSInteger idx = sender.tag - 2000;
+        NSArray<SPPlaylist *> *pls = [SPLibraryStore shared].userPlaylists;
+        if (idx >= 0 && idx < (NSInteger)pls.count) {
+            SPDetailViewController *vc = [[SPDetailViewController alloc] initWithMediaItem:pls[idx]];
+            [self.navigationController pushViewController:vc animated:YES];
+        }
+    } else if (sender.tag >= 1000) {
+        NSInteger idx = sender.tag - 1000;
+        NSArray<SPTrack *> *recent = [SPHistoryStore shared].recentTracks;
+        if (idx >= 0 && idx < (NSInteger)recent.count) {
+            [[SPPlayerService shared] playTracks:recent startIndex:(NSUInteger)idx contextTitle:@"最近常听"];
+        }
+    }
 }
 
 - (void)renderUser {
@@ -1022,11 +1076,24 @@ typedef NS_ENUM(NSInteger, SPProfilePickMode) {
     SPUser *authUser = [SPAuthService shared].currentUser;
     NSString *nick = u.nickname.length > 0 ? u.nickname : (self.isSelfProfile ? authUser.nickname : @"用户");
     NSString *handle = u.username.length > 0 ? u.username : (self.isSelfProfile ? authUser.account : @"");
-    self.avatarButton.backgroundColor = SPTheme.accentColor;
+    NSString *seed = u.userId.length > 0 ? u.userId : (handle.length > 0 ? handle : nick);
+    self.avatarButton.backgroundColor = [SPTheme avatarColorForSeed:seed];
     self.avatarLabel.text = u ? u.avatarInitial : (authUser.avatarInitial ?: @"U");
     self.nicknameLabel.text = nick;
     self.usernameLabel.text = handle.length > 0 ? [@"@" stringByAppendingString:handle] : @"";
-    self.bioLabel.text = u.bio.length > 0 ? u.bio : (self.isSelfProfile ? @"轻触头像可更换照片 · 右上角编辑简介" : @"这个人很懒，什么都没写");
+
+    if (u.bio.length > 0) {
+        self.bioLabel.text = u.bio;
+        self.bioLabel.textColor = SPTheme.textSecondaryColor;
+        self.bioLabel.hidden = NO;
+    } else if (self.isSelfProfile) {
+        self.bioLabel.text = @"添加简介";
+        self.bioLabel.textColor = SPTheme.textTertiaryColor;
+        self.bioLabel.hidden = NO;
+    } else {
+        self.bioLabel.text = nil;
+        self.bioLabel.hidden = YES;
+    }
 
     // Custom avatar
     NSString *absAvatar = [SPSocialAPIClient resolvedAbsoluteURLString:u.avatarURL];
@@ -1070,10 +1137,11 @@ typedef NS_ENUM(NSInteger, SPProfilePickMode) {
     SPSocialStatus *st = u.status;
     BOOL isHiddenStatus = self.isSelfProfile && ([SPSocialManager shared].statusHidden || u.statusHidden);
     BOOL hasStatus = (st && (st.emoji.length > 0 || st.text.length > 0 || st.isBusy));
-    self.avatarStatusBadge.hidden = !hasStatus;
+    self.avatarStatusBadge.hidden = (!hasStatus && !self.isSelfProfile);
     self.avatarStatusBadge.alpha = isHiddenStatus ? 0.52 : 1.0;
     if (hasStatus) {
         self.avatarStatusEmojiLabel.text = st.emoji.length > 0 ? st.emoji : (st.isBusy ? @"🔕" : @"💬");
+        self.avatarStatusEmojiLabel.textColor = SPTheme.textPrimaryColor;
         self.avatarStatusBadge.backgroundColor = st.isBusy ? SPTheme.socialAmberColor : SPTheme.elevatedColor;
         NSString *busySuffix = st.isBusy ? @" · 忙碌" : @"";
         NSString *hiddenSuffix = isHiddenStatus ? @" · 已对他人隐藏" : @"";
@@ -1082,17 +1150,31 @@ typedef NS_ENUM(NSInteger, SPProfilePickMode) {
             ? SPTheme.textSecondaryColor
             : (st.isBusy ? SPTheme.socialAmberColor : SPTheme.socialVioletColor);
         self.statusCaptionLabel.hidden = NO;
-        self.statusNavButton.tintColor = self.hasCustomBannerImage
-            ? UIColor.whiteColor
-            : (st.isBusy ? SPTheme.socialAmberColor : SPTheme.socialVioletColor);
     } else {
+        self.avatarStatusEmojiLabel.text = @"＋";
+        self.avatarStatusEmojiLabel.textColor = SPTheme.textSecondaryColor;
+        self.avatarStatusBadge.backgroundColor = SPTheme.elevatedColor;
         self.statusCaptionLabel.hidden = YES;
-        self.statusNavButton.tintColor = self.hasCustomBannerImage ? UIColor.whiteColor : SPTheme.textPrimaryColor;
     }
 
-    self.friendsValLabel.text = [NSString stringWithFormat:@"%ld", (long)u.friendsCount];
-    self.followingValLabel.text = [NSString stringWithFormat:@"%ld", (long)u.followingCount];
-    self.followersValLabel.text = [NSString stringWithFormat:@"%ld", (long)u.followersCount];
+    NSDictionary *numAttrs = @{
+        NSFontAttributeName: [SPTheme monospacedDigitFontOfSize:13 weight:UIFontWeightBold],
+        NSForegroundColorAttributeName: SPTheme.textPrimaryColor
+    };
+    NSDictionary *lblAttrs = @{
+        NSFontAttributeName: [SPTheme fontOfSize:13 weight:UIFontWeightRegular],
+        NSForegroundColorAttributeName: SPTheme.textSecondaryColor
+    };
+    NSMutableAttributedString *statsAttr = [NSMutableAttributedString new];
+    [statsAttr appendAttributedString:[[NSAttributedString alloc] initWithString:[NSString stringWithFormat:@"%ld", (long)u.friendsCount] attributes:numAttrs]];
+    [statsAttr appendAttributedString:[[NSAttributedString alloc] initWithString:@" 好友 · " attributes:lblAttrs]];
+    [statsAttr appendAttributedString:[[NSAttributedString alloc] initWithString:[NSString stringWithFormat:@"%ld", (long)u.followingCount] attributes:numAttrs]];
+    [statsAttr appendAttributedString:[[NSAttributedString alloc] initWithString:@" 关注 · " attributes:lblAttrs]];
+    [statsAttr appendAttributedString:[[NSAttributedString alloc] initWithString:[NSString stringWithFormat:@"%ld", (long)u.followersCount] attributes:numAttrs]];
+    [statsAttr appendAttributedString:[[NSAttributedString alloc] initWithString:@" 粉丝" attributes:lblAttrs]];
+    [self.inlineStatsButton setAttributedTitle:statsAttr forState:UIControlStateNormal];
+
+    [self rebuildTasteShowcase];
 
     if (self.isSelfProfile) {
         self.actionRow.hidden = YES;
@@ -1166,7 +1248,7 @@ typedef NS_ENUM(NSInteger, SPProfilePickMode) {
         [weakSelf openPhotoPickerForMode:SPProfilePickModeAvatar];
     }];
     SPBottomSheetOption *resetOpt = [SPBottomSheetOption optionWithIcon:@"arrow.counterclockwise"
-                                                              iconColor:[UIColor sp_colorWithHex:0xEF4444]
+                                                              iconColor:SPTheme.dangerColor
                                                                   title:@"恢复默认首字母头像"
                                                                subtitle:nil
                                                                selected:NO
@@ -1175,7 +1257,7 @@ typedef NS_ENUM(NSInteger, SPProfilePickMode) {
             if (err) { [SPToast showMessage:err.localizedDescription]; return; }
             weakSelf.user = updated;
             [weakSelf renderUser];
-            [[SPSocialManager shared] refreshProfileAndCounts:nil];
+            [[SPSocialManager shared] applyUpdatedSelfProfile:updated];
             [SPToast showMessage:@"已恢复默认头像"];
         }];
     }];
@@ -1205,7 +1287,7 @@ typedef NS_ENUM(NSInteger, SPProfilePickMode) {
         [weakSelf openPhotoPickerForMode:SPProfilePickModeBanner];
     }];
     SPBottomSheetOption *resetOpt = [SPBottomSheetOption optionWithIcon:@"arrow.counterclockwise"
-                                                              iconColor:[UIColor sp_colorWithHex:0xEF4444]
+                                                              iconColor:SPTheme.dangerColor
                                                                   title:@"恢复默认渐变背景"
                                                                subtitle:nil
                                                                selected:NO
@@ -1214,7 +1296,7 @@ typedef NS_ENUM(NSInteger, SPProfilePickMode) {
             if (err) { [SPToast showMessage:err.localizedDescription]; return; }
             weakSelf.user = updated;
             [weakSelf renderUser];
-            [[SPSocialManager shared] refreshProfileAndCounts:nil];
+            [[SPSocialManager shared] applyUpdatedSelfProfile:updated];
             [SPToast showMessage:@"已恢复默认背景"];
         }];
     }];
@@ -1261,7 +1343,7 @@ typedef NS_ENUM(NSInteger, SPProfilePickMode) {
                             }
                             strongSelf.user = updated;
                             [strongSelf renderUser];
-                            [[SPSocialManager shared] refreshProfileAndCounts:nil];
+                            [[SPSocialManager shared] applyUpdatedSelfProfile:updated];
                             [SPToast showMessage:@"主页背景已更新"];
                         }];
                     } else {
@@ -1273,7 +1355,7 @@ typedef NS_ENUM(NSInteger, SPProfilePickMode) {
                             }
                             strongSelf.user = updated;
                             [strongSelf renderUser];
-                            [[SPSocialManager shared] refreshProfileAndCounts:nil];
+                            [[SPSocialManager shared] applyUpdatedSelfProfile:updated];
                             [SPToast showMessage:@"头像已更新"];
                         }];
                     }
@@ -1332,7 +1414,7 @@ typedef NS_ENUM(NSInteger, SPProfilePickMode) {
     SPBottomSheetController *sheet = [SPBottomSheetController confirmSheetWithTitle:@"取消关注"
                                                                            subtitle:[NSString stringWithFormat:@"取消关注 %@ 后，将同时解除互关好友关系。", self.user.nickname ?: @"该用户"]
                                                                          headerIcon:@"person.badge.minus"
-                                                                    headerIconColor:[UIColor sp_colorWithHex:0xEF4444]
+                                                                    headerIconColor:SPTheme.dangerColor
                                                                       highlightCode:nil
                                                                        primaryTitle:@"取消关注"
                                                                         destructive:YES
@@ -1350,15 +1432,45 @@ typedef NS_ENUM(NSInteger, SPProfilePickMode) {
 - (void)moreTapped {
     [SPHaptics light];
     if (self.isSelfProfile) {
-        [self promptEditProfile];
+        __weak typeof(self) weakSelf = self;
+        SPBottomSheetOption *editOpt = [SPBottomSheetOption optionWithIcon:@"pencil"
+                                                                 iconColor:SPTheme.textPrimaryColor
+                                                                     title:@"编辑资料"
+                                                                  subtitle:nil
+                                                                  selected:NO
+                                                                    action:^{ [weakSelf promptEditProfile]; }];
+        SPBottomSheetOption *avatarOpt = [SPBottomSheetOption optionWithIcon:@"person.crop.circle"
+                                                                   iconColor:SPTheme.textPrimaryColor
+                                                                       title:@"更换头像"
+                                                                    subtitle:nil
+                                                                    selected:NO
+                                                                      action:^{ [weakSelf avatarTapped]; }];
+        SPBottomSheetOption *bannerOpt = [SPBottomSheetOption optionWithIcon:@"photo"
+                                                                   iconColor:SPTheme.textPrimaryColor
+                                                                       title:@"更换背景"
+                                                                    subtitle:nil
+                                                                    selected:NO
+                                                                      action:^{ [weakSelf bannerEditTapped]; }];
+        SPBottomSheetOption *statusOpt = [SPBottomSheetOption optionWithIcon:@"face.smiling"
+                                                                   iconColor:SPTheme.socialVioletColor
+                                                                       title:@"个人状态"
+                                                                    subtitle:nil
+                                                                    selected:NO
+                                                                      action:^{ [weakSelf statusBadgeTapped]; }];
+        SPBottomSheetController *sheet = [SPBottomSheetController optionsSheetWithTitle:@"编辑主页"
+                                                                               subtitle:nil
+                                                                             headerIcon:@"slider.horizontal.3"
+                                                                        headerIconColor:SPTheme.textPrimaryColor
+                                                                                options:@[editOpt, avatarOpt, bannerOpt, statusOpt]];
+        [sheet presentFrom:self];
         return;
     }
     if (!self.user) return;
     __weak typeof(self) weakSelf = self;
     SPBottomSheetOption *blockOpt = [SPBottomSheetOption optionWithIcon:@"hand.raised.fill"
-                                                              iconColor:[UIColor sp_colorWithHex:0xEF4444]
+                                                              iconColor:SPTheme.dangerColor
                                                                   title:@"拉黑该用户"
-                                                               subtitle:@"拉黑后自动清除双向关注且彼此不可见"
+                                                               subtitle:@"解除好友且彼此不可见"
                                                                selected:NO
                                                                  action:^{
         [[SPSocialAPIClient shared] blockUserId:weakSelf.user.userId completion:^(BOOL ok, NSError *err) {
@@ -1396,7 +1508,7 @@ typedef NS_ENUM(NSInteger, SPProfilePickMode) {
             if (err) { [SPToast showMessage:err.localizedDescription]; return; }
             weakSelf.user = updated;
             [weakSelf renderUser];
-            [[SPSocialManager shared] refreshProfileAndCounts:nil];
+            [[SPSocialManager shared] applyUpdatedSelfProfile:updated];
             [SPToast showMessage:@"资料已更新"];
         }];
     }];

@@ -358,13 +358,14 @@ static const CGFloat SPDialPixelsPerMHz = 36.0;
           @"kw": @[@"摇滚 乐队", @"电子 节奏", @"运动 活力"]},
     ];
     NSMutableArray<SPMoodStation *> *arr = [NSMutableArray arrayWithCapacity:specs.count];
-    for (NSDictionary *d in specs) {
+    for (NSUInteger idx = 0; idx < specs.count; idx++) {
+        NSDictionary *d = specs[idx];
         SPMoodStation *s = [SPMoodStation new];
         s.name = d[@"name"];
         s.frequencyMHz = [d[@"freq"] doubleValue];
         s.symbolName = d[@"symbol"];
-        s.accentColor = [UIColor sp_colorWithHex:(uint32_t)[d[@"hex"] unsignedIntValue]];
-        s.lightTextAccentColor = [UIColor sp_colorWithHex:(uint32_t)[d[@"lightHex"] unsignedIntValue]];
+        s.accentColor = [SPTheme moodStationColorForIndex:idx lightText:NO];
+        s.lightTextAccentColor = [SPTheme moodStationColorForIndex:idx lightText:YES];
         s.tagline = d[@"tag"];
         s.keywords = d[@"kw"];
         [arr addObject:s];
@@ -394,7 +395,7 @@ static const CGFloat SPDialPixelsPerMHz = 36.0;
 
     UILabel *titleLabel = [UILabel new];
     titleLabel.text = @"漫游调频";
-    titleLabel.font = [SPTheme fontOfSize:17 weight:UIFontWeightBold];
+    titleLabel.font = [SPTheme fontOfSize:16 weight:UIFontWeightBold];
     titleLabel.textColor = SPTheme.textPrimaryColor;
     [_navBar addSubview:titleLabel];
 
@@ -409,7 +410,7 @@ static const CGFloat SPDialPixelsPerMHz = 36.0;
     [onAirPill addSubview:_onAirDot];
 
     _onAirLabel = [UILabel new];
-    _onAirLabel.font = [SPTheme monospacedDigitFontOfSize:10.5 weight:UIFontWeightBold];
+    _onAirLabel.font = [SPTheme monospacedDigitFontOfSize:11 weight:UIFontWeightBold];
     _onAirLabel.textColor = SPTheme.textSecondaryColor;
     _onAirLabel.text = @"FM READY";
     [onAirPill addSubview:_onAirLabel];
@@ -487,7 +488,7 @@ static const CGFloat SPDialPixelsPerMHz = 36.0;
     [wrap addSubview:_tunerCard];
 
     _freqNumberLabel = [UILabel new];
-    _freqNumberLabel.font = [SPTheme monospacedDigitFontOfSize:34 weight:UIFontWeightBold];
+    _freqNumberLabel.font = [SPTheme monospacedDigitFontOfSize:28 weight:UIFontWeightBold];
     _freqNumberLabel.textColor = SPTheme.textPrimaryColor;
     [_tunerCard addSubview:_freqNumberLabel];
 
@@ -498,13 +499,13 @@ static const CGFloat SPDialPixelsPerMHz = 36.0;
     [_tunerCard addSubview:mhzUnit];
 
     _stationTitleLabel = [UILabel new];
-    _stationTitleLabel.font = [SPTheme fontOfSize:17 weight:UIFontWeightBold];
+    _stationTitleLabel.font = [SPTheme fontOfSize:16 weight:UIFontWeightBold];
     _stationTitleLabel.textColor = SPTheme.textPrimaryColor;
     _stationTitleLabel.textAlignment = NSTextAlignmentRight;
     [_tunerCard addSubview:_stationTitleLabel];
 
     _stationTaglineLabel = [UILabel new];
-    _stationTaglineLabel.font = [SPTheme fontOfSize:12.5 weight:UIFontWeightRegular];
+    _stationTaglineLabel.font = [SPTheme fontOfSize:12 weight:UIFontWeightRegular];
     _stationTaglineLabel.textColor = SPTheme.textSecondaryColor;
     _stationTaglineLabel.numberOfLines = 2;
     [_tunerCard addSubview:_stationTaglineLabel];
@@ -576,7 +577,7 @@ static const CGFloat SPDialPixelsPerMHz = 36.0;
     [_showcaseBox addSubview:_showcaseCover];
 
     _showcaseTitleLabel = [UILabel new];
-    _showcaseTitleLabel.font = [SPTheme fontOfSize:14.5 weight:UIFontWeightBold];
+    _showcaseTitleLabel.font = [SPTheme fontOfSize:15 weight:UIFontWeightBold];
     _showcaseTitleLabel.textColor = SPTheme.textPrimaryColor;
 
     _showcaseArtistLabel = [UILabel new];
@@ -596,7 +597,7 @@ static const CGFloat SPDialPixelsPerMHz = 36.0;
     _roamPlayButton = [SPScaleButton buttonWithType:UIButtonTypeCustom];
     _roamPlayButton.layer.cornerRadius = 21;
     _roamPlayButton.layer.cornerCurve = kCACornerCurveContinuous;
-    _roamPlayButton.titleLabel.font = [SPTheme fontOfSize:14.5 weight:UIFontWeightBold];
+    _roamPlayButton.titleLabel.font = [SPTheme fontOfSize:15 weight:UIFontWeightBold];
     [_roamPlayButton addTarget:self action:@selector(roamPlayTapped) forControlEvents:UIControlEventTouchUpInside];
     [_tunerCard addSubview:_roamPlayButton];
 
@@ -608,7 +609,7 @@ static const CGFloat SPDialPixelsPerMHz = 36.0;
     shufCfg.contentInsets = NSDirectionalEdgeInsetsMake(0, 14, 0, 14);
     shufCfg.titleTextAttributesTransformer = ^NSDictionary<NSAttributedStringKey, id> *(NSDictionary<NSAttributedStringKey, id> *incoming) {
         NSMutableDictionary *attrs = [incoming mutableCopy];
-        attrs[NSFontAttributeName] = [SPTheme fontOfSize:13.5 weight:UIFontWeightSemibold];
+        attrs[NSFontAttributeName] = [SPTheme fontOfSize:13 weight:UIFontWeightSemibold];
         return attrs;
     };
     _shuffleBatchButton = [SPScaleButton buttonWithType:UIButtonTypeCustom];
@@ -621,7 +622,7 @@ static const CGFloat SPDialPixelsPerMHz = 36.0;
 
     UILabel *sectionHeader = [UILabel new];
     sectionHeader.text = @"本频段漫游曲目";
-    sectionHeader.font = [SPTheme fontOfSize:17 weight:UIFontWeightBold];
+    sectionHeader.font = [SPTheme fontOfSize:16 weight:UIFontWeightBold];
     sectionHeader.textColor = SPTheme.textPrimaryColor;
     [wrap addSubview:sectionHeader];
 
@@ -938,7 +939,7 @@ static const CGFloat SPDialPixelsPerMHz = 36.0;
     CGFloat r = 0, g = 0, b = 0, a = 0;
     [buttonFill getRed:&r green:&g blue:&b alpha:&a];
     CGFloat lum = 0.299 * r + 0.587 * g + 0.114 * b;
-    UIColor *fg = (lum > 0.62) ? [UIColor sp_colorWithHex:0x0B0B0C] : UIColor.whiteColor;
+    UIColor *fg = (lum > 0.62) ? SPTheme.onLightSurfaceColor : UIColor.whiteColor;
     [self.roamPlayButton setTitleColor:fg forState:UIControlStateNormal];
     [self.roamPlayButton setTitle:(playingNow ? @"暂停漫游" : @"立即漫游播放") forState:UIControlStateNormal];
 }

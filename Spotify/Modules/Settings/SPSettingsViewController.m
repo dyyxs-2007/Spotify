@@ -106,12 +106,12 @@ typedef NS_ENUM(NSInteger, SPSettingsAccessoryType) {
         [_iconContainer addSubview:_iconView];
 
         _titleLabel = [UILabel new];
-        _titleLabel.font = [SPTheme fontOfSize:15.5 weight:UIFontWeightSemibold];
+        _titleLabel.font = [SPTheme fontOfSize:15 weight:UIFontWeightSemibold];
         _titleLabel.textColor = SPTheme.textPrimaryColor;
         _titleLabel.numberOfLines = 0;
 
         _subtitleLabel = [UILabel new];
-        _subtitleLabel.font = [SPTheme monospacedDigitFontOfSize:12.5 weight:UIFontWeightRegular];
+        _subtitleLabel.font = [SPTheme monospacedDigitFontOfSize:12 weight:UIFontWeightRegular];
         _subtitleLabel.textColor = SPTheme.textSecondaryColor;
         _subtitleLabel.numberOfLines = 2;
         _subtitleLabel.lineBreakStrategy = NSLineBreakStrategyStandard;
@@ -149,11 +149,11 @@ typedef NS_ENUM(NSInteger, SPSettingsAccessoryType) {
         [_iconContainer mas_makeConstraints:^(MASConstraintMaker *make) {
             make.left.equalTo(self.contentView).offset(16);
             make.centerY.equalTo(self.contentView);
-            make.size.mas_equalTo(CGSizeMake(34, 34));
+            make.size.mas_equalTo(CGSizeMake(24, 24));
         }];
         [_iconView mas_makeConstraints:^(MASConstraintMaker *make) {
             make.center.equalTo(self.iconContainer);
-            make.size.mas_equalTo(CGSizeMake(17, 17));
+            make.size.mas_equalTo(CGSizeMake(20, 20));
         }];
         [_toggleSwitch mas_makeConstraints:^(MASConstraintMaker *make) {
             make.size.mas_equalTo(CGSizeMake(51, 31));
@@ -165,18 +165,19 @@ typedef NS_ENUM(NSInteger, SPSettingsAccessoryType) {
         [textStack mas_makeConstraints:^(MASConstraintMaker *make) {
             make.left.equalTo(self.iconContainer.mas_right).offset(14);
             make.right.lessThanOrEqualTo(trailingStack.mas_left).offset(-12);
-            make.top.equalTo(self.contentView).offset(14);
-            make.bottom.equalTo(self.contentView).offset(-14);
-            make.height.mas_greaterThanOrEqualTo(32);
+            make.top.equalTo(self.contentView).offset(12);
+            make.bottom.equalTo(self.contentView).offset(-12);
+            make.height.mas_greaterThanOrEqualTo(30);
         }];
     }
     return self;
 }
 
 - (void)configureWithRow:(SPSettingsRow *)row {
-    self.iconContainer.backgroundColor = [row.iconTintColor colorWithAlphaComponent:0.15];
-    self.iconView.image = [SPTheme symbol:row.iconName size:16 weight:UIImageSymbolWeightSemibold];
-    self.iconView.tintColor = row.iconTintColor;
+    // Spotify 单色线性风格：去掉彩色图标底块，仅危险项保留红色
+    self.iconContainer.backgroundColor = UIColor.clearColor;
+    self.iconView.image = [SPTheme symbol:row.iconName size:18 weight:UIImageSymbolWeightRegular];
+    self.iconView.tintColor = row.iconTintColor ?: SPTheme.textPrimaryColor;
 
     self.titleLabel.text = row.title;
     self.titleLabel.textColor = row.titleColor;
@@ -257,12 +258,12 @@ typedef NS_ENUM(NSInteger, SPSettingsAccessoryType) {
 - (instancetype)initWithOption:(SPSettingsSheetOption *)option {
     if (self = [super initWithFrame:CGRectZero]) {
         _option = option;
-        self.layer.cornerRadius = 12.0;
+        self.layer.cornerRadius = SPRadiusMD;
         self.layer.cornerCurve = kCACornerCurveContinuous;
 
         _iconBox = [UIView new];
         _iconBox.userInteractionEnabled = NO;
-        _iconBox.layer.cornerRadius = 9.0;
+        _iconBox.layer.cornerRadius = SPRadiusSM;
         _iconBox.layer.cornerCurve = kCACornerCurveContinuous;
         [self addSubview:_iconBox];
 
@@ -482,7 +483,7 @@ typedef NS_ENUM(NSInteger, SPSettingsSheetMode) {
     vc.sheetTitle = title;
     vc.sheetSubtitle = subtitle;
     vc.headerIconName = @"link";
-    vc.headerIconColor = [UIColor sp_colorWithHex:0x38BDF8];
+    vc.headerIconColor = SPTheme.socialBlueColor;
     vc.initialText = initialText;
     vc.placeholderText = placeholder;
     vc.resetDefaultText = resetDefaultText;
@@ -513,7 +514,7 @@ typedef NS_ENUM(NSInteger, SPSettingsSheetMode) {
 
     _sheetView = [UIView new];
     _sheetView.backgroundColor = SPTheme.elevatedColor;
-    _sheetView.layer.cornerRadius = 26.0;
+    _sheetView.layer.cornerRadius = SPRadiusLG;
     _sheetView.layer.cornerCurve = kCACornerCurveContinuous;
     _sheetView.layer.shadowColor = UIColor.blackColor.CGColor;
     _sheetView.layer.shadowOffset = CGSizeMake(0, 10);
@@ -540,7 +541,7 @@ typedef NS_ENUM(NSInteger, SPSettingsSheetMode) {
         UIColor *tint = self.headerIconColor ?: SPTheme.accentColor;
         badgeView = [UIView new];
         badgeView.backgroundColor = [tint colorWithAlphaComponent:0.15];
-        badgeView.layer.cornerRadius = 11.0;
+        badgeView.layer.cornerRadius = SPRadiusSM;
         badgeView.layer.cornerCurve = kCACornerCurveContinuous;
         UIImageView *iv = [[UIImageView alloc] initWithImage:[SPTheme symbol:self.headerIconName size:17 weight:UIImageSymbolWeightSemibold]];
         iv.tintColor = tint;
@@ -619,7 +620,7 @@ typedef NS_ENUM(NSInteger, SPSettingsSheetMode) {
         [cancelBtn addTarget:self action:@selector(dismissSheet) forControlEvents:UIControlEventTouchUpInside];
         [contentStack addArrangedSubview:cancelBtn];
     } else if (self.mode == SPSettingsSheetModeConfirm) {
-        UIColor *bg = self.primaryDestructive ? [UIColor sp_colorWithHex:0xEF4444] : SPTheme.accentColor;
+        UIColor *bg = self.primaryDestructive ? SPTheme.dangerColor : SPTheme.selectedChipBackgroundColor;
         UIColor *fg = self.primaryDestructive
             ? UIColor.whiteColor
             : [UIColor colorWithDynamicProvider:^UIColor *(UITraitCollection *tc) {
@@ -642,14 +643,14 @@ typedef NS_ENUM(NSInteger, SPSettingsSheetMode) {
     } else if (self.mode == SPSettingsSheetModeTextInput) {
         _inputContainer = [UIView new];
         _inputContainer.backgroundColor = SPTheme.highlightColor;
-        _inputContainer.layer.cornerRadius = 12.0;
+        _inputContainer.layer.cornerRadius = SPRadiusSM;
         _inputContainer.layer.cornerCurve = kCACornerCurveContinuous;
         _inputContainer.layer.borderWidth = 1.5;
 
         _inputField = [UITextField new];
         _inputField.text = self.initialText;
         _inputField.placeholder = self.placeholderText;
-        _inputField.font = [SPTheme monospacedDigitFontOfSize:14 weight:UIFontWeightMedium];
+        _inputField.font = [SPTheme monospacedDigitFontOfSize:15 weight:UIFontWeightMedium];
         _inputField.textColor = SPTheme.textPrimaryColor;
         _inputField.tintColor = SPTheme.accentColor;
         _inputField.keyboardType = UIKeyboardTypeURL;
@@ -672,7 +673,7 @@ typedef NS_ENUM(NSInteger, SPSettingsSheetMode) {
             [resetBtn setTitle:@"恢复默认地址" forState:UIControlStateNormal];
             [resetBtn setImage:[SPTheme symbol:@"arrow.counterclockwise" size:12 weight:UIImageSymbolWeightSemibold] forState:UIControlStateNormal];
             resetBtn.tintColor = SPTheme.accentColor;
-            resetBtn.titleLabel.font = [SPTheme fontOfSize:12.5 weight:UIFontWeightSemibold];
+            resetBtn.titleLabel.font = [SPTheme fontOfSize:12 weight:UIFontWeightSemibold];
             resetBtn.contentHorizontalAlignment = UIControlContentHorizontalAlignmentLeft;
             [resetBtn addTarget:self action:@selector(handleResetDefault) forControlEvents:UIControlEventTouchUpInside];
             UIView *resetRow = [UIView new];
@@ -910,6 +911,14 @@ typedef NS_ENUM(NSInteger, SPSettingsSheetMode) {
     [self setupViews];
     [[SPAuthService shared] addObserver:self];
     [[NSNotificationCenter defaultCenter] addObserver:self
+                                             selector:@selector(rebuildSections)
+                                                 name:SPAuthUserProfileDidUpdateNotification
+                                               object:nil];
+    [[NSNotificationCenter defaultCenter] addObserver:self
+                                             selector:@selector(rebuildSections)
+                                                 name:SPSocialStateDidUpdateNotification
+                                               object:nil];
+    [[NSNotificationCenter defaultCenter] addObserver:self
                                              selector:@selector(themeDidChange)
                                                  name:SPThemeDidChangeNotification
                                                object:nil];
@@ -946,7 +955,7 @@ typedef NS_ENUM(NSInteger, SPSettingsSheetMode) {
 
     UILabel *titleLabel = [UILabel new];
     titleLabel.text = @"设置与隐私";
-    titleLabel.font = [SPTheme fontOfSize:17 weight:UIFontWeightBold];
+    titleLabel.font = [SPTheme fontOfSize:16 weight:UIFontWeightBold];
     titleLabel.textColor = SPTheme.textPrimaryColor;
     [_navBar addSubview:titleLabel];
 
@@ -997,78 +1006,70 @@ typedef NS_ENUM(NSInteger, SPSettingsSheetMode) {
     SPMusicRepository *repo = [SPMusicRepository shared];
     SPPlayerService *player = [SPPlayerService shared];
 
-    // 1. 外观与体验
-    SPSettingsRow *darkRow = [SPSettingsRow rowWithIcon:@"moon.fill"
-                                              iconColor:[UIColor sp_colorWithHex:0x7C6CF6]
-                                                  title:@"深色模式"
-                                               subtitle:@"切换深色与浅色界面外观"];
-    darkRow.accessoryType = SPSettingsAccessoryTypeSwitch;
-    darkRow.switchOn = SPTheme.isDarkMode;
-    darkRow.switchHandler = ^(BOOL isOn) {
-        [SPTheme applyInterfaceStyle:(isOn ? UIUserInterfaceStyleDark : UIUserInterfaceStyleLight) animated:YES];
-    };
-
-    SPSettingsRow *hapticRow = [SPSettingsRow rowWithIcon:@"hand.tap.fill"
-                                                iconColor:[UIColor sp_colorWithHex:0xF59B23]
+    // 1. 体验（深色开关已保留在抽屉栏，避免重复；所有图标统一为 Spotify 单色线性）
+    SPSettingsRow *hapticRow = [SPSettingsRow rowWithIcon:@"hand.tap"
+                                                iconColor:SPTheme.textPrimaryColor
                                                     title:@"触感反馈"
-                                                 subtitle:@"按压按钮与切歌时提供细腻震动"];
+                                                 subtitle:nil];
     hapticRow.accessoryType = SPSettingsAccessoryTypeSwitch;
     hapticRow.switchOn = SPHaptics.isEnabled;
     hapticRow.switchHandler = ^(BOOL isOn) {
         SPHaptics.enabled = isOn;
     };
 
-    SPSettingsRow *onboardingRow = [SPSettingsRow rowWithIcon:@"sparkles.rectangle.stack.fill"
-                                                    iconColor:[UIColor sp_colorWithHex:0x38BDF8]
+    SPSettingsRow *onboardingRow = [SPSettingsRow rowWithIcon:@"sparkles.rectangle.stack"
+                                                    iconColor:SPTheme.textPrimaryColor
                                                         title:@"重新查看新手引导"
-                                                     subtitle:@"浏览全屏横滑介绍页"];
+                                                     subtitle:nil];
     onboardingRow.accessoryType = SPSettingsAccessoryTypeDisclosure;
     onboardingRow.action = ^{ [weakSelf openOnboardingReplay]; };
 
     SPSettingsSection *secAppearance = [SPSettingsSection new];
-    secAppearance.title = @"外观与体验";
-    secAppearance.rows = @[darkRow, hapticRow, onboardingRow];
+    secAppearance.title = @"体验";
+    secAppearance.rows = @[hapticRow, onboardingRow];
 
     // 2. 账号与安全
     SPSettingsSection *secAuth = [SPSettingsSection new];
     secAuth.title = @"账号与安全";
     if (auth.isLoggedIn) {
         SPUser *u = auth.currentUser;
-        SPSettingsRow *profileRow = [SPSettingsRow rowWithIcon:@"person.crop.circle.fill"
-                                                     iconColor:SPTheme.accentColor
-                                                         title:u.nickname
+        SPSocialUser *meProfile = [SPSocialManager shared].meProfile;
+        NSString *displayNick = (meProfile.nickname.length > 0) ? meProfile.nickname : u.nickname;
+        SPSettingsRow *profileRow = [SPSettingsRow rowWithIcon:@"person.crop.circle"
+                                                     iconColor:SPTheme.textPrimaryColor
+                                                         title:displayNick
                                                       subtitle:u.account];
         profileRow.trailingText = u.planName ?: @"Premium";
 
         SPSettingsRow *logoutRow = [SPSettingsRow rowWithIcon:@"rectangle.portrait.and.arrow.right"
-                                                    iconColor:[UIColor sp_colorWithHex:0xEF4444]
+                                                    iconColor:SPTheme.dangerColor
                                                         title:@"退出当前账号"
                                                      subtitle:nil];
-        logoutRow.titleColor = [UIColor sp_colorWithHex:0xEF4444];
+        logoutRow.titleColor = SPTheme.dangerColor;
         logoutRow.action = ^{ [weakSelf confirmLogout]; };
 
         if ([SPSocialManager shared].isCloudSessionActive) {
             SPSocialUser *me = [SPSocialManager shared].meProfile;
-            SPSettingsRow *secQRow = [SPSettingsRow rowWithIcon:@"shield.lefthalf.filled"
-                                                      iconColor:SPTheme.socialVioletColor
-                                                          title:@"密保问题（找回密码）"
+            SPSettingsRow *secQRow = [SPSettingsRow rowWithIcon:@"shield"
+                                                      iconColor:SPTheme.textPrimaryColor
+                                                          title:@"密保问题"
                                                        subtitle:(me.hasSecurityQuestion && me.securityQuestion.length > 0
-                                                                 ? [NSString stringWithFormat:@"已设置：%@", me.securityQuestion]
-                                                                 : @"未设置 · 配置后忘记密码可直接回答找回")];
+                                                                 ? me.securityQuestion
+                                                                 : @"未设置")];
             secQRow.accessoryType = SPSettingsAccessoryTypeDisclosure;
             secQRow.action = ^{ [weakSelf promptConfigureSecurityQuestion]; };
 
             SPSettingsRow *chgPwdRow = [SPSettingsRow rowWithIcon:@"lock.rotation"
-                                                        iconColor:[UIColor sp_colorWithHex:0x38BDF8]
+                                                        iconColor:SPTheme.textPrimaryColor
                                                             title:@"修改登录密码"
-                                                         subtitle:@"验证当前密码后更新云端登录密码"];
+                                                         subtitle:nil];
             chgPwdRow.accessoryType = SPSettingsAccessoryTypeDisclosure;
             chgPwdRow.action = ^{ [weakSelf promptChangePassword]; };
 
             SPSettingsRow *recoveryRow = [SPSettingsRow rowWithIcon:@"key.viewfinder"
-                                                          iconColor:[UIColor sp_colorWithHex:0xF59E0B]
-                                                              title:@"备用账户恢复码"
-                                                           subtitle:@"仅在未设置密保问题时作为备用找回方式"];
+                                                          iconColor:SPTheme.textPrimaryColor
+                                                              title:@"备用恢复码"
+                                                           subtitle:nil];
             recoveryRow.accessoryType = SPSettingsAccessoryTypeDisclosure;
             recoveryRow.action = ^{ [weakSelf promptRegenerateRecoveryCode]; };
 
@@ -1078,95 +1079,95 @@ typedef NS_ENUM(NSInteger, SPSettingsSheetMode) {
         }
     } else {
         SPSettingsRow *loginRow = [SPSettingsRow rowWithIcon:@"person.badge.plus"
-                                                   iconColor:SPTheme.accentColor
-                                                       title:@"登录或注册 Spotify"
-                                                    subtitle:@"当前为游客浏览模式"];
-        loginRow.titleColor = SPTheme.accentColor;
+                                                   iconColor:SPTheme.textPrimaryColor
+                                                       title:@"登录 / 注册"
+                                                    subtitle:@"游客模式"];
+        loginRow.titleColor = SPTheme.textPrimaryColor;
         loginRow.accessoryType = SPSettingsAccessoryTypeDisclosure;
         loginRow.action = ^{ [weakSelf openAuthPage]; };
         secAuth.rows = @[loginRow];
     }
 
-    // 3. 播放与缓存策略
-    SPSettingsRow *preloadRow = [SPSettingsRow rowWithIcon:@"bolt.fill"
-                                                 iconColor:SPTheme.accentColor
-                                                     title:@"上下首自动预加载"
-                                                  subtitle:@"提前缓存相邻曲目，实现 0ms 秒切"];
+    // 3. 播放
+    SPSettingsRow *preloadRow = [SPSettingsRow rowWithIcon:@"bolt"
+                                                 iconColor:SPTheme.textPrimaryColor
+                                                     title:@"上下首预加载"
+                                                  subtitle:nil];
     preloadRow.accessoryType = SPSettingsAccessoryTypeSwitch;
     preloadRow.switchOn = player.isPreloadEnabled;
     preloadRow.switchHandler = ^(BOOL isOn) {
         player.preloadEnabled = isOn;
     };
 
-    SPSettingsRow *bgRow = [SPSettingsRow rowWithIcon:@"hifispeaker.2.fill"
-                                            iconColor:[UIColor sp_colorWithHex:0x60A5FA]
+    SPSettingsRow *bgRow = [SPSettingsRow rowWithIcon:@"hifispeaker.2"
+                                            iconColor:SPTheme.textPrimaryColor
                                                 title:@"后台播放与灵动岛"
-                                             subtitle:@"Audio Background 与 NowPlaying 已就绪"];
-    bgRow.trailingText = @"已适配";
+                                             subtitle:nil];
+    bgRow.trailingText = @"已启用";
 
     SPSettingsSection *secPlayback = [SPSettingsSection new];
-    secPlayback.title = @"播放与缓存策略";
+    secPlayback.title = @"播放";
     secPlayback.rows = @[preloadRow, bgRow];
 
-    // 4. 三级 LRU 缓存与诊断
+    // 4. 存储与缓存
     double hitRate = audioCache.totalRequestCount > 0
         ? (audioCache.totalHitCount * 100.0 / audioCache.totalRequestCount) : 0.0;
 
-    SPSettingsRow *l1Row = [SPSettingsRow rowWithIcon:@"memorychip.fill"
-                                            iconColor:[UIColor sp_colorWithHex:0x34D399]
-                                                title:@"L1 内存热缓存"
-                                             subtitle:[NSString stringWithFormat:@"AVURLAsset %lu 首 · 播放地址 %lu 条",
+    SPSettingsRow *l1Row = [SPSettingsRow rowWithIcon:@"memorychip"
+                                            iconColor:SPTheme.textPrimaryColor
+                                                title:@"内存缓存"
+                                             subtitle:[NSString stringWithFormat:@"%lu 首 · %lu 条地址",
                                                        (unsigned long)audioCache.memoryAssetCount,
                                                        (unsigned long)audioCache.resolvedURLCount]];
-    SPSettingsRow *l2Row = [SPSettingsRow rowWithIcon:@"internaldrive.fill"
-                                            iconColor:[UIColor sp_colorWithHex:0x38BDF8]
-                                                title:@"L2 磁盘音频文件"
-                                             subtitle:[NSString stringWithFormat:@"已缓存 %lu 首 · 命中率 %.0f%%",
+    SPSettingsRow *l2Row = [SPSettingsRow rowWithIcon:@"internaldrive"
+                                            iconColor:SPTheme.textPrimaryColor
+                                                title:@"磁盘音频缓存"
+                                             subtitle:[NSString stringWithFormat:@"%lu 首 · 命中 %.0f%%",
                                                        (unsigned long)audioCache.diskCachedTrackCount, hitRate]];
     l2Row.trailingText = [NSString stringWithFormat:@"%.1f MB", audioCache.diskCacheBytes / (1024.0 * 1024.0)];
 
-    SPSettingsRow *l3Row = [SPSettingsRow rowWithIcon:@"square.stack.3d.up.fill"
-                                            iconColor:[UIColor sp_colorWithHex:0xA78BFA]
-                                                title:@"L3 元数据与取色缓存"
-                                             subtitle:[NSString stringWithFormat:@"缓存条目 %lu 条 · 累计命中 %lu 次",
+    SPSettingsRow *l3Row = [SPSettingsRow rowWithIcon:@"square.stack.3d.up"
+                                            iconColor:SPTheme.textPrimaryColor
+                                                title:@"元数据缓存"
+                                             subtitle:[NSString stringWithFormat:@"%lu 条 · 命中 %lu 次",
                                                        (unsigned long)repo.cachedEntryCount,
                                                        (unsigned long)repo.cacheHitCount]];
 
-    SPSettingsRow *clearRow = [SPSettingsRow rowWithIcon:@"trash.fill"
-                                               iconColor:[UIColor sp_colorWithHex:0xEF4444]
+    SPSettingsRow *clearRow = [SPSettingsRow rowWithIcon:@"trash"
+                                               iconColor:SPTheme.dangerColor
                                                    title:@"清空全部缓存"
-                                                subtitle:@"释放 L1/L2/L3 与封面磁盘缓存"];
-    clearRow.titleColor = [UIColor sp_colorWithHex:0xEF4444];
+                                                subtitle:nil];
+    clearRow.titleColor = SPTheme.dangerColor;
     clearRow.action = ^{ [weakSelf clearAllCaches]; };
 
     SPSettingsSection *secCache = [SPSettingsSection new];
-    secCache.title = @"三级 LRU 缓存管理";
+    secCache.title = @"缓存";
     secCache.rows = @[l1Row, l2Row, l3Row, clearRow];
 
-    // 5. 数据源与认证通道
+    // 5. 服务与数据源
     SPSettingsRow *srcRow = [SPSettingsRow rowWithIcon:@"antenna.radiowaves.left.and.right"
-                                             iconColor:[UIColor sp_colorWithHex:0x38BDF8]
-                                                 title:@"当前音乐数据源"
+                                             iconColor:SPTheme.textPrimaryColor
+                                                 title:@"音乐数据源"
                                               subtitle:repo.sourceName];
     srcRow.accessoryType = SPSettingsAccessoryTypeDisclosure;
     srcRow.action = ^{ [weakSelf chooseMusicSource]; };
 
-    SPSettingsRow *authSrcRow = [SPSettingsRow rowWithIcon:@"key.fill"
-                                                 iconColor:[UIColor sp_colorWithHex:0xA78BFA]
-                                                     title:@"当前认证通道"
+    SPSettingsRow *authSrcRow = [SPSettingsRow rowWithIcon:@"key"
+                                                 iconColor:SPTheme.textPrimaryColor
+                                                     title:@"认证通道"
                                                   subtitle:auth.provider.providerName];
     authSrcRow.accessoryType = SPSettingsAccessoryTypeDisclosure;
     authSrcRow.action = ^{ [weakSelf chooseAuthProvider]; };
 
     SPSettingsRow *socialServerRow = [SPSettingsRow rowWithIcon:@"server.rack"
-                                                      iconColor:[UIColor sp_colorWithHex:0x34D399]
+                                                      iconColor:SPTheme.textPrimaryColor
                                                           title:@"云端社交服务器"
                                                        subtitle:[SPSocialAPIClient baseURLString]];
     socialServerRow.accessoryType = SPSettingsAccessoryTypeDisclosure;
     socialServerRow.action = ^{ [weakSelf promptSocialBaseURL]; };
 
     SPSettingsSection *secSource = [SPSettingsSection new];
-    secSource.title = @"数据源与社交服务";
+    secSource.title = @"服务";
     secSource.rows = @[srcRow, authSrcRow, socialServerRow];
 
     self.sections = @[secAppearance, secAuth, secPlayback, secCache, secSource];
@@ -1214,7 +1215,7 @@ typedef NS_ENUM(NSInteger, SPSettingsSheetMode) {
         confirmSheetWithTitle:@"退出当前账号"
                      subtitle:@"退出后将停止当前播放并返回登录欢迎页，你的本地歌单与收听统计会安全保留。"
                    headerIcon:@"rectangle.portrait.and.arrow.right"
-              headerIconColor:[UIColor sp_colorWithHex:0xEF4444]
+              headerIconColor:SPTheme.dangerColor
                  primaryTitle:@"退出登录"
                   destructive:YES
                        action:^{
@@ -1267,7 +1268,7 @@ typedef NS_ENUM(NSInteger, SPSettingsSheetMode) {
 
     SPSettingsSheetOption *mockOption = [SPSettingsSheetOption
         optionWithIcon:@"music.note.list"
-             iconColor:[UIColor sp_colorWithHex:0xA78BFA]
+             iconColor:SPTheme.socialVioletColor
                  title:@"本地 Mock 数据"
               subtitle:@"内置离线示例歌单与音频，无网络时可用"
               selected:!isNetease
@@ -1283,7 +1284,7 @@ typedef NS_ENUM(NSInteger, SPSettingsSheetMode) {
         optionsSheetWithTitle:@"切换音乐数据源"
                      subtitle:@"点击右侧编辑图标可自定义网易云 API 服务地址"
                    headerIcon:@"waveform.path"
-              headerIconColor:[UIColor sp_colorWithHex:0x38BDF8]
+              headerIconColor:SPTheme.socialBlueColor
                       options:@[neteaseOption, mockOption]];
     [self presentSheet:sheet];
 }
@@ -1338,7 +1339,7 @@ typedef NS_ENUM(NSInteger, SPSettingsSheetMode) {
 
     SPSettingsSheetOption *localOption = [SPSettingsSheetOption
         optionWithIcon:@"checkmark.shield.fill"
-             iconColor:[UIColor sp_colorWithHex:0x38BDF8]
+             iconColor:SPTheme.socialBlueColor
                  title:@"本地安全认证（离线）"
               subtitle:@"仅本地 Keychain 校验，无需服务器"
               selected:isLocalAuth
@@ -1352,7 +1353,7 @@ typedef NS_ENUM(NSInteger, SPSettingsSheetMode) {
 
     SPSettingsSheetOption *neteaseAuthOption = [SPSettingsSheetOption
         optionWithIcon:@"qrcode.viewfinder"
-             iconColor:[UIColor sp_colorWithHex:0xF59B23]
+             iconColor:SPTheme.socialAmberColor
                  title:@"网易云账号认证"
               subtitle:@"支持扫码登录并同步网易云个人歌单"
               selected:(!isCloudAuth && !isLocalAuth)
@@ -1368,7 +1369,7 @@ typedef NS_ENUM(NSInteger, SPSettingsSheetMode) {
         optionsSheetWithTitle:@"切换认证通道"
                      subtitle:@"点击右侧编辑图标可修改自建云端社交后端地址（如 Sealos 域名）"
                    headerIcon:@"key.fill"
-              headerIconColor:[UIColor sp_colorWithHex:0xA78BFA]
+              headerIconColor:SPTheme.socialVioletColor
                       options:@[cloudOption, localOption, neteaseAuthOption]];
     [self presentSheet:sheet];
 }
@@ -1466,7 +1467,7 @@ typedef NS_ENUM(NSInteger, SPSettingsSheetMode) {
     SPBottomSheetController *sheet = [SPBottomSheetController formSheetWithTitle:@"修改登录密码"
                                                                         subtitle:@"修改后请使用新密码登录云端社交账号"
                                                                       headerIcon:@"lock.rotation"
-                                                                 headerIconColor:[UIColor sp_colorWithHex:0x38BDF8]
+                                                                 headerIconColor:SPTheme.socialBlueColor
                                                                           fields:@[oldF, newF, cfmF]
                                                                     primaryTitle:@"确认修改"
                                                                         onSubmit:^(NSArray<NSString *> *values, NSInteger segIdx) {
@@ -1494,7 +1495,7 @@ typedef NS_ENUM(NSInteger, SPSettingsSheetMode) {
     SPBottomSheetController *confirm = [SPBottomSheetController confirmSheetWithTitle:@"生成新的账户恢复码"
                                                                              subtitle:@"生成后旧恢复码将立即失效。当你忘记密码时，可在登录页凭恢复码重置密码。"
                                                                            headerIcon:@"key.viewfinder"
-                                                                      headerIconColor:[UIColor sp_colorWithHex:0xF59E0B]
+                                                                      headerIconColor:SPTheme.socialAmberColor
                                                                         highlightCode:nil
                                                                          primaryTitle:@"立即生成"
                                                                           destructive:NO

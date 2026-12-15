@@ -39,25 +39,25 @@
         self.selectionStyle = UITableViewCellSelectionStyleNone;
 
         _bubbleView = [UIView new];
-        _bubbleView.layer.cornerRadius = 16.0;
+        _bubbleView.layer.cornerRadius = SPRadiusMD;
         _bubbleView.layer.cornerCurve = kCACornerCurveContinuous;
         [_bubbleView addGestureRecognizer:[[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(bubbleTapped)]];
         [self.contentView addSubview:_bubbleView];
 
         _bodyLabel = [UILabel new];
-        _bodyLabel.font = [SPTheme fontOfSize:14.5 weight:UIFontWeightRegular];
+        _bodyLabel.font = [SPTheme fontOfSize:15 weight:UIFontWeightRegular];
         _bodyLabel.numberOfLines = 0;
         [_bubbleView addSubview:_bodyLabel];
 
         _cardCover = [UIImageView new];
         _cardCover.contentMode = UIViewContentModeScaleAspectFill;
         _cardCover.clipsToBounds = YES;
-        _cardCover.layer.cornerRadius = 8.0;
+        _cardCover.layer.cornerRadius = SPRadiusXS;
         [_cardCover sp_applyCoverChrome];
         [_bubbleView addSubview:_cardCover];
 
         _cardTitle = [UILabel new];
-        _cardTitle.font = [SPTheme fontOfSize:14 weight:UIFontWeightBold];
+        _cardTitle.font = [SPTheme fontOfSize:15 weight:UIFontWeightBold];
         _cardTitle.numberOfLines = 1;
         [_bubbleView addSubview:_cardTitle];
 
@@ -67,7 +67,7 @@
         [_bubbleView addSubview:_cardSub];
 
         _receiptLabel = [UILabel new];
-        _receiptLabel.font = [SPTheme fontOfSize:10.5 weight:UIFontWeightMedium];
+        _receiptLabel.font = [SPTheme fontOfSize:11 weight:UIFontWeightMedium];
         _receiptLabel.textColor = SPTheme.textTertiaryColor;
         [self.contentView addSubview:_receiptLabel];
     }
@@ -78,12 +78,8 @@
     BOOL isTrack = [message.type isEqualToString:@"track"] && message.sharedTrack != nil;
     BOOL isRoom = [message.type isEqualToString:@"room_invite"];
 
-    // 发送气泡采用沉稳优雅的深邃靛蓝（告别刺眼荧光绿大块），阅读舒适且与启动页蓝紫色系呼应
-    UIColor *sentBg = [UIColor colorWithDynamicProvider:^UIColor *(UITraitCollection *innerTC) {
-        return (innerTC.userInterfaceStyle == UIUserInterfaceStyleLight)
-            ? [UIColor sp_colorWithHex:0x3B5BDB]
-            : [UIColor sp_colorWithHex:0x2B3B6B];
-    }];
+    // 发送气泡与一起听房间统一采用「社交·人」暮紫色系
+    UIColor *sentBg = SPTheme.chatBubbleSelfColor;
     UIColor *meFg = UIColor.whiteColor;
 
     UITraitCollection *tc = [SPTheme resolvedTraitCollectionForView:self];
@@ -91,7 +87,7 @@
     self.bubbleView.backgroundColor = isMe ? sentBg : SPTheme.elevatedColor;
     if (isMe && !isLight) {
         self.bubbleView.layer.borderWidth = 1.0 / UIScreen.mainScreen.scale;
-        self.bubbleView.layer.borderColor = [[UIColor sp_colorWithHex:0x60A5FA] colorWithAlphaComponent:0.24].CGColor;
+        self.bubbleView.layer.borderColor = [SPTheme.chatBubbleSelfBorderColor resolvedColorWithTraitCollection:tc].CGColor;
     } else if (!isMe && isLight) {
         self.bubbleView.layer.borderWidth = 1.0 / UIScreen.mainScreen.scale;
         self.bubbleView.layer.borderColor = [SPTheme.separatorColor resolvedColorWithTraitCollection:tc].CGColor;
@@ -280,7 +276,7 @@
     _titleLabel.textAlignment = NSTextAlignmentCenter;
 
     _subtitleLabel = [UILabel new];
-    _subtitleLabel.font = [SPTheme fontOfSize:11.5 weight:UIFontWeightMedium];
+    _subtitleLabel.font = [SPTheme fontOfSize:11 weight:UIFontWeightMedium];
     _subtitleLabel.textColor = SPTheme.textSecondaryColor;
     _subtitleLabel.textAlignment = NSTextAlignmentCenter;
     [self updateHeaderSubtitleTyping:NO];
@@ -346,7 +342,7 @@
 
     _emptyLabel = [UILabel new];
     _emptyLabel.text = @"暂无聊天记录\n打个招呼，或点左下角 + 分享一首喜欢的歌";
-    _emptyLabel.font = [SPTheme fontOfSize:13.5 weight:UIFontWeightMedium];
+    _emptyLabel.font = [SPTheme fontOfSize:13 weight:UIFontWeightMedium];
     _emptyLabel.textColor = SPTheme.textSecondaryColor;
     _emptyLabel.textAlignment = NSTextAlignmentCenter;
     _emptyLabel.numberOfLines = 0;
@@ -367,7 +363,7 @@
 
     _inputField = [UITextField new];
     _inputField.placeholder = self.conversation.peer.status.isBusy ? @"对方忙碌中，消息将静音送达..." : @"发一条消息...";
-    _inputField.font = [SPTheme fontOfSize:14.5 weight:UIFontWeightRegular];
+    _inputField.font = [SPTheme fontOfSize:15 weight:UIFontWeightRegular];
     _inputField.textColor = SPTheme.textPrimaryColor;
     _inputField.tintColor = SPTheme.socialBlueColor;
     _inputField.returnKeyType = UIReturnKeySend;
@@ -630,7 +626,7 @@
     SPSocialRoom *activeRoom = [SPSocialManager shared].activeRoom;
     if (activeRoom) {
         [opts addObject:[SPBottomSheetOption optionWithIcon:@"headphones"
-                                                  iconColor:[UIColor sp_colorWithHex:0x38BDF8]
+                                                  iconColor:SPTheme.socialBlueColor
                                                       title:[NSString stringWithFormat:@"邀请加入房间「%@」", activeRoom.name]
                                                    subtitle:[NSString stringWithFormat:@"发送邀请卡片（邀请码 %@）", activeRoom.inviteCode]
                                                    selected:NO
@@ -641,7 +637,7 @@
         }]];
     } else {
         [opts addObject:[SPBottomSheetOption optionWithIcon:@"headphones"
-                                                  iconColor:[UIColor sp_colorWithHex:0x38BDF8]
+                                                  iconColor:SPTheme.socialBlueColor
                                                       title:@"新建一起听房间并邀请 TA"
                                                    subtitle:@"自动创建房间并向对方发送私聊邀请卡片"
                                                    selected:NO

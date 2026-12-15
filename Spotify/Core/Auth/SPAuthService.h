@@ -11,6 +11,8 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
+FOUNDATION_EXPORT NSNotificationName const SPAuthUserProfileDidUpdateNotification;
+
 @class SPAuthService;
 
 @protocol SPAuthObserver <NSObject>
@@ -49,6 +51,9 @@ NS_ASSUME_NONNULL_BEGIN
 
 /// 直接采用已通过第三方/扫码鉴权获得的用户会话并广播通知
 - (void)adoptAuthenticatedUser:(SPUser *)user;
+
+/// 仅同步更新当前用户的展示昵称并写入 Keychain，不重置播放/缓存或重建社交连接
+- (void)updateCurrentUserNickname:(NSString *)nickname;
 
 - (void)logout;
 

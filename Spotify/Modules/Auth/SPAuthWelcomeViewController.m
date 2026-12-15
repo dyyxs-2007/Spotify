@@ -43,7 +43,7 @@
 - (void)viewDidLoad {
     [super viewDidLoad];
     self.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
-    self.view.backgroundColor = [UIColor sp_colorWithHex:0x0E0E10];
+    self.view.backgroundColor = SPTheme.canvasDarkColor;
     [self setupViews];
 }
 
@@ -59,8 +59,8 @@
     SPGradientView *ambientGlow = [SPGradientView new];
     ambientGlow.colors = @[
         [SPTheme.brandGreenColor colorWithAlphaComponent:0.09],
-        [[UIColor sp_colorWithHex:0x132A1F] colorWithAlphaComponent:0.06],
-        [UIColor sp_colorWithHex:0x0E0E10],
+        [SPTheme.onboardingForestTopColor colorWithAlphaComponent:0.18],
+        SPTheme.canvasDarkColor,
     ];
     ambientGlow.locations = @[@0.0, @0.22, @0.48];
     [self.view addSubview:ambientGlow];
@@ -86,7 +86,7 @@
     [self.view addSubview:heroContainer];
 
     SPBrandMarkView *brandMark = [[SPBrandMarkView alloc] initWithCircleColor:UIColor.whiteColor
-                                                                    waveColor:[UIColor sp_colorWithHex:0x0E0E10]];
+                                                                    waveColor:SPTheme.canvasDarkColor];
     brandMark.layer.shadowColor = SPTheme.brandGreenColor.CGColor;
     brandMark.layer.shadowOpacity = 0.22;
     brandMark.layer.shadowRadius = 24;
@@ -100,7 +100,7 @@
     pStyle.lineSpacing = 4;
     headlineLabel.attributedText = [[NSAttributedString alloc] initWithString:@"数百万首歌曲。\n随时随地畅听。" attributes:@{
         NSParagraphStyleAttributeName: pStyle,
-        NSFontAttributeName: [SPTheme fontOfSize:29 weight:UIFontWeightBold],
+        NSFontAttributeName: [SPTheme fontOfSize:28 weight:UIFontWeightBold],
         NSForegroundColorAttributeName: UIColor.whiteColor,
     }];
     headlineLabel.numberOfLines = 2;
@@ -108,7 +108,7 @@
 
     UILabel *subLabel = [UILabel new];
     subLabel.text = @"登录或免费注册，延续你的专属音乐品味";
-    subLabel.font = [SPTheme fontOfSize:14 weight:UIFontWeightRegular];
+    subLabel.font = [SPTheme fontOfSize:15 weight:UIFontWeightRegular];
     subLabel.textColor = [UIColor colorWithWhite:1.0 alpha:0.58];
     subLabel.textAlignment = NSTextAlignmentCenter;
     subLabel.numberOfLines = 2;
@@ -121,7 +121,7 @@
     registerBtn.layer.cornerRadius = 25;
     registerBtn.layer.cornerCurve = kCACornerCurveContinuous;
     [registerBtn setTitle:@"免费注册" forState:UIControlStateNormal];
-    [registerBtn setTitleColor:[UIColor sp_colorWithHex:0x0B0B0C] forState:UIControlStateNormal];
+    [registerBtn setTitleColor:SPTheme.onAccentColor forState:UIControlStateNormal];
     registerBtn.titleLabel.font = [SPTheme fontOfSize:16 weight:UIFontWeightBold];
     [registerBtn addTarget:self action:@selector(registerTapped) forControlEvents:UIControlEventTouchUpInside];
 

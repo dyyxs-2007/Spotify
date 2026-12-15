@@ -16,6 +16,7 @@
 #import <YYModel/YYModel.h>
 
 static NSString * const SPSessionKeychainKey = @"sp.auth.current.session.v1";
+NSNotificationName const SPAuthUserProfileDidUpdateNotification = @"com.dyyxs.spotify.auth.userProfileDidUpdate";
 
 @interface SPAuthService ()
 @property (nonatomic, strong) NSHashTable<id<SPAuthObserver>> *observers;
@@ -152,6 +153,26 @@ static NSString * const SPSessionKeychainKey = @"sp.auth.current.session.v1";
         [self persistUserSession:user];
     };
     if (NSThread.isMainThread) work(); else dispatch_async(dispatch_get_main_queue(), work);
+}
+
+- (void)updateCurrentUserNickname:(NSString *)nickname {
+    NSString *trimmed = [nickname stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+    if (trimmed.length == 0) return;
+    BOOL changed = NO;
+    @synchronized (self) {
+        if (_currentUser && ![_currentUser.nickname isEqualToString:trimmed]) {
+            _currentUser.nickname = trimmed;
+            NSData *data = [_currentUser yy_modelToJSONData];
+            if (data) [SPKeychainStore setData:data forKey:SPSessionKeychainKey];
+            changed = YES;
+        }
+    }
+    if (changed) {
+        dispatch_block_t notify = ^{
+            [[NSNotificationCenter defaultCenter] postNotificationName:SPAuthUserProfileDidUpdateNotification object:self];
+        };
+        if (NSThread.isMainThread) notify(); else dispatch_async(dispatch_get_main_queue(), notify);
+    }
 }
 
 #pragma mark - Actions

@@ -208,7 +208,7 @@ static const CGFloat SPHomeRefreshTriggerHeight = 56.0;
         _spinner.hidesWhenStopped = YES;
 
         _statusLabel = [UILabel new];
-        _statusLabel.font = [SPTheme fontOfSize:12.5 weight:UIFontWeightMedium];
+        _statusLabel.font = [SPTheme fontOfSize:12 weight:UIFontWeightMedium];
         _statusLabel.textColor = SPTheme.textSecondaryColor;
 
         UIStackView *stack = [[UIStackView alloc] initWithArrangedSubviews:@[_spinner, _statusLabel]];
@@ -336,8 +336,8 @@ static const CGFloat SPHomeRefreshTriggerHeight = 56.0;
     _ambientGradient = [SPGradientView new];
     UIColor *ambientTop = [UIColor colorWithDynamicProvider:^UIColor *(UITraitCollection *traitCollection) {
         return (traitCollection.userInterfaceStyle == UIUserInterfaceStyleLight)
-            ? [UIColor colorWithRed:0.12 green:0.84 blue:0.38 alpha:0.10]
-            : [UIColor sp_colorWithHex:0x2A1F4A];
+            ? [SPTheme.socialVioletColor colorWithAlphaComponent:0.10]
+            : SPTheme.homeAmbientVioletColor;
     }];
     _ambientGradient.colors = @[ambientTop, SPTheme.backgroundColor];
     [self.view addSubview:_ambientGradient];
@@ -363,10 +363,8 @@ static const CGFloat SPHomeRefreshTriggerHeight = 56.0;
     roamBtn.accessibilityLabel = @"漫游电台";
     SPScaleButton *statsBtn = [self topIconButton:@"chart.bar" action:@selector(statsTapped)];
     statsBtn.accessibilityLabel = @"听歌统计";
-    SPScaleButton *settingsBtn = [self topIconButton:@"gearshape" action:@selector(settingsTapped)];
-    settingsBtn.accessibilityLabel = @"设置";
-    UIStackView *actionStack = [[UIStackView alloc] initWithArrangedSubviews:@[roamBtn, statsBtn, settingsBtn]];
-    actionStack.spacing = 4;
+    UIStackView *actionStack = [[UIStackView alloc] initWithArrangedSubviews:@[roamBtn, statsBtn]];
+    actionStack.spacing = 2;
     [_topBar addSubview:actionStack];
 
     NSArray *chips = @[@"全部", @"音乐", @"播客"];
@@ -451,8 +449,8 @@ static const CGFloat SPHomeRefreshTriggerHeight = 56.0;
 
 - (SPScaleButton *)topIconButton:(NSString *)symbol action:(SEL)action {
     SPScaleButton *btn = [SPScaleButton buttonWithType:UIButtonTypeSystem];
-    [btn sp_setSymbol:symbol size:19 weight:UIImageSymbolWeightMedium animated:NO];
-    btn.tintColor = SPTheme.textPrimaryColor;
+    [btn sp_setSymbol:symbol size:18 weight:UIImageSymbolWeightRegular animated:NO];
+    btn.tintColor = SPTheme.textSecondaryColor;
     [btn addTarget:self action:action forControlEvents:UIControlEventTouchUpInside];
     [btn mas_makeConstraints:^(MASConstraintMaker *make) {
         make.size.mas_equalTo(CGSizeMake(40, 40));
@@ -802,8 +800,8 @@ static const CGFloat SPHomeRefreshTriggerHeight = 56.0;
     if (!track || !track.coverURL.length) {
         UIColor *ambientTop = [UIColor colorWithDynamicProvider:^UIColor *(UITraitCollection *traitCollection) {
             return (traitCollection.userInterfaceStyle == UIUserInterfaceStyleLight)
-                ? [UIColor colorWithRed:0.12 green:0.84 blue:0.38 alpha:0.10]
-                : [UIColor sp_colorWithHex:0x2A1F4A];
+                ? [SPTheme.socialVioletColor colorWithAlphaComponent:0.10]
+                : SPTheme.homeAmbientVioletColor;
         }];
         [self.ambientGradient setColors:@[ambientTop, SPTheme.backgroundColor] animated:YES];
         return;
@@ -844,14 +842,11 @@ static const CGFloat SPHomeRefreshTriggerHeight = 56.0;
 #pragma mark - Actions
 
 - (void)updateChipStyles {
-    UIColor *selectedTextColor = [UIColor colorWithDynamicProvider:^UIColor *(UITraitCollection *traitCollection) {
-        return (traitCollection.userInterfaceStyle == UIUserInterfaceStyleLight) ? UIColor.whiteColor : UIColor.blackColor;
-    }];
     for (UIButton *btn in self.chipButtons) {
         BOOL selected = (btn.tag == self.selectedChipIndex);
         UIButtonConfiguration *config = [btn.configuration copy];
-        config.baseBackgroundColor = selected ? SPTheme.accentColor : SPTheme.highlightColor;
-        config.baseForegroundColor = selected ? selectedTextColor : SPTheme.textPrimaryColor;
+        config.baseBackgroundColor = selected ? SPTheme.selectedChipBackgroundColor : SPTheme.highlightColor;
+        config.baseForegroundColor = selected ? SPTheme.selectedChipTextColor : SPTheme.textPrimaryColor;
         btn.configuration = config;
     }
 }

@@ -48,7 +48,7 @@
     if (self = [super init]) {
         _track = track;
         _placeholderImage = placeholderImage;
-        _themeColor = themeColor ?: [UIColor sp_colorWithHex:0x23252C];
+        _themeColor = themeColor ?: SPTheme.surfaceMediaDarkColor;
     }
     return self;
 }
@@ -56,7 +56,7 @@
 - (void)viewDidLoad {
     [super viewDidLoad];
     self.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
-    self.view.backgroundColor = [UIColor sp_colorWithHex:0x09090B];
+    self.view.backgroundColor = SPTheme.surfaceVoidDarkColor;
     [self setupViews];
     [self setupGestures];
     [self loadHighResArtwork];
@@ -119,7 +119,7 @@
     _coverImageView.layer.cornerCurve = kCACornerCurveContinuous;
     _coverImageView.layer.borderWidth = 1.0 / UIScreen.mainScreen.scale;
     _coverImageView.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.16].CGColor;
-    _coverImageView.backgroundColor = [UIColor sp_colorWithHex:0x1C1C20];
+    _coverImageView.backgroundColor = SPTheme.elevatedColor;
     _coverImageView.image = self.placeholderImage;
     [_coverShadowContainer addSubview:_coverImageView];
 
@@ -164,7 +164,7 @@
 
     _titleLabel = [UILabel new];
     _titleLabel.text = self.track.name ?: @"未知曲目";
-    _titleLabel.font = [SPTheme fontOfSize:19 weight:UIFontWeightBold];
+    _titleLabel.font = [SPTheme fontOfSize:18 weight:UIFontWeightBold];
     _titleLabel.textColor = UIColor.whiteColor;
     _titleLabel.textAlignment = NSTextAlignmentCenter;
     _titleLabel.numberOfLines = 1;
@@ -173,7 +173,7 @@
     NSString *albumPart = self.track.album.name.length ? [NSString stringWithFormat:@" · 《%@》", self.track.album.name] : @"";
     _subtitleLabel = [UILabel new];
     _subtitleLabel.text = [NSString stringWithFormat:@"%@%@", [self.track artistNames], albumPart];
-    _subtitleLabel.font = [SPTheme fontOfSize:13.5 weight:UIFontWeightRegular];
+    _subtitleLabel.font = [SPTheme fontOfSize:13 weight:UIFontWeightRegular];
     _subtitleLabel.textColor = [UIColor colorWithWhite:1.0 alpha:0.68];
     _subtitleLabel.textAlignment = NSTextAlignmentCenter;
     _subtitleLabel.numberOfLines = 1;
@@ -283,10 +283,10 @@
     config.cornerStyle = UIButtonConfigurationCornerStyleCapsule;
     config.contentInsets = NSDirectionalEdgeInsetsMake(0, 20, 0, 22);
     config.baseBackgroundColor = isPrimary ? SPTheme.brandGreenColor : [UIColor colorWithWhite:1.0 alpha:0.14];
-    config.baseForegroundColor = isPrimary ? [UIColor sp_colorWithHex:0x0A0B0D] : UIColor.whiteColor;
+    config.baseForegroundColor = isPrimary ? SPTheme.onAccentColor : UIColor.whiteColor;
     config.titleTextAttributesTransformer = ^NSDictionary<NSAttributedStringKey, id> *(NSDictionary<NSAttributedStringKey, id> *incoming) {
         NSMutableDictionary *attrs = [incoming mutableCopy];
-        attrs[NSFontAttributeName] = [SPTheme fontOfSize:14.5 weight:UIFontWeightBold];
+        attrs[NSFontAttributeName] = [SPTheme fontOfSize:15 weight:UIFontWeightBold];
         return attrs;
     };
     btn.configuration = config;
@@ -344,12 +344,12 @@
 }
 
 - (void)applyBackdropThemeColor:(UIColor *)color animated:(BOOL)animated {
-    UIColor *resolved = color ?: [UIColor sp_colorWithHex:0x23252C];
+    UIColor *resolved = color ?: SPTheme.surfaceMediaDarkColor;
     self.themeColor = resolved;
     NSArray<UIColor *> *colors = @[
         [resolved colorWithAlphaComponent:0.74],
         [[resolved sp_darkenedBy:0.48] colorWithAlphaComponent:0.86],
-        [UIColor sp_colorWithHex:0x070709],
+        SPTheme.surfaceVoidDarkColor,
     ];
     [self.ambientBackground setColors:colors animated:animated];
 }

@@ -99,7 +99,7 @@
 
 - (void)setHighlighted:(BOOL)highlighted {
     [super setHighlighted:highlighted];
-    [UIView animateWithDuration:0.12
+    [UIView animateWithDuration:SPMotionQuick
                           delay:0
                         options:UIViewAnimationOptionBeginFromCurrentState | UIViewAnimationOptionAllowUserInteraction | UIViewAnimationOptionCurveEaseOut
                      animations:^{
@@ -127,7 +127,7 @@
         _coverView = [UIImageView new];
         _coverView.contentMode = UIViewContentModeScaleAspectFill;
         _coverView.clipsToBounds = YES;
-        _coverView.layer.cornerRadius = 6;
+        _coverView.layer.cornerRadius = SPRadiusXS;
         [self.contentView addSubview:_coverView];
 
         _titleLabel = [UILabel new];
@@ -166,16 +166,18 @@
     self.subtitleLabel.text = item.subtitle;
     self.titleLabel.textAlignment = circular ? NSTextAlignmentCenter : NSTextAlignmentNatural;
     self.subtitleLabel.textAlignment = self.titleLabel.textAlignment;
-    CGFloat w = CGRectGetWidth(self.coverView.bounds);
-    if (w > 0) {
-        self.coverView.layer.cornerRadius = circular ? (w * 0.5) : 6.0;
-    }
     [self.coverView sp_setCoverWithItem:item];
+    [self setNeedsLayout];
 }
 
 - (void)layoutSubviews {
     [super layoutSubviews];
-    self.coverView.layer.cornerRadius = self.circularCover ? (CGRectGetWidth(self.coverView.bounds) * 0.5) : 6.0;
+    [self.contentView layoutIfNeeded];
+    CGFloat w = CGRectGetWidth(self.coverView.bounds);
+    if (w > 0) {
+        self.coverView.layer.cornerRadius = self.circularCover ? (w * 0.5) : SPRadiusXS;
+        self.coverView.layer.cornerCurve = self.circularCover ? kCACornerCurveCircular : kCACornerCurveContinuous;
+    }
 }
 
 - (void)prepareForReuse {

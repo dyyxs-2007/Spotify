@@ -132,7 +132,7 @@
 - (void)setupViews {
     NSString *cacheKey = self.mediaItem.coverURL.length ? self.mediaItem.coverURL : self.mediaItem.identifier;
     UIColor *cachedColor = [UIImage sp_cachedDominantColorForKey:cacheKey];
-    UIColor *themeColor = cachedColor ?: (self.mediaItem.themeColor ? [self.mediaItem.themeColor sp_clampedForDarkBackground] : [UIColor sp_colorWithHex:0x3A2E5E]);
+    UIColor *themeColor = cachedColor ?: (self.mediaItem.themeColor ? [self.mediaItem.themeColor sp_clampedForDarkBackground] : SPTheme.detailDefaultThemeColor);
     _currentThemeColor = themeColor;
     _gradientView = [SPGradientView new];
     _gradientView.locations = @[@0.0, @0.55, @1.0];
@@ -228,7 +228,7 @@
 }
 
 - (void)updateThemeColorsAnimated:(BOOL)animated {
-    UIColor *color = self.currentThemeColor ?: [UIColor sp_colorWithHex:0x3A2E5E];
+    UIColor *color = self.currentThemeColor ?: SPTheme.detailDefaultThemeColor;
     BOOL isLight = ([SPTheme resolvedTraitCollectionForView:self.view].userInterfaceStyle == UIUserInterfaceStyleLight);
     NSArray<UIColor *> *gradColors = isLight
         ? @[[color colorWithAlphaComponent:0.26], [color colorWithAlphaComponent:0.08], SPTheme.backgroundColor]

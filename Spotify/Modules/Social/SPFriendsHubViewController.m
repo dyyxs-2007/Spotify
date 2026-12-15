@@ -28,6 +28,7 @@
 @property (nonatomic, strong) UIView *nowPlayingStrip;
 @property (nonatomic, strong) UIImageView *npCover;
 @property (nonatomic, strong) UILabel *npText;
+@property (nonatomic, strong) UIImageView *npPlayIcon;
 @property (nonatomic, strong) SPScaleButton *actionButton;
 @property (nonatomic, copy, nullable) void (^onActionTap)(void);
 @property (nonatomic, copy, nullable) void (^onNowPlayingTap)(void);
@@ -46,21 +47,19 @@
 
         _cardView = [UIView new];
         _cardView.backgroundColor = SPTheme.elevatedColor;
-        _cardView.layer.cornerRadius = 14.0;
+        _cardView.layer.cornerRadius = SPRadiusMD;
         _cardView.layer.cornerCurve = kCACornerCurveContinuous;
         [self.contentView addSubview:_cardView];
 
         _avatarCircle = [UIView new];
-        _avatarCircle.backgroundColor = SPTheme.accentColor;
+        _avatarCircle.backgroundColor = [SPTheme avatarColorForSeed:@"friend"];
         _avatarCircle.layer.cornerRadius = 22.0;
         _avatarCircle.clipsToBounds = YES;
         [_cardView addSubview:_avatarCircle];
 
         _avatarInitialLabel = [UILabel new];
-        _avatarInitialLabel.font = [SPTheme fontOfSize:18 weight:UIFontWeightBold];
-        _avatarInitialLabel.textColor = [UIColor colorWithDynamicProvider:^UIColor *(UITraitCollection *tc) {
-            return (tc.userInterfaceStyle == UIUserInterfaceStyleLight) ? UIColor.whiteColor : [UIColor sp_colorWithHex:0x0B0B0C];
-        }];
+        _avatarInitialLabel.font = SPTheme.title2Font;
+        _avatarInitialLabel.textColor = UIColor.whiteColor;
         _avatarInitialLabel.textAlignment = NSTextAlignmentCenter;
         [_avatarCircle addSubview:_avatarInitialLabel];
 
@@ -85,7 +84,7 @@
         [_cardView addSubview:_nameLabel];
 
         _statusLabel = [UILabel new];
-        _statusLabel.font = [SPTheme fontOfSize:12.5 weight:UIFontWeightRegular];
+        _statusLabel.font = SPTheme.captionFont;
         _statusLabel.textColor = SPTheme.textSecondaryColor;
         [_cardView addSubview:_statusLabel];
 
@@ -96,7 +95,7 @@
         actCfg.contentInsets = NSDirectionalEdgeInsetsMake(0, 12, 0, 12);
         actCfg.titleTextAttributesTransformer = ^NSDictionary *(NSDictionary *incoming) {
             NSMutableDictionary *d = [incoming mutableCopy];
-            d[NSFontAttributeName] = [SPTheme fontOfSize:12.5 weight:UIFontWeightBold];
+            d[NSFontAttributeName] = [SPTheme fontOfSize:12 weight:UIFontWeightSemibold];
             return d;
         };
         _actionButton.configuration = actCfg;
@@ -105,7 +104,7 @@
 
         _nowPlayingStrip = [UIView new];
         _nowPlayingStrip.backgroundColor = SPTheme.highlightColor;
-        _nowPlayingStrip.layer.cornerRadius = 9.0;
+        _nowPlayingStrip.layer.cornerRadius = SPRadiusSM;
         _nowPlayingStrip.layer.cornerCurve = kCACornerCurveContinuous;
         [_nowPlayingStrip addGestureRecognizer:[[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(npTapped)]];
         [_cardView addSubview:_nowPlayingStrip];
@@ -113,14 +112,19 @@
         _npCover = [UIImageView new];
         _npCover.contentMode = UIViewContentModeScaleAspectFill;
         _npCover.clipsToBounds = YES;
-        _npCover.layer.cornerRadius = 5.0;
+        _npCover.layer.cornerRadius = SPRadiusXS;
         [_npCover sp_applyCoverChrome];
         [_nowPlayingStrip addSubview:_npCover];
 
         _npText = [UILabel new];
-        _npText.font = [SPTheme fontOfSize:12 weight:UIFontWeightMedium];
+        _npText.font = SPTheme.captionFont;
         _npText.textColor = SPTheme.accentColor;
         [_nowPlayingStrip addSubview:_npText];
+
+        _npPlayIcon = [[UIImageView alloc] initWithImage:[SPTheme symbol:@"play.fill" size:11 weight:UIImageSymbolWeightBold]];
+        _npPlayIcon.tintColor = SPTheme.textSecondaryColor;
+        _npPlayIcon.contentMode = UIViewContentModeScaleAspectFit;
+        [_nowPlayingStrip addSubview:_npPlayIcon];
 
         [_cardView mas_makeConstraints:^(MASConstraintMaker *make) {
             make.edges.equalTo(self.contentView).insets(UIEdgeInsetsMake(5, SPMarginHorizontal, 5, SPMarginHorizontal));
@@ -165,9 +169,14 @@
             make.bottom.equalTo(self.nowPlayingStrip).offset(-6);
             make.size.mas_equalTo(CGSizeMake(24, 24));
         }];
+        [_npPlayIcon mas_makeConstraints:^(MASConstraintMaker *make) {
+            make.right.equalTo(self.nowPlayingStrip).offset(-10);
+            make.centerY.equalTo(self.nowPlayingStrip);
+            make.size.mas_equalTo(CGSizeMake(14, 14));
+        }];
         [_npText mas_makeConstraints:^(MASConstraintMaker *make) {
             make.left.equalTo(self.npCover.mas_right).offset(8);
-            make.right.equalTo(self.nowPlayingStrip).offset(-8);
+            make.right.equalTo(self.npPlayIcon.mas_left).offset(-8);
             make.centerY.equalTo(self.nowPlayingStrip);
         }];
     }
@@ -179,6 +188,7 @@
     BOOL isLight = (tc.userInterfaceStyle == UIUserInterfaceStyleLight);
     self.cardView.layer.borderWidth = isLight ? (1.0 / UIScreen.mainScreen.scale) : 0;
     self.cardView.layer.borderColor = [SPTheme.separatorColor resolvedColorWithTraitCollection:tc].CGColor;
+    self.avatarCircle.backgroundColor = [SPTheme avatarColorForSeed:(user.userId ?: user.username ?: @"friend")];
     self.avatarInitialLabel.text = user.avatarInitial;
     NSString *absAvatar = [SPSocialAPIClient resolvedAbsoluteURLString:user.avatarURL];
     if (absAvatar.length > 0) {
@@ -210,22 +220,22 @@
         self.statusLabel.text = [NSString stringWithFormat:@"@%@ · %@", user.username, relTag];
     }
 
-    UIColor *inversePrimary = [UIColor colorWithDynamicProvider:^UIColor *(UITraitCollection *tc) {
-        return (tc.userInterfaceStyle == UIUserInterfaceStyleLight) ? UIColor.whiteColor : [UIColor sp_colorWithHex:0x0E0E10];
-    }];
-
     if (user.isFriend) {
-        self.actionButton.backgroundColor = [SPTheme.socialBlueColor colorWithAlphaComponent:0.15];
+        self.actionButton.backgroundColor = UIColor.clearColor;
+        self.actionButton.layer.borderWidth = 1.0;
+        self.actionButton.layer.borderColor = [[SPTheme.textPrimaryColor colorWithAlphaComponent:0.22] resolvedColorWithTraitCollection:tc].CGColor;
         [self.actionButton setTitle:@"私聊" forState:UIControlStateNormal];
-        [self.actionButton setTitleColor:SPTheme.socialBlueColor forState:UIControlStateNormal];
+        [self.actionButton setTitleColor:SPTheme.textPrimaryColor forState:UIControlStateNormal];
     } else if (user.isFollowing) {
         self.actionButton.backgroundColor = SPTheme.highlightColor;
+        self.actionButton.layer.borderWidth = 0;
         [self.actionButton setTitle:@"已关注" forState:UIControlStateNormal];
         [self.actionButton setTitleColor:SPTheme.textSecondaryColor forState:UIControlStateNormal];
     } else {
-        self.actionButton.backgroundColor = SPTheme.textPrimaryColor;
+        self.actionButton.backgroundColor = SPTheme.selectedChipBackgroundColor;
+        self.actionButton.layer.borderWidth = 0;
         [self.actionButton setTitle:(user.isFollowedBy ? @"回关" : @"关注") forState:UIControlStateNormal];
-        [self.actionButton setTitleColor:inversePrimary forState:UIControlStateNormal];
+        [self.actionButton setTitleColor:SPTheme.selectedChipTextColor forState:UIControlStateNormal];
     }
 
     BOOL hasRoom = showActivity && user.activeRoomId.length > 0;
@@ -235,7 +245,9 @@
         self.nowPlayingStrip.backgroundColor = [SPTheme.socialBlueColor colorWithAlphaComponent:0.12];
         [self.npCover sp_setImageWithURLString:user.nowPlaying.track.coverURL placeholderColor:SPTheme.highlightColor];
         self.npText.textColor = SPTheme.socialBlueColor;
-        self.npText.text = [NSString stringWithFormat:@"🎧 一起听「%@」· 点此加入", user.activeRoomName ?: @"房间"];
+        self.npText.text = [NSString stringWithFormat:@"一起听「%@」", user.activeRoomName ?: @"房间"];
+        self.npPlayIcon.image = [SPTheme symbol:@"headphones" size:12 weight:UIImageSymbolWeightSemibold];
+        self.npPlayIcon.tintColor = SPTheme.socialBlueColor;
         [self.nowPlayingStrip mas_remakeConstraints:^(MASConstraintMaker *make) {
             make.top.equalTo(self.avatarCircle.mas_bottom).offset(10);
             make.left.equalTo(self.cardView).offset(12);
@@ -265,6 +277,8 @@
             }]];
         }
         self.npText.attributedText = attr;
+        self.npPlayIcon.image = [SPTheme symbol:@"play.fill" size:11 weight:UIImageSymbolWeightBold];
+        self.npPlayIcon.tintColor = SPTheme.textSecondaryColor;
         [self.nowPlayingStrip mas_remakeConstraints:^(MASConstraintMaker *make) {
             make.top.equalTo(self.avatarCircle.mas_bottom).offset(10);
             make.left.equalTo(self.cardView).offset(12);
@@ -340,14 +354,14 @@
 
     UILabel *titleLabel = [UILabel new];
     titleLabel.text = @"好友与动态";
-    titleLabel.font = [SPTheme fontOfSize:17 weight:UIFontWeightBold];
+    titleLabel.font = SPTheme.title2Font;
     titleLabel.textColor = SPTheme.textPrimaryColor;
     [navBar addSubview:titleLabel];
 
     // Search bar
     UIView *searchBox = [UIView new];
     searchBox.backgroundColor = SPTheme.elevatedColor;
-    searchBox.layer.cornerRadius = 11.0;
+    searchBox.layer.cornerRadius = SPRadiusSM;
     searchBox.layer.cornerCurve = kCACornerCurveContinuous;
     searchBox.layer.borderWidth = 1.0 / UIScreen.mainScreen.scale;
     searchBox.layer.borderColor = [SPTheme.separatorColor resolvedColorWithTraitCollection:[SPTheme resolvedTraitCollectionForView:self.view]].CGColor;
@@ -359,8 +373,8 @@
     [searchBox addSubview:sIcon];
 
     _searchField = [UITextField new];
-    _searchField.placeholder = @"搜索用户名 @handle 或昵称，互相关注自动成为好友";
-    _searchField.font = [SPTheme fontOfSize:13.5 weight:UIFontWeightRegular];
+    _searchField.placeholder = @"搜索用户名或昵称";
+    _searchField.font = SPTheme.subheadFont;
     _searchField.textColor = SPTheme.textPrimaryColor;
     _searchField.tintColor = SPTheme.accentColor;
     _searchField.clearButtonMode = UITextFieldViewModeWhileEditing;
@@ -380,7 +394,7 @@
         cfg.contentInsets = NSDirectionalEdgeInsetsMake(6, 13, 6, 13);
         cfg.titleTextAttributesTransformer = ^NSDictionary<NSAttributedStringKey, id> *(NSDictionary<NSAttributedStringKey, id> *inAttrs) {
             NSMutableDictionary *d = [inAttrs mutableCopy];
-            d[NSFontAttributeName] = [SPTheme fontOfSize:12.5 weight:UIFontWeightMedium];
+            d[NSFontAttributeName] = [SPTheme fontOfSize:13 weight:UIFontWeightMedium];
             return d;
         };
         SPScaleButton *b = [SPScaleButton buttonWithConfiguration:cfg primaryAction:nil];
@@ -413,7 +427,7 @@
     [self.view addSubview:_tableView];
 
     _emptyLabel = [UILabel new];
-    _emptyLabel.font = [SPTheme fontOfSize:14 weight:UIFontWeightMedium];
+    _emptyLabel.font = [SPTheme fontOfSize:15 weight:UIFontWeightMedium];
     _emptyLabel.textColor = SPTheme.textSecondaryColor;
     _emptyLabel.textAlignment = NSTextAlignmentCenter;
     _emptyLabel.numberOfLines = 0;
@@ -465,14 +479,11 @@
 }
 
 - (void)updateChipStyles {
-    UIColor *selectedFg = [UIColor colorWithDynamicProvider:^UIColor *(UITraitCollection *tc) {
-        return (tc.userInterfaceStyle == UIUserInterfaceStyleLight) ? UIColor.whiteColor : [UIColor sp_colorWithHex:0x0E0E10];
-    }];
     for (UIButton *b in self.chipButtons) {
         BOOL sel = (b.tag == self.selectedTab);
         UIButtonConfiguration *cfg = [b.configuration copy];
-        cfg.baseBackgroundColor = sel ? SPTheme.textPrimaryColor : SPTheme.highlightColor;
-        cfg.baseForegroundColor = sel ? selectedFg : SPTheme.textPrimaryColor;
+        cfg.baseBackgroundColor = sel ? SPTheme.selectedChipBackgroundColor : SPTheme.highlightColor;
+        cfg.baseForegroundColor = sel ? SPTheme.selectedChipTextColor : SPTheme.textPrimaryColor;
         b.configuration = cfg;
     }
 }

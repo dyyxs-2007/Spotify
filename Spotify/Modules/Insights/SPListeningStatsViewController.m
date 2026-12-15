@@ -132,7 +132,7 @@ static NSString *SPStatsFormatSpacedDuration(NSTimeInterval seconds) {
     NSMutableArray<UILabel *> *yLabels = [NSMutableArray arrayWithCapacity:3];
     for (int i = 0; i < 3; i++) {
         UILabel *lbl = [UILabel new];
-        lbl.font = [SPTheme monospacedDigitFontOfSize:10.5 weight:UIFontWeightMedium];
+        lbl.font = [SPTheme monospacedDigitFontOfSize:11 weight:UIFontWeightMedium];
         lbl.textColor = SPTheme.textTertiaryColor;
         lbl.textAlignment = NSTextAlignmentRight;
         [self addSubview:lbl];
@@ -451,7 +451,7 @@ preserveSelection:(BOOL)preserveSelection {
             UILabel *xl = [UILabel new];
             xl.tag = (NSInteger)i;
             xl.text = xText;
-            xl.font = [SPTheme monospacedDigitFontOfSize:10.5 weight:(selected ? UIFontWeightBold : UIFontWeightMedium)];
+            xl.font = [SPTheme monospacedDigitFontOfSize:11 weight:(selected ? UIFontWeightBold : UIFontWeightMedium)];
             xl.textColor = selected ? SPTheme.accentColor : SPTheme.textTertiaryColor;
             xl.textAlignment = NSTextAlignmentCenter;
             [xl sizeToFit];
@@ -542,7 +542,7 @@ preserveSelection:(BOOL)preserveSelection {
 
     for (UILabel *xl in self.xAxisLabels) {
         BOOL selected = (xl.tag == index);
-        xl.font = [SPTheme monospacedDigitFontOfSize:10.5 weight:(selected ? UIFontWeightBold : UIFontWeightMedium)];
+        xl.font = [SPTheme monospacedDigitFontOfSize:11 weight:(selected ? UIFontWeightBold : UIFontWeightMedium)];
         xl.textColor = selected ? SPTheme.accentColor : SPTheme.textTertiaryColor;
     }
 
@@ -635,7 +635,7 @@ preserveSelection:(BOOL)preserveSelection {
         for (NSString *title in titles) {
             UILabel *lbl = [UILabel new];
             lbl.text = title;
-            lbl.font = [SPTheme monospacedDigitFontOfSize:10 weight:UIFontWeightMedium];
+            lbl.font = [SPTheme monospacedDigitFontOfSize:11 weight:UIFontWeightMedium];
             lbl.textColor = SPTheme.textTertiaryColor;
             [lbl sizeToFit];
             [self addSubview:lbl];
@@ -847,7 +847,7 @@ preserveSelection:(BOOL)preserveSelection {
 
     _navTitleLabel = [UILabel new];
     _navTitleLabel.text = @"听歌统计";
-    _navTitleLabel.font = [SPTheme fontOfSize:17 weight:UIFontWeightBold];
+    _navTitleLabel.font = [SPTheme fontOfSize:16 weight:UIFontWeightBold];
     _navTitleLabel.textColor = SPTheme.textPrimaryColor;
     _navTitleLabel.alpha = 0.0;
     [_navBar addSubview:_navTitleLabel];
@@ -980,7 +980,7 @@ preserveSelection:(BOOL)preserveSelection {
     _statMinutesValueLabel = minVal;
     _statPlaysValueLabel = playVal;
     _statPeriodValueLabel = periodVal;
-    _statPeriodValueLabel.font = [SPTheme fontOfSize:16.5 weight:UIFontWeightBold];
+    _statPeriodValueLabel.font = [SPTheme fontOfSize:16 weight:UIFontWeightBold];
 
     UIStackView *stripCols = [[UIStackView alloc] initWithArrangedSubviews:@[col1, col2, col3]];
     stripCols.axis = UILayoutConstraintAxisHorizontal;
@@ -1031,7 +1031,7 @@ preserveSelection:(BOOL)preserveSelection {
     _rhythmSectionView = [UIView new];
     UILabel *rhythmHeader = [UILabel new];
     rhythmHeader.text = @"时段分布";
-    rhythmHeader.font = [SPTheme fontOfSize:19 weight:UIFontWeightBold];
+    rhythmHeader.font = [SPTheme fontOfSize:18 weight:UIFontWeightBold];
     rhythmHeader.textColor = SPTheme.textPrimaryColor;
     [_rhythmSectionView addSubview:rhythmHeader];
 
@@ -1061,12 +1061,12 @@ preserveSelection:(BOOL)preserveSelection {
         UIView *col = [UIView new];
         UILabel *nl = [UILabel new];
         nl.text = slotName;
-        nl.font = [SPTheme fontOfSize:11.5 weight:UIFontWeightMedium];
+        nl.font = [SPTheme fontOfSize:11 weight:UIFontWeightMedium];
         nl.textColor = SPTheme.textSecondaryColor;
         [col addSubview:nl];
 
         UILabel *pl = [UILabel new];
-        pl.font = [SPTheme monospacedDigitFontOfSize:14.5 weight:UIFontWeightBold];
+        pl.font = [SPTheme monospacedDigitFontOfSize:15 weight:UIFontWeightBold];
         pl.textColor = SPTheme.textPrimaryColor;
         pl.text = @"0%";
         [col addSubview:pl];
@@ -1125,7 +1125,7 @@ preserveSelection:(BOOL)preserveSelection {
     _artistsSectionView = [UIView new];
     UILabel *artistsHeader = [UILabel new];
     artistsHeader.text = @"常听歌手";
-    artistsHeader.font = [SPTheme fontOfSize:19 weight:UIFontWeightBold];
+    artistsHeader.font = [SPTheme fontOfSize:18 weight:UIFontWeightBold];
     artistsHeader.textColor = SPTheme.textPrimaryColor;
     [_artistsSectionView addSubview:artistsHeader];
 
@@ -1159,7 +1159,7 @@ preserveSelection:(BOOL)preserveSelection {
     _tracksSectionView = [UIView new];
     UILabel *tracksHeader = [UILabel new];
     tracksHeader.text = @"单曲排行";
-    tracksHeader.font = [SPTheme fontOfSize:19 weight:UIFontWeightBold];
+    tracksHeader.font = [SPTheme fontOfSize:18 weight:UIFontWeightBold];
     tracksHeader.textColor = SPTheme.textPrimaryColor;
     [_tracksSectionView addSubview:tracksHeader];
 
@@ -1236,7 +1236,7 @@ preserveSelection:(BOOL)preserveSelection {
     UIView *col = [UIView new];
     UILabel *cap = [UILabel new];
     cap.text = caption;
-    cap.font = [SPTheme fontOfSize:11.5 weight:UIFontWeightMedium];
+    cap.font = [SPTheme fontOfSize:11 weight:UIFontWeightMedium];
     cap.textColor = SPTheme.textSecondaryColor;
     [col addSubview:cap];
 
@@ -1278,7 +1278,7 @@ preserveSelection:(BOOL)preserveSelection {
     } else {
         topGlow = isLight
             ? [accent colorWithAlphaComponent:0.08]
-            : [UIColor sp_colorWithHex:0x19231D];
+            : SPTheme.homeAmbientGreenColor;
     }
     [self.ambientGradient setColors:@[topGlow, SPTheme.backgroundColor] animated:(animated && !UIAccessibilityIsReduceMotionEnabled())];
 
@@ -1329,7 +1329,7 @@ preserveSelection:(BOOL)preserveSelection {
 - (void)updateRangeTabStyles {
     for (SPScaleButton *tab in self.rangeTabButtons) {
         BOOL sel = (tab.tag == self.selectedRange);
-        tab.titleLabel.font = [SPTheme fontOfSize:14.5 weight:(sel ? UIFontWeightSemibold : UIFontWeightMedium)];
+        tab.titleLabel.font = [SPTheme fontOfSize:15 weight:(sel ? UIFontWeightSemibold : UIFontWeightMedium)];
         [tab setTitleColor:(sel ? SPTheme.textPrimaryColor : SPTheme.textSecondaryColor) forState:UIControlStateNormal];
     }
     if (self.activeSnapshot.totalPlayCount == 0) {
@@ -1352,7 +1352,7 @@ preserveSelection:(BOOL)preserveSelection {
 
     CGRect tabFrame = [tab convertRect:tab.bounds toView:self.tabContainer];
     NSString *title = [tab titleForState:UIControlStateNormal] ?: @"";
-    CGFloat textW = [title sizeWithAttributes:@{NSFontAttributeName: tab.titleLabel.font ?: [SPTheme fontOfSize:14.5 weight:UIFontWeightSemibold]}].width;
+    CGFloat textW = [title sizeWithAttributes:@{NSFontAttributeName: tab.titleLabel.font ?: [SPTheme fontOfSize:15 weight:UIFontWeightSemibold]}].width;
     CGFloat underlineW = MAX(24.0, textW);
     CGRect targetFrame = CGRectMake(CGRectGetMidX(tabFrame) - underlineW * 0.5,
                                     CGRectGetHeight(self.tabContainer.bounds) - 2.5,
@@ -1610,11 +1610,8 @@ preserveSelection:(BOOL)preserveSelection {
         goHomeBtn.layer.cornerRadius = 19;
         goHomeBtn.layer.cornerCurve = kCACornerCurveContinuous;
         [goHomeBtn setTitle:@"去首页发现音乐" forState:UIControlStateNormal];
-        goHomeBtn.titleLabel.font = [SPTheme fontOfSize:13.5 weight:UIFontWeightBold];
-        UIColor *fg = [UIColor colorWithDynamicProvider:^UIColor *(UITraitCollection *tc) {
-            return (tc.userInterfaceStyle == UIUserInterfaceStyleLight) ? UIColor.whiteColor : [UIColor sp_colorWithHex:0x0B0B0C];
-        }];
-        [goHomeBtn setTitleColor:fg forState:UIControlStateNormal];
+        goHomeBtn.titleLabel.font = [SPTheme fontOfSize:13 weight:UIFontWeightBold];
+        [goHomeBtn setTitleColor:SPTheme.onAccentColor forState:UIControlStateNormal];
         [goHomeBtn addTarget:self action:@selector(backTapped) forControlEvents:UIControlEventTouchUpInside];
         [emptyWrap addSubview:goHomeBtn];
 
@@ -1680,7 +1677,7 @@ preserveSelection:(BOOL)preserveSelection {
 
         UILabel *tSub = [UILabel new];
         tSub.text = [item.track artistNames];
-        tSub.font = [SPTheme fontOfSize:12.5 weight:UIFontWeightRegular];
+        tSub.font = [SPTheme fontOfSize:12 weight:UIFontWeightRegular];
         tSub.textColor = SPTheme.textSecondaryColor;
         tSub.userInteractionEnabled = NO;
         [rowBtn addSubview:tSub];
@@ -1707,7 +1704,7 @@ preserveSelection:(BOOL)preserveSelection {
 
         UILabel *countLbl = [UILabel new];
         countLbl.text = [NSString stringWithFormat:@"%lu 次", (unsigned long)item.playCount];
-        countLbl.font = [SPTheme monospacedDigitFontOfSize:13.5 weight:UIFontWeightSemibold];
+        countLbl.font = [SPTheme monospacedDigitFontOfSize:13 weight:UIFontWeightSemibold];
         countLbl.textColor = SPTheme.textPrimaryColor;
         countLbl.textAlignment = NSTextAlignmentRight;
         countLbl.userInteractionEnabled = NO;

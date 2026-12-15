@@ -53,7 +53,7 @@
 - (void)viewDidLoad {
     [super viewDidLoad];
     self.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
-    self.view.backgroundColor = [UIColor sp_colorWithHex:0x0E0E10];
+    self.view.backgroundColor = SPTheme.canvasDarkColor;
     [self setupViews];
     [self loadNewQRCode];
 }
@@ -75,7 +75,7 @@
     SPGradientView *ambient = [SPGradientView new];
     ambient.colors = @[
         [SPTheme.brandGreenColor colorWithAlphaComponent:0.08],
-        [UIColor sp_colorWithHex:0x0E0E10],
+        SPTheme.canvasDarkColor,
     ];
     ambient.locations = @[@0.0, @0.45];
     [self.view addSubview:ambient];
@@ -112,7 +112,7 @@
     [_qrCardView addSubview:_qrImageView];
 
     _loadingSpinner = [[UIActivityIndicatorView alloc] initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleLarge];
-    _loadingSpinner.color = [UIColor sp_colorWithHex:0x121212];
+    _loadingSpinner.color = SPTheme.onLightSurfaceColor;
     _loadingSpinner.hidesWhenStopped = YES;
     [_qrCardView addSubview:_loadingSpinner];
 
@@ -126,7 +126,7 @@
 
     UILabel *expiredLabel = [UILabel new];
     expiredLabel.text = @"二维码已过期\n轻触重新生成";
-    expiredLabel.font = [SPTheme fontOfSize:14 weight:UIFontWeightSemibold];
+    expiredLabel.font = [SPTheme fontOfSize:15 weight:UIFontWeightSemibold];
     expiredLabel.textColor = UIColor.whiteColor;
     expiredLabel.textAlignment = NSTextAlignmentCenter;
     expiredLabel.numberOfLines = 2;
@@ -134,14 +134,14 @@
 
     _statusTitleLabel = [UILabel new];
     _statusTitleLabel.text = @"正在生成安全二维码...";
-    _statusTitleLabel.font = [SPTheme fontOfSize:20 weight:UIFontWeightBold];
+    _statusTitleLabel.font = [SPTheme fontOfSize:18 weight:UIFontWeightBold];
     _statusTitleLabel.textColor = UIColor.whiteColor;
     _statusTitleLabel.textAlignment = NSTextAlignmentCenter;
     [self.view addSubview:_statusTitleLabel];
 
     _statusDescLabel = [UILabel new];
     _statusDescLabel.text = @"打开手机网易云音乐 App，在侧边栏右上角扫一扫授权登录，登录态将自动同步到你的音乐库";
-    _statusDescLabel.font = [SPTheme fontOfSize:13.5 weight:UIFontWeightRegular];
+    _statusDescLabel.font = [SPTheme fontOfSize:13 weight:UIFontWeightRegular];
     _statusDescLabel.textColor = [UIColor colorWithWhite:1.0 alpha:0.60];
     _statusDescLabel.textAlignment = NSTextAlignmentCenter;
     _statusDescLabel.numberOfLines = 0;
@@ -156,7 +156,7 @@
     _refreshButton.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.18].CGColor;
     [_refreshButton setTitle:@"刷新二维码" forState:UIControlStateNormal];
     [_refreshButton setTitleColor:UIColor.whiteColor forState:UIControlStateNormal];
-    _refreshButton.titleLabel.font = [SPTheme fontOfSize:14 weight:UIFontWeightSemibold];
+    _refreshButton.titleLabel.font = [SPTheme fontOfSize:15 weight:UIFontWeightSemibold];
     [_refreshButton addTarget:self action:@selector(refreshTapped) forControlEvents:UIControlEventTouchUpInside];
     [self.view addSubview:_refreshButton];
 
@@ -289,7 +289,7 @@
             [strongSelf stopPolling];
             strongSelf.expiredOverlay.hidden = NO;
             strongSelf.statusTitleLabel.text = @"二维码已过期";
-            strongSelf.statusTitleLabel.textColor = [UIColor sp_colorWithHex:0xF59B23];
+            strongSelf.statusTitleLabel.textColor = SPTheme.socialAmberColor;
         } else if (statusCode == 802) {
             strongSelf.statusTitleLabel.text = @"已扫码，请在手机上确认登录";
             strongSelf.statusTitleLabel.textColor = SPTheme.brandGreenColor;
@@ -314,7 +314,7 @@
         if (error || !user) {
             [SPToast showMessage:error.localizedDescription ?: @"同步账号资料失败"];
             strongSelf.statusTitleLabel.text = @"同步账号失败，请轻触重试";
-            strongSelf.statusTitleLabel.textColor = [UIColor sp_colorWithHex:0xF59B23];
+            strongSelf.statusTitleLabel.textColor = SPTheme.socialAmberColor;
             strongSelf.expiredOverlay.hidden = NO;
             return;
         }

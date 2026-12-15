@@ -58,7 +58,7 @@
         CABasicAnimation *anim = [CABasicAnimation animationWithKeyPath:@"colors"];
         anim.fromValue = self.gradientLayer.presentationLayer.colors ?: self.gradientLayer.colors;
         anim.toValue = cgColors;
-        anim.duration = 0.45;
+        anim.duration = SPMotionEmphasis;
         anim.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseInEaseOut];
         [self.gradientLayer addAnimation:anim forKey:@"colors"];
     }

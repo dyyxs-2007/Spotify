@@ -31,7 +31,7 @@
         _lyricLabel = [UILabel new];
         _lyricLabel.numberOfLines = 0;
         _lyricLabel.lineBreakStrategy = NSLineBreakStrategyStandard;
-        _lyricLabel.font = [SPTheme fontOfSize:24 weight:UIFontWeightBold];
+        _lyricLabel.font = [SPTheme fontOfSize:22 weight:UIFontWeightBold];
 
         _translationLabel = [UILabel new];
         _translationLabel.numberOfLines = 0;
@@ -251,7 +251,7 @@
     if (self = [super init]) {
         _track = track;
         _document = document;
-        _themeColor = themeColor ?: [UIColor sp_colorWithHex:0x23262E];
+        _themeColor = themeColor ?: SPTheme.surfaceMediaDarkColor;
         _showTranslation = showTranslation;
         _activeLineIndex = -1;
         self.modalPresentationStyle = UIModalPresentationOverFullScreen;
@@ -281,7 +281,7 @@
 - (void)viewDidLoad {
     [super viewDidLoad];
     self.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
-    self.view.backgroundColor = [UIColor sp_colorWithHex:0x101114];
+    self.view.backgroundColor = SPTheme.canvasDarkColor;
     [self setupViews];
     [self setupDismissGesture];
     [[SPPlayerService shared] addObserver:self];
@@ -320,7 +320,7 @@
     _titleLabel.textColor = UIColor.whiteColor;
 
     _artistLabel = [UILabel new];
-    _artistLabel.font = [SPTheme fontOfSize:12.5 weight:UIFontWeightRegular];
+    _artistLabel.font = [SPTheme fontOfSize:12 weight:UIFontWeightRegular];
     _artistLabel.textColor = [UIColor colorWithWhite:1.0 alpha:0.72];
 
     UIStackView *metaStack = [[UIStackView alloc] initWithArrangedSubviews:@[_titleLabel, _artistLabel]];
@@ -388,7 +388,7 @@
     [self.view addSubview:_spinner];
 
     _emptyLabel = [UILabel new];
-    _emptyLabel.font = [SPTheme fontOfSize:17 weight:UIFontWeightSemibold];
+    _emptyLabel.font = [SPTheme fontOfSize:16 weight:UIFontWeightSemibold];
     _emptyLabel.textColor = [UIColor colorWithWhite:1.0 alpha:0.65];
     _emptyLabel.textAlignment = NSTextAlignmentCenter;
     _emptyLabel.hidden = YES;
@@ -408,11 +408,11 @@
     [bottomDock addSubview:_progressSlider];
 
     _currentTimeLabel = [UILabel new];
-    _currentTimeLabel.font = [SPTheme monospacedDigitFontOfSize:11.5 weight:UIFontWeightRegular];
+    _currentTimeLabel.font = [SPTheme monospacedDigitFontOfSize:11 weight:UIFontWeightRegular];
     _currentTimeLabel.textColor = [UIColor colorWithWhite:1.0 alpha:0.65];
 
     _durationLabel = [UILabel new];
-    _durationLabel.font = [SPTheme monospacedDigitFontOfSize:11.5 weight:UIFontWeightRegular];
+    _durationLabel.font = [SPTheme monospacedDigitFontOfSize:11 weight:UIFontWeightRegular];
     _durationLabel.textColor = [UIColor colorWithWhite:1.0 alpha:0.65];
     _durationLabel.textAlignment = NSTextAlignmentRight;
     [bottomDock addSubview:_currentTimeLabel];
@@ -536,7 +536,7 @@
 
 - (void)applyGradientAnimated:(BOOL)animated {
     UIColor *top = [self.themeColor sp_clampedForDarkBackground];
-    [self.backgroundGradient setColors:@[top, [top sp_darkenedBy:0.55], [UIColor sp_colorWithHex:0x0E0E11]] animated:animated];
+    [self.backgroundGradient setColors:@[top, [top sp_darkenedBy:0.55], SPTheme.canvasDarkColor] animated:animated];
 }
 
 - (void)syncWithCurrentPlayerAnimated:(BOOL)animated {
@@ -594,7 +594,7 @@
 
 - (void)updateTranslationButtonAppearance {
     UIButtonConfiguration *cfg = [self.translationButton.configuration copy];
-    cfg.baseForegroundColor = self.showTranslation ? [UIColor sp_colorWithHex:0x111214] : [UIColor colorWithWhite:1.0 alpha:0.85];
+    cfg.baseForegroundColor = self.showTranslation ? SPTheme.onLightSurfaceColor : [UIColor colorWithWhite:1.0 alpha:0.85];
     self.translationButton.configuration = cfg;
     self.translationButton.backgroundColor = self.showTranslation
         ? [UIColor colorWithWhite:1.0 alpha:0.92]

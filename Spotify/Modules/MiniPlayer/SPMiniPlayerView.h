@@ -12,6 +12,7 @@ NS_ASSUME_NONNULL_BEGIN
 @interface SPMiniPlayerView : UIView
 
 @property (nonatomic, copy, nullable) void (^tapHandler)(void);
+@property (nonatomic, copy, nullable) void (^swipeUpHandler)(void);
 @property (nonatomic, strong, readonly) UIImageView *coverView;
 
 @end

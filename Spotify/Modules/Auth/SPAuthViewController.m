@@ -89,7 +89,7 @@
 - (void)viewDidLoad {
     [super viewDidLoad];
     self.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
-    self.view.backgroundColor = [UIColor sp_colorWithHex:0x121212];
+    self.view.backgroundColor = SPTheme.surfaceDarkColor;
     [self setupViews];
     if (self.prefilledAccount.length > 0) {
         self.accountField.text = self.prefilledAccount;
@@ -105,7 +105,7 @@
 
 - (void)setupViews {
     SPGradientView *ambient = [SPGradientView new];
-    ambient.colors = @[[SPTheme.brandGreenColor colorWithAlphaComponent:0.055], [UIColor sp_colorWithHex:0x121212]];
+    ambient.colors = @[[SPTheme.brandGreenColor colorWithAlphaComponent:0.055], SPTheme.surfaceDarkColor];
     ambient.locations = @[@0.0, @0.28];
     [self.view addSubview:ambient];
 
@@ -263,8 +263,8 @@
     [_securityGroup addSubview:secTitle];
 
     _securityQuestionBtn = [SPScaleButton buttonWithType:UIButtonTypeCustom];
-    _securityQuestionBtn.backgroundColor = [UIColor sp_colorWithHex:0x222226];
-    _securityQuestionBtn.layer.cornerRadius = 10;
+    _securityQuestionBtn.backgroundColor = SPTheme.surfaceCardDarkColor;
+    _securityQuestionBtn.layer.cornerRadius = SPRadiusSM;
     _securityQuestionBtn.layer.cornerCurve = kCACornerCurveContinuous;
     _securityQuestionBtn.layer.borderWidth = 1.0;
     _securityQuestionBtn.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.16].CGColor;
@@ -273,7 +273,7 @@
 
     _securityQuestionLabel = [UILabel new];
     _securityQuestionLabel.text = @"轻触选择一个密保问题（忘记密码时秒级找回）";
-    _securityQuestionLabel.font = [SPTheme fontOfSize:14 weight:UIFontWeightRegular];
+    _securityQuestionLabel.font = [SPTheme fontOfSize:15 weight:UIFontWeightRegular];
     _securityQuestionLabel.textColor = [UIColor colorWithWhite:1.0 alpha:0.45];
     _securityQuestionLabel.userInteractionEnabled = NO;
     [_securityQuestionBtn addSubview:_securityQuestionLabel];
@@ -318,7 +318,7 @@
 
     _errorLabel = [UILabel new];
     _errorLabel.font = [SPTheme fontOfSize:13 weight:UIFontWeightMedium];
-    _errorLabel.textColor = [UIColor sp_colorWithHex:0xF87171];
+    _errorLabel.textColor = SPTheme.dangerSoftColor;
     _errorLabel.numberOfLines = 0;
     _errorLabel.hidden = YES;
 
@@ -336,13 +336,13 @@
     _submitButton.backgroundColor = UIColor.whiteColor;
     _submitButton.layer.cornerRadius = 25;
     _submitButton.layer.cornerCurve = kCACornerCurveContinuous;
-    [_submitButton setTitleColor:[UIColor sp_colorWithHex:0x0B0B0C] forState:UIControlStateNormal];
+    [_submitButton setTitleColor:SPTheme.onAccentColor forState:UIControlStateNormal];
     _submitButton.titleLabel.font = [SPTheme fontOfSize:16 weight:UIFontWeightBold];
     [_submitButton addTarget:self action:@selector(submitTapped) forControlEvents:UIControlEventTouchUpInside];
     [_contentView addSubview:_submitButton];
 
     _submitSpinner = [[UIActivityIndicatorView alloc] initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleMedium];
-    _submitSpinner.color = [UIColor sp_colorWithHex:0x0B0B0C];
+    _submitSpinner.color = SPTheme.onAccentColor;
     _submitSpinner.hidesWhenStopped = YES;
     _submitSpinner.userInteractionEnabled = NO;
     [_submitButton addSubview:_submitSpinner];
@@ -448,15 +448,15 @@
     field.attributedPlaceholder = [[NSAttributedString alloc] initWithString:placeholder
                                                                 attributes:@{
         NSForegroundColorAttributeName: [UIColor colorWithWhite:1.0 alpha:0.35],
-        NSFontAttributeName: [SPTheme fontOfSize:14 weight:UIFontWeightRegular],
+        NSFontAttributeName: [SPTheme fontOfSize:15 weight:UIFontWeightRegular],
     }];
     return field;
 }
 
 - (UIView *)wrapField:(UITextField *)field trailingView:(nullable UIView *)trailingView {
     UIView *box = [UIView new];
-    box.backgroundColor = [UIColor sp_colorWithHex:0x222226];
-    box.layer.cornerRadius = 10;
+    box.backgroundColor = SPTheme.surfaceCardDarkColor;
+    box.layer.cornerRadius = SPRadiusSM;
     box.layer.cornerCurve = kCACornerCurveContinuous;
     box.layer.borderWidth = 1.0;
     box.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.16].CGColor;
@@ -529,7 +529,7 @@
 #pragma mark - UITextFieldDelegate & Smooth Focus Transition
 
 - (void)animateBox:(UIView *)box focused:(BOOL)focused {
-    UIColor *targetBg = focused ? [UIColor sp_colorWithHex:0x2A2A32] : [UIColor sp_colorWithHex:0x222226];
+    UIColor *targetBg = focused ? SPTheme.surfaceCardFocusedDarkColor : SPTheme.surfaceCardDarkColor;
     CGColorRef targetBorder = [UIColor colorWithWhite:1.0 alpha:(focused ? 0.60 : 0.16)].CGColor;
     CGFloat targetWidth = focused ? 1.25 : 1.0;
     if (UIAccessibilityIsReduceMotionEnabled()) {
@@ -656,10 +656,10 @@
     UIColor *activeColor = [UIColor colorWithWhite:1.0 alpha:0.12];
     NSString *tip = @"密码至少 8 位且包含字母和数字";
     if (pwd.length > 0 && level == 0) {
-        activeColor = [UIColor sp_colorWithHex:0xF87171];
+        activeColor = SPTheme.dangerSoftColor;
         tip = @"强度不足：需满 8 位并包含字母与数字";
     } else if (level == 1) {
-        activeColor = [UIColor sp_colorWithHex:0xF59B23];
+        activeColor = SPTheme.socialAmberColor;
         tip = @"密码强度：一般";
     } else if (level == 2) {
         activeColor = SPTheme.brandGreenColor;

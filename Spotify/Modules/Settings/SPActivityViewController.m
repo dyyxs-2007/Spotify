@@ -60,7 +60,7 @@
 
     UILabel *titleLabel = [UILabel new];
     titleLabel.text = @"新动态";
-    titleLabel.font = [SPTheme fontOfSize:17 weight:UIFontWeightBold];
+    titleLabel.font = [SPTheme fontOfSize:16 weight:UIFontWeightBold];
     titleLabel.textColor = SPTheme.textPrimaryColor;
     [_navBar addSubview:titleLabel];
 
@@ -96,7 +96,7 @@
     emptyIcon.tintColor = SPTheme.textTertiaryColor;
     UILabel *emptyLabel = [UILabel new];
     emptyLabel.text = @"暂无最新动态\n下拉即可刷新最新发行歌单与专辑";
-    emptyLabel.font = [SPTheme fontOfSize:14 weight:UIFontWeightRegular];
+    emptyLabel.font = [SPTheme fontOfSize:15 weight:UIFontWeightRegular];
     emptyLabel.textColor = SPTheme.textSecondaryColor;
     emptyLabel.textAlignment = NSTextAlignmentCenter;
     emptyLabel.numberOfLines = 0;

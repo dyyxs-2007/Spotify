@@ -35,11 +35,7 @@
         _initialLabel = [UILabel new];
         _initialLabel.textAlignment = NSTextAlignmentCenter;
         _initialLabel.font = [SPTheme fontOfSize:round(diameter * 0.46) weight:UIFontWeightBold];
-        _initialLabel.textColor = [UIColor colorWithDynamicProvider:^UIColor *(UITraitCollection *tc) {
-            return (tc.userInterfaceStyle == UIUserInterfaceStyleLight)
-                ? UIColor.whiteColor
-                : [UIColor sp_colorWithHex:0x0B0B0C];
-        }];
+        _initialLabel.textColor = UIColor.whiteColor;
         _initialLabel.userInteractionEnabled = NO;
         [self addSubview:_initialLabel];
 
@@ -58,7 +54,7 @@
         [self addSubview:_guestIconView];
 
         _unreadDot = [UIView new];
-        _unreadDot.backgroundColor = [UIColor sp_colorWithHex:0xEF4444];
+        _unreadDot.backgroundColor = SPTheme.dangerColor;
         _unreadDot.layer.cornerRadius = 4.5;
         _unreadDot.layer.borderWidth = 1.5;
         _unreadDot.layer.borderColor = SPTheme.backgroundColor.CGColor;
@@ -88,6 +84,10 @@
                                                      name:SPThemeDidChangeNotification
                                                    object:nil];
         [[NSNotificationCenter defaultCenter] addObserver:self
+                                                 selector:@selector(reloadAuthState)
+                                                     name:SPAuthUserProfileDidUpdateNotification
+                                                   object:nil];
+        [[NSNotificationCenter defaultCenter] addObserver:self
                                                  selector:@selector(updateUnreadDot)
                                                      name:SPSocialStateDidUpdateNotification
                                                    object:nil];
@@ -105,13 +105,15 @@
 - (void)reloadAuthState {
     SPAuthService *auth = [SPAuthService shared];
     if (auth.isLoggedIn) {
-        self.backgroundColor = SPTheme.accentColor;
+        NSString *seed = auth.currentUser.userId ?: auth.currentUser.account ?: @"user";
+        self.backgroundColor = [SPTheme avatarColorForSeed:seed];
         self.layer.borderWidth = 0;
         self.initialLabel.hidden = NO;
-        self.initialLabel.text = auth.currentUser.avatarInitial;
+        SPSocialUser *me = [SPSocialManager shared].meProfile;
+        self.initialLabel.text = (me.nickname.length > 0) ? me.avatarInitial : auth.currentUser.avatarInitial;
         self.guestIconView.hidden = YES;
 
-        NSString *rawURL = [SPSocialManager shared].meProfile.avatarURL;
+        NSString *rawURL = me.avatarURL;
         NSString *absURL = [SPSocialAPIClient resolvedAbsoluteURLString:rawURL];
         if (absURL.length > 0) {
             __weak typeof(self) weakSelf = self;

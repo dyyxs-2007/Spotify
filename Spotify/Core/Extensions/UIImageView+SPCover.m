@@ -11,6 +11,7 @@
 static const void *SPCoverCurrentURLKey = &SPCoverCurrentURLKey;
 static const void *SPCoverSuppressBorderKey = &SPCoverSuppressBorderKey;
 static const void *SPCoverThemeObserverKey = &SPCoverThemeObserverKey;
+static const void *SPCoverShimmerLayerKey = &SPCoverShimmerLayerKey;
 
 @interface _SPCoverThemeObserver : NSObject
 @property (nonatomic, weak) UIImageView *imageView;
@@ -67,7 +68,44 @@ static const void *SPCoverThemeObserverKey = &SPCoverThemeObserverKey;
     [self sp_setCurrentURLString:urlString];
 }
 
+- (void)sp_stopCoverShimmer {
+    CALayer *shimmer = objc_getAssociatedObject(self, SPCoverShimmerLayerKey);
+    if (shimmer) {
+        [shimmer removeAllAnimations];
+        [shimmer removeFromSuperlayer];
+        objc_setAssociatedObject(self, SPCoverShimmerLayerKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+}
+
+- (void)sp_startCoverShimmer {
+    [self sp_stopCoverShimmer];
+    if (UIAccessibilityIsReduceMotionEnabled()) return;
+    CGFloat w = MAX(CGRectGetWidth(self.bounds), 140.0);
+    CGFloat h = MAX(CGRectGetHeight(self.bounds), 140.0);
+    BOOL isLight = ([SPTheme resolvedTraitCollectionForView:self].userInterfaceStyle == UIUserInterfaceStyleLight);
+    CAGradientLayer *grad = [CAGradientLayer layer];
+    grad.frame = CGRectMake(-w, 0, w * 3.0, h);
+    grad.startPoint = CGPointMake(0.0, 0.5);
+    grad.endPoint = CGPointMake(1.0, 0.5);
+    grad.locations = @[@0.25, @0.5, @0.75];
+    UIColor *clear = [UIColor colorWithWhite:1.0 alpha:0.0];
+    UIColor *glow = [UIColor colorWithWhite:1.0 alpha:(isLight ? 0.50 : 0.08)];
+    grad.colors = @[(__bridge id)clear.CGColor, (__bridge id)glow.CGColor, (__bridge id)clear.CGColor];
+
+    CABasicAnimation *anim = [CABasicAnimation animationWithKeyPath:@"transform.translation.x"];
+    anim.fromValue = @(-w);
+    anim.toValue = @(w);
+    anim.duration = 1.2;
+    anim.repeatCount = HUGE_VALF;
+    anim.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseInEaseOut];
+    [grad addAnimation:anim forKey:@"sp.cover.shimmer"];
+
+    [self.layer addSublayer:grad];
+    objc_setAssociatedObject(self, SPCoverShimmerLayerKey, grad, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+
 - (void)sp_cancelCoverLoadAndReset {
+    [self sp_stopCoverShimmer];
     [self sd_cancelCurrentImageLoad];
     [self sp_setCurrentURLString:nil];
     self.image = nil;
@@ -99,30 +137,27 @@ static const void *SPCoverThemeObserverKey = &SPCoverThemeObserverKey;
     [self sp_applyCoverChrome];
 
     if (urlString.length > 0 && [[self sp_currentURLString] isEqualToString:urlString] && self.image != nil) {
+        [self sp_stopCoverShimmer];
         if (completion) completion(self.image);
         return;
     }
 
     [self sp_setCurrentURLString:urlString];
     self.image = nil;
-    if (color) {
-        self.backgroundColor = [UIColor colorWithDynamicProvider:^UIColor *(UITraitCollection *tc) {
-            return (tc.userInterfaceStyle == UIUserInterfaceStyleLight)
-                ? [color colorWithAlphaComponent:0.14]
-                : [color sp_darkenedBy:0.35];
-        }];
-    } else {
-        self.backgroundColor = SPTheme.highlightColor;
-    }
+    // 统一中性灰阶骨架占位 + 微光扫过，彻底告别高饱和纯色色块
+    self.backgroundColor = SPTheme.highlightColor;
     self.sd_imageTransition = nil;
 
     NSURL *url = urlString.length ? [NSURL URLWithString:urlString] : nil;
     if (!url) {
+        [self sp_stopCoverShimmer];
         [self sd_cancelCurrentImageLoad];
         self.image = nil;
         if (completion) completion(nil);
         return;
     }
+
+    [self sp_startCoverShimmer];
 
     CGFloat width = CGRectGetWidth(self.bounds);
     CGFloat side = (width > 0 && width <= 84.0) ? 240.0 : 600.0;
@@ -144,10 +179,11 @@ static const void *SPCoverThemeObserverKey = &SPCoverThemeObserverKey;
         if (urlString.length > 0 && ![[strongSelf sp_currentURLString] isEqualToString:urlString]) {
             return;
         }
+        [strongSelf sp_stopCoverShimmer];
         if (image) {
             if (cacheType == SDImageCacheTypeNone && !UIAccessibilityIsReduceMotionEnabled()) {
                 [UIView transitionWithView:strongSelf
-                                  duration:0.18
+                                  duration:SPMotionStandard
                                    options:UIViewAnimationOptionTransitionCrossDissolve | UIViewAnimationOptionAllowUserInteraction
                                 animations:^{
                     strongSelf.image = image;
@@ -169,6 +205,7 @@ static const void *SPCoverThemeObserverKey = &SPCoverThemeObserverKey;
     dominantColorCompletion:(void (^)(UIColor *))completion {
     [self sp_applyCoverChrome];
     if ([item isKindOfClass:SPPlaylist.class] && ((SPPlaylist *)item).isLikedSongs) {
+        [self sp_stopCoverShimmer];
         [self sd_cancelCurrentImageLoad];
         [self sp_setCurrentURLString:SPLikedSongsPlaylistId];
         UIImage *likedImage = [UIImageView sp_likedSongsCoverImage];
@@ -180,6 +217,7 @@ static const void *SPCoverThemeObserverKey = &SPCoverThemeObserverKey;
     }
 
     if ([item isKindOfClass:SPPlaylist.class] && item.coverURL.length == 0) {
+        [self sp_stopCoverShimmer];
         [self sd_cancelCurrentImageLoad];
         [self sp_setCurrentURLString:[@"user_pl_placeholder_" stringByAppendingString:item.identifier ?: @""]];
         UIImage *fallback = [UIImageView sp_defaultPlaylistCoverImageForColor:item.themeColor];

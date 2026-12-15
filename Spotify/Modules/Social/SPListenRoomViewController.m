@@ -28,9 +28,7 @@
 #import <SDWebImage/UIImageView+WebCache.h>
 
 static UIColor *SPOnAccentColor(void) {
-    return [UIColor colorWithDynamicProvider:^UIColor *(UITraitCollection *tc) {
-        return (tc.userInterfaceStyle == UIUserInterfaceStyleLight) ? UIColor.whiteColor : [UIColor sp_colorWithHex:0x0E0E10];
-    }];
+    return SPTheme.selectedChipTextColor;
 }
 
 static UIImage *SPMakeSliderThumbImage(CGFloat diameter, UIColor *color) {
@@ -64,7 +62,7 @@ static UIImage *SPMakeSliderThumbImage(CGFloat diameter, UIColor *color) {
         self.selectionStyle = UITableViewCellSelectionStyleNone;
 
         _avatarCircle = [UIView new];
-        _avatarCircle.backgroundColor = SPTheme.accentColor;
+        _avatarCircle.backgroundColor = [SPTheme avatarColorForSeed:@"room"];
         _avatarCircle.layer.cornerRadius = 15.0;
         _avatarCircle.layer.cornerCurve = kCACornerCurveCircular;
         _avatarCircle.clipsToBounds = YES;
@@ -72,7 +70,7 @@ static UIImage *SPMakeSliderThumbImage(CGFloat diameter, UIColor *color) {
 
         _avatarInitial = [UILabel new];
         _avatarInitial.font = [SPTheme fontOfSize:12 weight:UIFontWeightBold];
-        _avatarInitial.textColor = SPOnAccentColor();
+        _avatarInitial.textColor = UIColor.whiteColor;
         _avatarInitial.textAlignment = NSTextAlignmentCenter;
         [_avatarCircle addSubview:_avatarInitial];
 
@@ -83,16 +81,16 @@ static UIImage *SPMakeSliderThumbImage(CGFloat diameter, UIColor *color) {
         [_avatarCircle addSubview:_avatarImg];
 
         _bubbleView = [UIView new];
-        _bubbleView.layer.cornerRadius = 14.0;
+        _bubbleView.layer.cornerRadius = SPRadiusMD;
         _bubbleView.layer.cornerCurve = kCACornerCurveContinuous;
         [self.contentView addSubview:_bubbleView];
 
         _senderLabel = [UILabel new];
-        _senderLabel.font = [SPTheme fontOfSize:11.5 weight:UIFontWeightSemibold];
+        _senderLabel.font = [SPTheme fontOfSize:11 weight:UIFontWeightSemibold];
         [_bubbleView addSubview:_senderLabel];
 
         _bodyLabel = [UILabel new];
-        _bodyLabel.font = [SPTheme fontOfSize:14 weight:UIFontWeightRegular];
+        _bodyLabel.font = [SPTheme fontOfSize:15 weight:UIFontWeightRegular];
         _bodyLabel.numberOfLines = 0;
         [_bubbleView addSubview:_bodyLabel];
 
@@ -104,6 +102,7 @@ static UIImage *SPMakeSliderThumbImage(CGFloat diameter, UIColor *color) {
 
 - (void)configureWithMessage:(SPSocialMessage *)msg isMe:(BOOL)isMe {
     NSString *nick = msg.senderNickname.length > 0 ? msg.senderNickname : (msg.senderUsername ?: @"听友");
+    self.avatarCircle.backgroundColor = [SPTheme avatarColorForSeed:(msg.senderId ?: nick)];
     NSRange firstRange = nick.length > 0 ? [nick rangeOfComposedCharacterSequenceAtIndex:0] : NSMakeRange(0, 0);
     self.avatarInitial.text = firstRange.length > 0 ? [[nick substringWithRange:firstRange] uppercaseString] : @"U";
 
@@ -131,14 +130,10 @@ static UIImage *SPMakeSliderThumbImage(CGFloat diameter, UIColor *color) {
     if (isMe) {
         self.avatarCircle.hidden = YES;
         self.senderLabel.hidden = YES;
-        self.bubbleView.backgroundColor = isLight
-            ? [UIColor colorWithRed:0.93 green:0.95 blue:1.0 alpha:1.0]
-            : [UIColor colorWithRed:0.17 green:0.23 blue:0.42 alpha:0.88];
-        self.bubbleView.layer.borderWidth = 1.0 / UIScreen.mainScreen.scale;
-        self.bubbleView.layer.borderColor = isLight
-            ? [[UIColor sp_colorWithHex:0x3B5BDB] colorWithAlphaComponent:0.24].CGColor
-            : [[UIColor sp_colorWithHex:0x60A5FA] colorWithAlphaComponent:0.28].CGColor;
-        self.bodyLabel.textColor = isLight ? [UIColor sp_colorWithHex:0x1E293B] : UIColor.whiteColor;
+        self.bubbleView.backgroundColor = SPTheme.chatBubbleSelfColor;
+        self.bubbleView.layer.borderWidth = isLight ? 0 : (1.0 / UIScreen.mainScreen.scale);
+        self.bubbleView.layer.borderColor = [SPTheme.chatBubbleSelfBorderColor resolvedColorWithTraitCollection:tc].CGColor;
+        self.bodyLabel.textColor = UIColor.whiteColor;
         self.bodyLabel.text = msg.body;
 
         [self.bubbleView mas_remakeConstraints:^(MASConstraintMaker *make) {
@@ -216,12 +211,12 @@ static UIImage *SPMakeSliderThumbImage(CGFloat diameter, UIColor *color) {
 
         _card = [UIView new];
         _card.backgroundColor = SPTheme.elevatedColor;
-        _card.layer.cornerRadius = 13.0;
+        _card.layer.cornerRadius = SPRadiusMD;
         _card.layer.cornerCurve = kCACornerCurveContinuous;
         [self.contentView addSubview:_card];
 
         _indexLabel = [UILabel new];
-        _indexLabel.font = [SPTheme monospacedDigitFontOfSize:12.5 weight:UIFontWeightSemibold];
+        _indexLabel.font = [SPTheme monospacedDigitFontOfSize:12 weight:UIFontWeightSemibold];
         _indexLabel.textColor = SPTheme.textTertiaryColor;
         _indexLabel.textAlignment = NSTextAlignmentCenter;
         [_card addSubview:_indexLabel];
@@ -234,7 +229,7 @@ static UIImage *SPMakeSliderThumbImage(CGFloat diameter, UIColor *color) {
         [_card addSubview:_coverView];
 
         _titleLabel = [UILabel new];
-        _titleLabel.font = [SPTheme fontOfSize:14.5 weight:UIFontWeightSemibold];
+        _titleLabel.font = [SPTheme fontOfSize:15 weight:UIFontWeightSemibold];
         _titleLabel.textColor = SPTheme.textPrimaryColor;
         [_card addSubview:_titleLabel];
 
@@ -313,8 +308,10 @@ static UIImage *SPMakeSliderThumbImage(CGFloat diameter, UIColor *color) {
 @property (nonatomic, strong) SPGradientView *ambientBg;
 @property (nonatomic, strong) UIView *decorRingOuter;
 @property (nonatomic, strong) UIView *decorRingInner;
+@property (nonatomic, strong) UIView *ambientGlowOrb;
 @property (nonatomic, strong, nullable) UIColor *currentThemeColor;
 @property (nonatomic, copy, nullable) NSString *lastCoverURL;
+@property (nonatomic, assign) NSUInteger lastRenderedMemberCount;
 
 @property (nonatomic, strong) UILabel *roomTitleLabel;
 @property (nonatomic, strong) UILabel *roomModeSubtitleLabel;
@@ -336,6 +333,7 @@ static UIImage *SPMakeSliderThumbImage(CGFloat diameter, UIColor *color) {
 @property (nonatomic, strong) UISlider *progressSlider;
 @property (nonatomic, strong) UILabel *currentTimeLabel;
 @property (nonatomic, strong) UILabel *durationLabel;
+@property (nonatomic, strong) SPScaleButton *prevTrackBtn;
 @property (nonatomic, strong) SPScaleButton *playPauseBtn;
 @property (nonatomic, strong) SPScaleButton *nextQueueBtn;
 @property (nonatomic, strong) SPScaleButton *pickSongBtn;
@@ -352,12 +350,15 @@ static UIImage *SPMakeSliderThumbImage(CGFloat diameter, UIColor *color) {
 @property (nonatomic, strong) UIView *emptyStateWrap;
 @property (nonatomic, strong) UIImageView *emptyIconView;
 @property (nonatomic, strong) UILabel *emptyTitleLabel;
+@property (nonatomic, strong) UIStackView *quickReactionsStack;
+@property (nonatomic, strong) SPScaleButton *emptyQueuePickBtn;
 
 @property (nonatomic, strong) UIView *chatBar;
 @property (nonatomic, strong) UIView *chatBarSafeFill;
 @property (nonatomic, strong) UIView *chatBarDivider;
 @property (nonatomic, strong) MASConstraint *chatBarBottomConstraint;
 @property (nonatomic, strong) MASConstraint *chatBarHeightConstraint;
+@property (nonatomic, strong) SPScaleButton *chatPickBtn;
 @property (nonatomic, strong) UITextField *chatField;
 @property (nonatomic, strong) SPScaleButton *sendBtn;
 
@@ -425,8 +426,14 @@ static UIImage *SPMakeSliderThumbImage(CGFloat diameter, UIColor *color) {
     }];
 
     _ambientBg = [SPGradientView new];
-    _ambientBg.locations = @[@0.0, @0.42, @0.78, @1.0];
+    _ambientBg.locations = @[@0.0, @0.38, @0.74, @1.0];
     [self.view addSubview:_ambientBg];
+
+    _ambientGlowOrb = [UIView new];
+    _ambientGlowOrb.userInteractionEnabled = NO;
+    _ambientGlowOrb.layer.cornerRadius = 150.0;
+    _ambientGlowOrb.alpha = 0.24;
+    [self.view addSubview:_ambientGlowOrb];
 
     _decorRingOuter = [UIView new];
     _decorRingOuter.userInteractionEnabled = NO;
@@ -440,7 +447,7 @@ static UIImage *SPMakeSliderThumbImage(CGFloat diameter, UIColor *color) {
     _decorRingInner.layer.borderWidth = 1.0;
     [self.view addSubview:_decorRingInner];
 
-    // 1. 顶部导航栏（返回 | 房间名+控播权限 | 离开）
+    // 1. 顶部导航栏（返回 | 房间名 | 更多菜单）
     UIView *navBar = [UIView new];
     [self.view addSubview:navBar];
 
@@ -451,28 +458,29 @@ static UIImage *SPMakeSliderThumbImage(CGFloat diameter, UIColor *color) {
     [navBar addSubview:backBtn];
 
     _roomTitleLabel = [UILabel new];
-    _roomTitleLabel.font = [SPTheme fontOfSize:16 weight:UIFontWeightBold];
+    _roomTitleLabel.font = SPTheme.headlineFont;
     _roomTitleLabel.textColor = SPTheme.textPrimaryColor;
     _roomTitleLabel.textAlignment = NSTextAlignmentCenter;
 
     _roomModeSubtitleLabel = [UILabel new];
-    _roomModeSubtitleLabel.font = [SPTheme fontOfSize:11 weight:UIFontWeightMedium];
+    _roomModeSubtitleLabel.font = SPTheme.microFont;
     _roomModeSubtitleLabel.textColor = SPTheme.textSecondaryColor;
     _roomModeSubtitleLabel.textAlignment = NSTextAlignmentCenter;
+    _roomModeSubtitleLabel.hidden = YES;
 
     UIStackView *navTitleStack = [[UIStackView alloc] initWithArrangedSubviews:@[_roomTitleLabel, _roomModeSubtitleLabel]];
     navTitleStack.axis = UILayoutConstraintAxisVertical;
     navTitleStack.spacing = 1;
     [navBar addSubview:navTitleStack];
 
-    SPScaleButton *leaveBtn = [SPScaleButton buttonWithType:UIButtonTypeSystem];
-    [leaveBtn setTitle:@"离开" forState:UIControlStateNormal];
-    leaveBtn.tintColor = [UIColor sp_colorWithHex:0xEF4444];
-    leaveBtn.titleLabel.font = [SPTheme fontOfSize:14 weight:UIFontWeightSemibold];
-    [leaveBtn addTarget:self action:@selector(leaveTapped) forControlEvents:UIControlEventTouchUpInside];
-    [navBar addSubview:leaveBtn];
+    SPScaleButton *moreRoomBtn = [SPScaleButton buttonWithType:UIButtonTypeSystem];
+    [moreRoomBtn sp_setSymbol:@"ellipsis" size:18 weight:UIImageSymbolWeightSemibold animated:NO];
+    moreRoomBtn.tintColor = SPTheme.textPrimaryColor;
+    moreRoomBtn.accessibilityLabel = @"房间菜单";
+    [moreRoomBtn addTarget:self action:@selector(roomMoreMenuTapped) forControlEvents:UIControlEventTouchUpInside];
+    [navBar addSubview:moreRoomBtn];
 
-    // 2. 顶部同听成员头像条 + 星海蓝微光邀请码胶囊（呼应启动页 Eyebrow Pill）
+    // 2. 顶部同听成员头像堆叠（最多 5 个，重叠 -8pt）+ 星海蓝邀请码胶囊
     UIView *presenceStrip = [UIView new];
     [self.view addSubview:presenceStrip];
 
@@ -482,12 +490,12 @@ static UIImage *SPMakeSliderThumbImage(CGFloat diameter, UIColor *color) {
 
     _memberAvatarsStack = [UIStackView new];
     _memberAvatarsStack.axis = UILayoutConstraintAxisHorizontal;
-    _memberAvatarsStack.spacing = -6;
+    _memberAvatarsStack.spacing = -8;
     _memberAvatarsStack.userInteractionEnabled = NO;
     [membersTapArea addSubview:_memberAvatarsStack];
 
     _memberSummaryLabel = [UILabel new];
-    _memberSummaryLabel.font = [SPTheme fontOfSize:12.5 weight:UIFontWeightMedium];
+    _memberSummaryLabel.font = [SPTheme fontOfSize:12 weight:UIFontWeightMedium];
     _memberSummaryLabel.textColor = SPTheme.textSecondaryColor;
     _memberSummaryLabel.userInteractionEnabled = NO;
     [membersTapArea addSubview:_memberSummaryLabel];
@@ -512,7 +520,7 @@ static UIImage *SPMakeSliderThumbImage(CGFloat diameter, UIColor *color) {
 
     // 3. 沉浸式磨砂玻璃同步舞台卡片（同心圆角：外 24pt / 边距 14pt / 封面 11pt）
     _stageCard = [UIView new];
-    _stageCard.layer.cornerRadius = 24.0;
+    _stageCard.layer.cornerRadius = SPRadiusLG;
     _stageCard.layer.cornerCurve = kCACornerCurveContinuous;
     _stageCard.layer.shadowColor = UIColor.blackColor.CGColor;
     _stageCard.layer.shadowOffset = CGSizeMake(0, 10);
@@ -529,7 +537,7 @@ static UIImage *SPMakeSliderThumbImage(CGFloat diameter, UIColor *color) {
     _coverView = [UIImageView new];
     _coverView.contentMode = UIViewContentModeScaleAspectFill;
     _coverView.clipsToBounds = YES;
-    _coverView.layer.cornerRadius = 11.0;
+    _coverView.layer.cornerRadius = SPRadiusSM;
     _coverView.layer.cornerCurve = kCACornerCurveContinuous;
     _coverView.backgroundColor = SPTheme.highlightColor;
     _coverView.userInteractionEnabled = YES;
@@ -561,18 +569,18 @@ static UIImage *SPMakeSliderThumbImage(CGFloat diameter, UIColor *color) {
     [_syncPill addSubview:_syncBadgeLabel];
 
     _trackNameLabel = [UILabel new];
-    _trackNameLabel.font = [SPTheme fontOfSize:17.5 weight:UIFontWeightBold];
+    _trackNameLabel.font = SPTheme.title2Font;
     _trackNameLabel.textColor = SPTheme.textPrimaryColor;
     [_stageCard addSubview:_trackNameLabel];
 
     _artistLabel = [UILabel new];
-    _artistLabel.font = [SPTheme fontOfSize:13 weight:UIFontWeightRegular];
+    _artistLabel.font = SPTheme.subheadFont;
     _artistLabel.textColor = SPTheme.textSecondaryColor;
     [_stageCard addSubview:_artistLabel];
 
     _warningLabel = [UILabel new];
-    _warningLabel.font = [SPTheme fontOfSize:11.5 weight:UIFontWeightMedium];
-    _warningLabel.textColor = [UIColor sp_colorWithHex:0xF87171];
+    _warningLabel.font = SPTheme.captionFont;
+    _warningLabel.textColor = SPTheme.dangerSoftColor;
     _warningLabel.numberOfLines = 0;
     _warningLabel.hidden = YES;
     [_stageCard addSubview:_warningLabel];
@@ -600,45 +608,34 @@ static UIImage *SPMakeSliderThumbImage(CGFloat diameter, UIColor *color) {
     _durationLabel.text = @"0:00";
     [_stageCard addSubview:_durationLabel];
 
-    // Spotify & 启动页标志性纯净高对比圆形播放按钮（深色纯白圆 + 黑字 / 浅色曜石圆 + 白字）
+    _prevTrackBtn = [SPScaleButton buttonWithType:UIButtonTypeSystem];
+    [_prevTrackBtn sp_setSymbol:@"backward.end.fill" size:19 weight:UIImageSymbolWeightSemibold animated:NO];
+    _prevTrackBtn.tintColor = SPTheme.textPrimaryColor;
+    _prevTrackBtn.accessibilityLabel = @"重播本曲";
+    [_prevTrackBtn addTarget:self action:@selector(restartTrackTapped) forControlEvents:UIControlEventTouchUpInside];
+
+    // Spotify 高对比居中圆形播放按钮
     _playPauseBtn = [SPScaleButton buttonWithType:UIButtonTypeSystem];
     _playPauseBtn.backgroundColor = SPTheme.textPrimaryColor;
     _playPauseBtn.tintColor = SPOnAccentColor();
-    _playPauseBtn.layer.cornerRadius = 22.0;
+    _playPauseBtn.layer.cornerRadius = 23.0;
     _playPauseBtn.layer.cornerCurve = kCACornerCurveCircular;
     _playPauseBtn.layer.shadowColor = UIColor.blackColor.CGColor;
     _playPauseBtn.layer.shadowOffset = CGSizeMake(0, 4);
     _playPauseBtn.layer.shadowRadius = 10.0;
     _playPauseBtn.layer.shadowOpacity = 0.24f;
-    [_playPauseBtn sp_setSymbol:@"play.fill" size:17 weight:UIImageSymbolWeightBold animated:NO];
+    [_playPauseBtn sp_setSymbol:@"play.fill" size:18 weight:UIImageSymbolWeightBold animated:NO];
     [_playPauseBtn addTarget:self action:@selector(playPauseTapped) forControlEvents:UIControlEventTouchUpInside];
 
     _nextQueueBtn = [SPScaleButton buttonWithType:UIButtonTypeSystem];
     [_nextQueueBtn sp_setSymbol:@"forward.end.fill" size:19 weight:UIImageSymbolWeightSemibold animated:NO];
     _nextQueueBtn.tintColor = SPTheme.textPrimaryColor;
+    _nextQueueBtn.accessibilityLabel = @"下一首";
     [_nextQueueBtn addTarget:self action:@selector(playNextFromQueueTapped) forControlEvents:UIControlEventTouchUpInside];
 
-    _pickSongBtn = [SPScaleButton buttonWithType:UIButtonTypeCustom];
-    _pickSongBtn.layer.cornerRadius = 17.0;
-    _pickSongBtn.layer.cornerCurve = kCACornerCurveContinuous;
-    _pickSongBtn.layer.borderWidth = 1.0 / UIScreen.mainScreen.scale;
-    UIButtonConfiguration *pickCfg = [UIButtonConfiguration plainButtonConfiguration];
-    pickCfg.title = @"点歌";
-    pickCfg.image = [SPTheme symbol:@"plus" size:12 weight:UIImageSymbolWeightBold];
-    pickCfg.imagePadding = 5;
-    pickCfg.baseForegroundColor = SPTheme.textPrimaryColor;
-    pickCfg.contentInsets = NSDirectionalEdgeInsetsMake(0, 14, 0, 14);
-    pickCfg.titleTextAttributesTransformer = ^NSDictionary *(NSDictionary *incoming) {
-        NSMutableDictionary *d = [incoming mutableCopy];
-        d[NSFontAttributeName] = [SPTheme fontOfSize:13 weight:UIFontWeightSemibold];
-        return d;
-    };
-    _pickSongBtn.configuration = pickCfg;
-    [_pickSongBtn addTarget:self action:@selector(pickSongTapped) forControlEvents:UIControlEventTouchUpInside];
-
+    [_stageCard addSubview:_prevTrackBtn];
     [_stageCard addSubview:_playPauseBtn];
     [_stageCard addSubview:_nextQueueBtn];
-    [_stageCard addSubview:_pickSongBtn];
 
     // 4. 悬浮磨砂胶囊双 Tab 切换条（沉静高定质感，告别大片刺眼绿条）
     _tabBarTrack = [UIView new];
@@ -658,19 +655,19 @@ static UIImage *SPMakeSliderThumbImage(CGFloat diameter, UIColor *color) {
 
     _chatTabBtn = [SPScaleButton buttonWithType:UIButtonTypeCustom];
     _chatTabBtn.isStatic = YES;
-    _chatTabBtn.titleLabel.font = [SPTheme fontOfSize:13.5 weight:UIFontWeightBold];
+    _chatTabBtn.titleLabel.font = [SPTheme fontOfSize:13 weight:UIFontWeightBold];
     [_chatTabBtn setTitle:@"房间聊天" forState:UIControlStateNormal];
     [_chatTabBtn addTarget:self action:@selector(selectChatTab) forControlEvents:UIControlEventTouchUpInside];
     [_tabBarTrack addSubview:_chatTabBtn];
 
     _queueTabBtn = [SPScaleButton buttonWithType:UIButtonTypeCustom];
     _queueTabBtn.isStatic = YES;
-    _queueTabBtn.titleLabel.font = [SPTheme fontOfSize:13.5 weight:UIFontWeightSemibold];
+    _queueTabBtn.titleLabel.font = [SPTheme fontOfSize:13 weight:UIFontWeightSemibold];
     [_queueTabBtn setTitle:@"共享队列" forState:UIControlStateNormal];
     [_queueTabBtn addTarget:self action:@selector(selectQueueTab) forControlEvents:UIControlEventTouchUpInside];
     [_tabBarTrack addSubview:_queueTabBtn];
 
-    // 5. 列表 + 精致空态
+    // 5. 列表 + 互动空态（聊天空态提供 3 个一键快捷表情，队列空态提供点歌主按钮）
     _tableView = [[UITableView alloc] initWithFrame:CGRectZero style:UITableViewStylePlain];
     _tableView.backgroundColor = UIColor.clearColor;
     _tableView.separatorStyle = UITableViewCellSeparatorStyleNone;
@@ -685,7 +682,6 @@ static UIImage *SPMakeSliderThumbImage(CGFloat diameter, UIColor *color) {
     [self.view addSubview:_tableView];
 
     _emptyStateWrap = [UIView new];
-    _emptyStateWrap.userInteractionEnabled = NO;
     _emptyStateWrap.hidden = YES;
     [self.view addSubview:_emptyStateWrap];
 
@@ -695,13 +691,43 @@ static UIImage *SPMakeSliderThumbImage(CGFloat diameter, UIColor *color) {
     [_emptyStateWrap addSubview:_emptyIconView];
 
     _emptyTitleLabel = [UILabel new];
-    _emptyTitleLabel.font = [SPTheme fontOfSize:13.5 weight:UIFontWeightMedium];
+    _emptyTitleLabel.font = [SPTheme fontOfSize:13 weight:UIFontWeightMedium];
     _emptyTitleLabel.textColor = SPTheme.textSecondaryColor;
     _emptyTitleLabel.textAlignment = NSTextAlignmentCenter;
     _emptyTitleLabel.numberOfLines = 0;
     [_emptyStateWrap addSubview:_emptyTitleLabel];
 
-    // 6. 底部聊天输入框（带顶部 1px 动态细线 + 底部安全区无缝底衬 + 星海蓝发送按钮）
+    NSArray<NSString *> *quickEmojis = @[@"🔥", @"🎧", @"👍"];
+    NSMutableArray<UIView *> *reactionBtns = [NSMutableArray array];
+    for (NSInteger i = 0; i < (NSInteger)quickEmojis.count; i++) {
+        SPScaleButton *rb = [SPScaleButton buttonWithType:UIButtonTypeCustom];
+        rb.tag = i;
+        [rb setTitle:quickEmojis[i] forState:UIControlStateNormal];
+        rb.titleLabel.font = [UIFont systemFontOfSize:18];
+        rb.backgroundColor = SPTheme.highlightColor;
+        rb.layer.cornerRadius = 18.0;
+        rb.layer.cornerCurve = kCACornerCurveContinuous;
+        rb.layer.borderWidth = 1.0 / UIScreen.mainScreen.scale;
+        rb.layer.borderColor = SPTheme.separatorColor.CGColor;
+        [rb addTarget:self action:@selector(quickReactionTapped:) forControlEvents:UIControlEventTouchUpInside];
+        [rb mas_makeConstraints:^(MASConstraintMaker *make) {
+            make.size.mas_equalTo(CGSizeMake(52, 36));
+        }];
+        [reactionBtns addObject:rb];
+    }
+    _quickReactionsStack = [[UIStackView alloc] initWithArrangedSubviews:reactionBtns];
+    _quickReactionsStack.axis = UILayoutConstraintAxisHorizontal;
+    _quickReactionsStack.spacing = 10;
+    [_emptyStateWrap addSubview:_quickReactionsStack];
+
+    _emptyQueuePickBtn = [SPScaleButton buttonWithStyle:SPButtonStyleSecondary title:@"点一首歌"];
+    _emptyQueuePickBtn.titleLabel.font = [SPTheme fontOfSize:13 weight:UIFontWeightSemibold];
+    _emptyQueuePickBtn.layer.cornerRadius = 18.0;
+    _emptyQueuePickBtn.hidden = YES;
+    [_emptyQueuePickBtn addTarget:self action:@selector(pickSongTapped) forControlEvents:UIControlEventTouchUpInside];
+    [_emptyStateWrap addSubview:_emptyQueuePickBtn];
+
+    // 6. 底部聊天输入框（左侧 + 点歌入口，右侧星海蓝发送按钮）
     _chatBarSafeFill = [UIView new];
     _chatBarSafeFill.backgroundColor = SPTheme.elevatedColor;
     [self.view addSubview:_chatBarSafeFill];
@@ -715,6 +741,16 @@ static UIImage *SPMakeSliderThumbImage(CGFloat diameter, UIColor *color) {
     _chatBarDivider.backgroundColor = SPTheme.separatorColor;
     [_chatBar addSubview:_chatBarDivider];
 
+    _chatPickBtn = [SPScaleButton buttonWithType:UIButtonTypeSystem];
+    [_chatPickBtn sp_setSymbol:@"plus" size:17 weight:UIImageSymbolWeightSemibold animated:NO];
+    _chatPickBtn.tintColor = SPTheme.textPrimaryColor;
+    _chatPickBtn.backgroundColor = SPTheme.highlightColor;
+    _chatPickBtn.layer.cornerRadius = 18.0;
+    _chatPickBtn.layer.cornerCurve = kCACornerCurveCircular;
+    _chatPickBtn.accessibilityLabel = @"点歌";
+    [_chatPickBtn addTarget:self action:@selector(pickSongTapped) forControlEvents:UIControlEventTouchUpInside];
+    [_chatBar addSubview:_chatPickBtn];
+
     UIView *fieldWrap = [UIView new];
     fieldWrap.backgroundColor = SPTheme.highlightColor;
     fieldWrap.layer.cornerRadius = 19.0;
@@ -723,7 +759,7 @@ static UIImage *SPMakeSliderThumbImage(CGFloat diameter, UIColor *color) {
 
     _chatField = [UITextField new];
     _chatField.placeholder = @"在房间里聊一句...";
-    _chatField.font = [SPTheme fontOfSize:14 weight:UIFontWeightRegular];
+    _chatField.font = [SPTheme fontOfSize:15 weight:UIFontWeightRegular];
     _chatField.textColor = SPTheme.textPrimaryColor;
     _chatField.tintColor = SPTheme.socialBlueColor;
     _chatField.returnKeyType = UIReturnKeySend;
@@ -742,11 +778,16 @@ static UIImage *SPMakeSliderThumbImage(CGFloat diameter, UIColor *color) {
     // Constraints
     [_backdropCoverView mas_makeConstraints:^(MASConstraintMaker *make) {
         make.top.left.right.equalTo(self.view);
-        make.height.mas_equalTo(380);
+        make.height.mas_equalTo(420);
     }];
     [_ambientBg mas_makeConstraints:^(MASConstraintMaker *make) {
         make.top.left.right.equalTo(self.view);
-        make.height.mas_equalTo(410);
+        make.height.mas_equalTo(460);
+    }];
+    [_ambientGlowOrb mas_makeConstraints:^(MASConstraintMaker *make) {
+        make.centerX.equalTo(self.view).offset(-40);
+        make.top.equalTo(self.view).offset(40);
+        make.size.mas_equalTo(CGSizeMake(300, 300));
     }];
     [navBar mas_makeConstraints:^(MASConstraintMaker *make) {
         make.top.left.right.equalTo(self.view);
@@ -757,15 +798,15 @@ static UIImage *SPMakeSliderThumbImage(CGFloat diameter, UIColor *color) {
         make.bottom.equalTo(navBar).offset(-3);
         make.size.mas_equalTo(CGSizeMake(44, 44));
     }];
-    [leaveBtn mas_makeConstraints:^(MASConstraintMaker *make) {
-        make.right.equalTo(navBar).offset(-12);
+    [moreRoomBtn mas_makeConstraints:^(MASConstraintMaker *make) {
+        make.right.equalTo(navBar).offset(-8);
         make.centerY.equalTo(backBtn);
-        make.height.mas_equalTo(40);
+        make.size.mas_equalTo(CGSizeMake(44, 44));
     }];
     [navTitleStack mas_makeConstraints:^(MASConstraintMaker *make) {
         make.centerY.equalTo(backBtn);
         make.left.equalTo(backBtn.mas_right).offset(6);
-        make.right.equalTo(leaveBtn.mas_left).offset(-6);
+        make.right.equalTo(moreRoomBtn.mas_left).offset(-6);
     }];
 
     [presenceStrip mas_makeConstraints:^(MASConstraintMaker *make) {
@@ -861,19 +902,19 @@ static UIImage *SPMakeSliderThumbImage(CGFloat diameter, UIColor *color) {
     }];
     [_playPauseBtn mas_makeConstraints:^(MASConstraintMaker *make) {
         make.top.equalTo(self.currentTimeLabel.mas_bottom).offset(10);
-        make.left.equalTo(self.stageCard).offset(14);
+        make.centerX.equalTo(self.stageCard);
         make.bottom.equalTo(self.stageCard).offset(-14);
+        make.size.mas_equalTo(CGSizeMake(46, 46));
+    }];
+    [_prevTrackBtn mas_makeConstraints:^(MASConstraintMaker *make) {
+        make.right.equalTo(self.playPauseBtn.mas_left).offset(-28);
+        make.centerY.equalTo(self.playPauseBtn);
         make.size.mas_equalTo(CGSizeMake(44, 44));
     }];
     [_nextQueueBtn mas_makeConstraints:^(MASConstraintMaker *make) {
-        make.left.equalTo(self.playPauseBtn.mas_right).offset(12);
+        make.left.equalTo(self.playPauseBtn.mas_right).offset(28);
         make.centerY.equalTo(self.playPauseBtn);
-        make.size.mas_equalTo(CGSizeMake(40, 40));
-    }];
-    [_pickSongBtn mas_makeConstraints:^(MASConstraintMaker *make) {
-        make.right.equalTo(self.stageCard).offset(-14);
-        make.centerY.equalTo(self.playPauseBtn);
-        make.height.mas_equalTo(34);
+        make.size.mas_equalTo(CGSizeMake(44, 44));
     }];
 
     [_tabBarTrack mas_makeConstraints:^(MASConstraintMaker *make) {
@@ -909,13 +950,18 @@ static UIImage *SPMakeSliderThumbImage(CGFloat diameter, UIColor *color) {
         make.top.left.right.equalTo(self.chatBar);
         make.height.mas_equalTo(1.0 / UIScreen.mainScreen.scale);
     }];
+    [_chatPickBtn mas_makeConstraints:^(MASConstraintMaker *make) {
+        make.left.equalTo(self.chatBar).offset(SPMarginHorizontal);
+        make.centerY.equalTo(self.chatBar);
+        make.size.mas_equalTo(CGSizeMake(36, 36));
+    }];
     [_sendBtn mas_makeConstraints:^(MASConstraintMaker *make) {
         make.right.equalTo(self.chatBar).offset(-12);
         make.centerY.equalTo(self.chatBar);
         make.size.mas_equalTo(CGSizeMake(38, 38));
     }];
     [fieldWrap mas_makeConstraints:^(MASConstraintMaker *make) {
-        make.left.equalTo(self.chatBar).offset(SPMarginHorizontal);
+        make.left.equalTo(self.chatPickBtn.mas_right).offset(8);
         make.right.equalTo(self.sendBtn.mas_left).offset(-8);
         make.centerY.equalTo(self.chatBar);
         make.height.mas_equalTo(38);
@@ -931,16 +977,27 @@ static UIImage *SPMakeSliderThumbImage(CGFloat diameter, UIColor *color) {
     }];
     [_emptyStateWrap mas_makeConstraints:^(MASConstraintMaker *make) {
         make.center.equalTo(self.tableView);
-        make.left.equalTo(self.view).offset(40);
-        make.right.equalTo(self.view).offset(-40);
+        make.left.equalTo(self.view).offset(32);
+        make.right.equalTo(self.view).offset(-32);
     }];
     [_emptyIconView mas_makeConstraints:^(MASConstraintMaker *make) {
         make.top.centerX.equalTo(self.emptyStateWrap);
-        make.size.mas_equalTo(CGSizeMake(32, 32));
+        make.size.mas_equalTo(CGSizeMake(28, 28));
     }];
     [_emptyTitleLabel mas_makeConstraints:^(MASConstraintMaker *make) {
         make.top.equalTo(self.emptyIconView.mas_bottom).offset(8);
-        make.left.right.bottom.equalTo(self.emptyStateWrap);
+        make.left.right.equalTo(self.emptyStateWrap);
+    }];
+    [_quickReactionsStack mas_makeConstraints:^(MASConstraintMaker *make) {
+        make.top.equalTo(self.emptyTitleLabel.mas_bottom).offset(14);
+        make.centerX.equalTo(self.emptyStateWrap);
+        make.bottom.equalTo(self.emptyStateWrap);
+    }];
+    [_emptyQueuePickBtn mas_makeConstraints:^(MASConstraintMaker *make) {
+        make.top.equalTo(self.emptyTitleLabel.mas_bottom).offset(14);
+        make.centerX.equalTo(self.emptyStateWrap);
+        make.width.mas_equalTo(124);
+        make.height.mas_equalTo(36);
     }];
 
     [self applyTabSelectionAnimated:NO];
@@ -960,17 +1017,20 @@ static UIImage *SPMakeSliderThumbImage(CGFloat diameter, UIColor *color) {
     self.backdropCoverView.alpha = hasBackdropImg ? (isLight ? 0.14 : 0.30) : 0.0;
 
     if (self.currentThemeColor) {
-        UIColor *topTint = [self.currentThemeColor colorWithAlphaComponent:(isLight ? 0.20 : 0.44)];
-        UIColor *midTint = [self.currentThemeColor colorWithAlphaComponent:(isLight ? 0.08 : 0.16)];
-        self.ambientBg.colors = @[topTint, midTint, [bg colorWithAlphaComponent:0.94], bg];
+        UIColor *rich = [self.currentThemeColor sp_clampedForDarkBackground];
+        UIColor *topTint = [rich colorWithAlphaComponent:(isLight ? 0.24 : 0.62)];
+        UIColor *midTint = [[rich sp_darkenedBy:0.35] colorWithAlphaComponent:(isLight ? 0.12 : 0.34)];
+        [self.ambientBg setColors:@[topTint, midTint, [bg colorWithAlphaComponent:0.94], bg] animated:YES];
+        self.ambientGlowOrb.backgroundColor = [rich colorWithAlphaComponent:(isLight ? 0.16 : 0.32)];
     } else {
-        // 默认采用启动页同款暮夜紫 → 星海蓝过渡，进入空房间也拥有静谧沉浸的音乐厅氛围
-        self.ambientBg.colors = @[
+        // 默认暮夜紫 → 星海蓝过渡
+        [self.ambientBg setColors:@[
             twilight,
-            [ocean colorWithAlphaComponent:(isLight ? 0.45 : 0.55)],
+            [ocean colorWithAlphaComponent:(isLight ? 0.45 : 0.60)],
             [bg colorWithAlphaComponent:0.94],
             bg
-        ];
+        ] animated:YES];
+        self.ambientGlowOrb.backgroundColor = [SPTheme.socialVioletFillColor colorWithAlphaComponent:(isLight ? 0.12 : 0.22)];
     }
 
     UIColor *outerRingColor = isLight
@@ -1020,25 +1080,13 @@ static UIImage *SPMakeSliderThumbImage(CGFloat diameter, UIColor *color) {
     self.inviteCodePill.backgroundColor = [blue colorWithAlphaComponent:(isLight ? 0.11 : 0.15)];
     self.inviteCodePill.layer.borderColor = [blue colorWithAlphaComponent:0.35].CGColor;
 
-    // 点歌微光胶囊
-    self.pickSongBtn.backgroundColor = isLight
-        ? [UIColor colorWithWhite:0.0 alpha:0.05]
-        : [UIColor colorWithWhite:1.0 alpha:0.09];
-    self.pickSongBtn.layer.borderColor = isLight
-        ? [UIColor colorWithWhite:0.0 alpha:0.09].CGColor
-        : [UIColor colorWithWhite:1.0 alpha:0.15].CGColor;
-
     // 悬浮磨砂双 Tab 切换条
-    self.tabBarTrack.backgroundColor = isLight
-        ? [UIColor sp_colorWithHex:0xE9ECF2]
-        : [UIColor colorWithRed:0.09 green:0.096 blue:0.125 alpha:0.90];
+    self.tabBarTrack.backgroundColor = [SPTheme.roomTabTrackColor resolvedColorWithTraitCollection:tc];
     self.tabBarTrack.layer.borderColor = isLight
         ? [SPTheme.separatorColor resolvedColorWithTraitCollection:tc].CGColor
         : [UIColor colorWithWhite:1.0 alpha:0.08].CGColor;
 
-    self.tabIndicator.backgroundColor = isLight
-        ? UIColor.whiteColor
-        : [UIColor sp_colorWithHex:0x2B2D3B];
+    self.tabIndicator.backgroundColor = [SPTheme.roomTabIndicatorColor resolvedColorWithTraitCollection:tc];
     self.tabIndicator.layer.borderColor = isLight
         ? [UIColor colorWithWhite:0.0 alpha:0.06].CGColor
         : [UIColor colorWithWhite:1.0 alpha:0.13].CGColor;
@@ -1090,11 +1138,32 @@ static UIImage *SPMakeSliderThumbImage(CGFloat diameter, UIColor *color) {
         innerBreath.toValue = @(1.035);
         innerBreath.duration = 3.6;
         [self.decorRingInner.layer addAnimation:innerBreath forKey:@"sp_ring_breath"];
+
+        // 封面轻微呼吸感 (1.0 <-> 1.015, 4s) + 背景柔光慢速流动 (20s)
+        CABasicAnimation *coverBreath = [CABasicAnimation animationWithKeyPath:@"transform.scale"];
+        coverBreath.fromValue = @(1.0);
+        coverBreath.toValue = @(1.015);
+        coverBreath.duration = 4.0;
+        coverBreath.autoreverses = YES;
+        coverBreath.repeatCount = HUGE_VALF;
+        coverBreath.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseInEaseOut];
+        [self.coverShadowWrap.layer addAnimation:coverBreath forKey:@"sp_cover_breath"];
+
+        CABasicAnimation *orbDrift = [CABasicAnimation animationWithKeyPath:@"transform.translation.x"];
+        orbDrift.fromValue = @(-24);
+        orbDrift.toValue = @(84);
+        orbDrift.duration = 20.0;
+        orbDrift.autoreverses = YES;
+        orbDrift.repeatCount = HUGE_VALF;
+        orbDrift.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseInEaseOut];
+        [self.ambientGlowOrb.layer addAnimation:orbDrift forKey:@"sp_orb_drift"];
     } else if (!playing) {
         self.isPulsing = NO;
         [self.livePulseRing.layer removeAllAnimations];
         [self.decorRingOuter.layer removeAllAnimations];
         [self.decorRingInner.layer removeAllAnimations];
+        [self.coverShadowWrap.layer removeAnimationForKey:@"sp_cover_breath"];
+        [self.ambientGlowOrb.layer removeAnimationForKey:@"sp_orb_drift"];
         self.livePulseRing.hidden = YES;
     }
 }
@@ -1105,11 +1174,11 @@ static UIImage *SPMakeSliderThumbImage(CGFloat diameter, UIColor *color) {
         [v removeFromSuperview];
     }
     UITraitCollection *tc = [SPTheme resolvedTraitCollectionForView:self.view];
-    NSInteger shown = MIN((NSInteger)members.count, 4);
+    NSInteger shown = MIN((NSInteger)members.count, 5);
     for (NSInteger i = 0; i < shown; i++) {
         SPSocialRoomMember *m = members[i];
         UIView *wrap = [UIView new];
-        wrap.backgroundColor = SPTheme.accentColor;
+        wrap.backgroundColor = [SPTheme avatarColorForSeed:(m.userId ?: m.username ?: m.nickname)];
         wrap.layer.cornerRadius = 13.0;
         wrap.layer.cornerCurve = kCACornerCurveCircular;
         wrap.layer.borderWidth = 2.0;
@@ -1121,8 +1190,8 @@ static UIImage *SPMakeSliderThumbImage(CGFloat diameter, UIColor *color) {
 
         UILabel *lbl = [UILabel new];
         lbl.text = m.avatarInitial;
-        lbl.font = [SPTheme fontOfSize:11 weight:UIFontWeightBold];
-        lbl.textColor = SPOnAccentColor();
+        lbl.font = SPTheme.microFont;
+        lbl.textColor = UIColor.whiteColor;
         lbl.textAlignment = NSTextAlignmentCenter;
         [wrap addSubview:lbl];
         [lbl mas_makeConstraints:^(MASConstraintMaker *make) { make.edges.equalTo(wrap); }];
@@ -1138,15 +1207,14 @@ static UIImage *SPMakeSliderThumbImage(CGFloat diameter, UIColor *color) {
         [self.memberAvatarsStack addArrangedSubview:wrap];
     }
 
-    NSString *hostName = nil;
-    for (SPSocialRoomMember *m in members) {
-        if ([m.role isEqualToString:@"host"]) { hostName = m.nickname; break; }
+    if (members.count > self.lastRenderedMemberCount && self.lastRenderedMemberCount > 0 && !UIAccessibilityIsReduceMotionEnabled()) {
+        self.memberAvatarsStack.transform = CGAffineTransformMakeScale(0.92, 0.92);
+        [SPTheme animateStandard:^{
+            self.memberAvatarsStack.transform = CGAffineTransformIdentity;
+        } completion:nil];
     }
-    if (members.count == 1 && hostName.length > 0) {
-        self.memberSummaryLabel.text = [NSString stringWithFormat:@"1 人同听 · 👑%@", hostName];
-    } else {
-        self.memberSummaryLabel.text = [NSString stringWithFormat:@"%lu 人同听 · 查看成员", (unsigned long)members.count];
-    }
+    self.lastRenderedMemberCount = members.count;
+    self.memberSummaryLabel.text = [NSString stringWithFormat:@"%lu 人正在一起听", (unsigned long)MAX((NSUInteger)1, members.count)];
 }
 
 - (void)renderRoom {
@@ -1159,9 +1227,7 @@ static UIImage *SPMakeSliderThumbImage(CGFloat diameter, UIColor *color) {
     }
 
     self.roomTitleLabel.text = room.name;
-    self.roomModeSubtitleLabel.text = [room.controlMode isEqualToString:@"host_only"]
-        ? @"仅房主控播 · 毫秒级进度同步"
-        : @"全员均可切歌 · 毫秒级进度同步";
+    self.roomModeSubtitleLabel.hidden = YES;
     [self.inviteCodePill setTitle:room.inviteCode forState:UIControlStateNormal];
     [self rebuildMemberAvatars:room.members];
 
@@ -1197,9 +1263,9 @@ static UIImage *SPMakeSliderThumbImage(CGFloat diameter, UIColor *color) {
         self.backdropCoverView.image = nil;
         self.coverView.image = [SPTheme symbol:@"headphones" size:28 weight:UIImageSymbolWeightMedium];
         self.coverView.tintColor = SPTheme.socialBlueColor;
-        self.trackNameLabel.text = @"房间已就绪";
-        self.artistLabel.text = @"点右下角「+ 点歌」挑选第一首歌";
-        self.syncBadgeLabel.text = @"等待选歌";
+        self.trackNameLabel.text = @"等待选歌";
+        self.artistLabel.text = @"点左下角 + 挑选第一首歌";
+        self.syncBadgeLabel.text = @"已就绪";
         self.syncBadgeLabel.textColor = SPTheme.socialBlueColor;
         self.livePulseDot.backgroundColor = SPTheme.socialBlueColor;
         [self updatePulseAnimationPlaying:NO];
@@ -1213,6 +1279,7 @@ static UIImage *SPMakeSliderThumbImage(CGFloat diameter, UIColor *color) {
     [self applyThemeRefresh];
 
     BOOL canCtrl = mgr.canControlActiveRoom;
+    self.prevTrackBtn.alpha = canCtrl ? 1.0 : 0.42;
     self.playPauseBtn.alpha = canCtrl ? 1.0 : 0.42;
     self.nextQueueBtn.alpha = canCtrl ? 1.0 : 0.42;
     self.progressSlider.userInteractionEnabled = canCtrl;
@@ -1231,11 +1298,15 @@ static UIImage *SPMakeSliderThumbImage(CGFloat diameter, UIColor *color) {
     NSInteger count = [self tableView:self.tableView numberOfRowsInSection:0];
     self.emptyStateWrap.hidden = (count > 0);
     if (self.selectedTabIndex == 0) {
-        self.emptyIconView.image = [SPTheme symbol:@"bubble.left.and.bubble.right" size:28 weight:UIImageSymbolWeightLight];
-        self.emptyTitleLabel.text = @"还没有聊天消息\n在下方发一句，和房间里的朋友打个招呼";
+        self.emptyIconView.image = [SPTheme symbol:@"bubble.left.and.bubble.right" size:26 weight:UIImageSymbolWeightLight];
+        self.emptyTitleLabel.text = @"打个招呼吧";
+        self.quickReactionsStack.hidden = NO;
+        self.emptyQueuePickBtn.hidden = YES;
     } else {
-        self.emptyIconView.image = [SPTheme symbol:@"text.badge.plus" size:28 weight:UIImageSymbolWeightLight];
-        self.emptyTitleLabel.text = @"共享队列为空\n点击上方「+ 点歌」把喜欢的歌曲排进队列";
+        self.emptyIconView.image = [SPTheme symbol:@"music.note.list" size:26 weight:UIImageSymbolWeightLight];
+        self.emptyTitleLabel.text = @"队列里还没有歌";
+        self.quickReactionsStack.hidden = YES;
+        self.emptyQueuePickBtn.hidden = NO;
     }
 }
 
@@ -1276,8 +1347,8 @@ static UIImage *SPMakeSliderThumbImage(CGFloat diameter, UIColor *color) {
     BOOL isChat = (self.selectedTabIndex == 0);
     [self.chatTabBtn setTitleColor:(isChat ? SPTheme.textPrimaryColor : SPTheme.textSecondaryColor) forState:UIControlStateNormal];
     [self.queueTabBtn setTitleColor:(isChat ? SPTheme.textSecondaryColor : SPTheme.textPrimaryColor) forState:UIControlStateNormal];
-    self.chatTabBtn.titleLabel.font = [SPTheme fontOfSize:13.5 weight:(isChat ? UIFontWeightBold : UIFontWeightMedium)];
-    self.queueTabBtn.titleLabel.font = [SPTheme fontOfSize:13.5 weight:(isChat ? UIFontWeightMedium : UIFontWeightBold)];
+    self.chatTabBtn.titleLabel.font = [SPTheme fontOfSize:13 weight:(isChat ? UIFontWeightBold : UIFontWeightMedium)];
+    self.queueTabBtn.titleLabel.font = [SPTheme fontOfSize:13 weight:(isChat ? UIFontWeightMedium : UIFontWeightBold)];
 
     [self.tabIndicator mas_remakeConstraints:^(MASConstraintMaker *make) {
         make.top.equalTo(self.tabBarTrack).offset(3);
@@ -1356,21 +1427,79 @@ static UIImage *SPMakeSliderThumbImage(CGFloat diameter, UIColor *color) {
     }
 }
 
+- (void)roomMoreMenuTapped {
+    [SPHaptics light];
+    SPSocialRoom *room = [SPSocialManager shared].activeRoom;
+    if (!room) return;
+    __weak typeof(self) weakSelf = self;
+    SPBottomSheetOption *pickOpt = [SPBottomSheetOption optionWithIcon:@"plus.circle"
+                                                             iconColor:SPTheme.textPrimaryColor
+                                                                 title:@"点歌 / 排进队列"
+                                                              subtitle:nil
+                                                              selected:NO
+                                                                action:^{ [weakSelf pickSongTapped]; }];
+    SPBottomSheetOption *memOpt = [SPBottomSheetOption optionWithIcon:@"person.2"
+                                                            iconColor:SPTheme.socialBlueColor
+                                                                title:[NSString stringWithFormat:@"房间成员 (%lu)", (unsigned long)room.members.count]
+                                                             subtitle:nil
+                                                             selected:NO
+                                                               action:^{ [weakSelf membersTapped]; }];
+    SPBottomSheetOption *invOpt = [SPBottomSheetOption optionWithIcon:@"person.badge.plus"
+                                                            iconColor:SPTheme.socialBlueColor
+                                                                title:[NSString stringWithFormat:@"邀请好友 · %@", room.inviteCode ?: @""]
+                                                             subtitle:nil
+                                                             selected:NO
+                                                               action:^{ [weakSelf inviteTapped]; }];
+    SPBottomSheetOption *leaveOpt = [SPBottomSheetOption optionWithIcon:@"rectangle.portrait.and.arrow.right"
+                                                              iconColor:SPTheme.dangerColor
+                                                                  title:@"离开房间"
+                                                               subtitle:nil
+                                                               selected:NO
+                                                                 action:^{ [weakSelf leaveTapped]; }];
+    leaveOpt.destructive = YES;
+    SPBottomSheetController *sheet = [SPBottomSheetController optionsSheetWithTitle:room.name ?: @"一起听房间"
+                                                                           subtitle:nil
+                                                                         headerIcon:@"headphones"
+                                                                    headerIconColor:SPTheme.socialBlueColor
+                                                                            options:@[pickOpt, memOpt, invOpt, leaveOpt]];
+    [sheet presentFrom:self];
+}
+
+- (void)restartTrackTapped {
+    SPSocialManager *mgr = [SPSocialManager shared];
+    if (!mgr.canControlActiveRoom) {
+        [SPToast showMessage:@"仅房主可切歌"];
+        return;
+    }
+    [SPHaptics light];
+    [mgr roomSeekToSeconds:0 completion:nil];
+}
+
+- (void)quickReactionTapped:(UIButton *)sender {
+    NSArray<NSString *> *emojis = @[@"🔥", @"🎧", @"👍"];
+    if (sender.tag < 0 || sender.tag >= (NSInteger)emojis.count) return;
+    [SPHaptics light];
+    NSString *emoji = emojis[sender.tag];
+    [[SPSocialManager shared] roomSendChatText:emoji completion:^(NSError *err) {
+        if (err) [SPToast showMessage:err.localizedDescription ?: @"发送失败"];
+    }];
+}
+
 - (void)leaveTapped {
     [SPHaptics medium];
     SPSocialRoom *room = [SPSocialManager shared].activeRoom;
     BOOL isHost = [SPSocialManager shared].isActiveRoomHost;
     NSString *sub = (room.members.count <= 1)
-        ? @"你是房间内最后一位成员，离开后该房间将自动关闭。"
-        : (isHost ? @"你是当前房主，离开后房主权限将自动移交给下一位成员。" : @"离开后将停止与房间进度同步。");
+        ? @"离开后当前房间将关闭"
+        : (isHost ? @"房主权限将移交给下一位成员" : @"离开后将退出同步");
 
     __weak typeof(self) weakSelf = self;
     SPBottomSheetController *confirm = [SPBottomSheetController confirmSheetWithTitle:@"离开一起听房间？"
                                                                              subtitle:sub
                                                                            headerIcon:@"rectangle.portrait.and.arrow.right"
-                                                                      headerIconColor:[UIColor sp_colorWithHex:0xEF4444]
+                                                                      headerIconColor:SPTheme.dangerColor
                                                                         highlightCode:nil
-                                                                         primaryTitle:@"确认离开"
+                                                                         primaryTitle:@"离开房间"
                                                                           destructive:YES
                                                                                action:^{
         [[SPSocialManager shared] leaveActiveRoomWithCompletion:^{

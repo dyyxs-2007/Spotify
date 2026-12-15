@@ -39,16 +39,14 @@
         self.selectedBackgroundView = selBg;
 
         _avatarCircle = [UIView new];
-        _avatarCircle.backgroundColor = SPTheme.accentColor;
+        _avatarCircle.backgroundColor = [SPTheme avatarColorForSeed:@"default"];
         _avatarCircle.layer.cornerRadius = 24.0;
         _avatarCircle.clipsToBounds = YES;
         [self.contentView addSubview:_avatarCircle];
 
         _avatarLabel = [UILabel new];
-        _avatarLabel.font = [SPTheme fontOfSize:19 weight:UIFontWeightBold];
-        _avatarLabel.textColor = [UIColor colorWithDynamicProvider:^UIColor *(UITraitCollection *tc) {
-            return (tc.userInterfaceStyle == UIUserInterfaceStyleLight) ? UIColor.whiteColor : [UIColor sp_colorWithHex:0x0B0B0C];
-        }];
+        _avatarLabel.font = [SPTheme fontOfSize:18 weight:UIFontWeightBold];
+        _avatarLabel.textColor = UIColor.whiteColor;
         _avatarLabel.textAlignment = NSTextAlignmentCenter;
         [_avatarCircle addSubview:_avatarLabel];
 
@@ -65,7 +63,7 @@
         [self.contentView addSubview:_onlineDot];
 
         _nameLabel = [UILabel new];
-        _nameLabel.font = [SPTheme fontOfSize:15.5 weight:UIFontWeightBold];
+        _nameLabel.font = [SPTheme fontOfSize:15 weight:UIFontWeightBold];
         _nameLabel.textColor = SPTheme.textPrimaryColor;
         [_nameLabel setContentHuggingPriority:UILayoutPriorityDefaultLow forAxis:UILayoutConstraintAxisHorizontal];
         [_nameLabel setContentCompressionResistancePriority:UILayoutPriorityDefaultLow forAxis:UILayoutConstraintAxisHorizontal];
@@ -79,7 +77,7 @@
         [self.contentView addSubview:_previewLabel];
 
         _unreadPill = [UIView new];
-        _unreadPill.backgroundColor = SPTheme.socialBlueColor;
+        _unreadPill.backgroundColor = SPTheme.socialVioletFillColor;
         _unreadPill.layer.cornerRadius = 10.0;
         _unreadPill.layer.cornerCurve = kCACornerCurveContinuous;
         _unreadPill.clipsToBounds = YES;
@@ -137,6 +135,7 @@
 
 - (void)configureWithConversation:(SPSocialConversation *)conv {
     SPSocialUser *peer = conv.peer;
+    self.avatarCircle.backgroundColor = [SPTheme avatarColorForSeed:(peer.userId ?: peer.username ?: @"peer")];
     self.avatarLabel.text = peer ? peer.avatarInitial : @"U";
     NSString *absAvatar = [SPSocialAPIClient resolvedAbsoluteURLString:peer.avatarURL];
     if (absAvatar.length > 0) {
@@ -228,7 +227,7 @@
 
     UILabel *titleLabel = [UILabel new];
     titleLabel.text = @"私聊消息";
-    titleLabel.font = [SPTheme fontOfSize:17 weight:UIFontWeightBold];
+    titleLabel.font = [SPTheme fontOfSize:16 weight:UIFontWeightBold];
     titleLabel.textColor = SPTheme.textPrimaryColor;
     [navBar addSubview:titleLabel];
 
@@ -253,7 +252,7 @@
     [self.view addSubview:_tableView];
 
     _emptyLabel = [UILabel new];
-    _emptyLabel.font = [SPTheme fontOfSize:14 weight:UIFontWeightMedium];
+    _emptyLabel.font = [SPTheme fontOfSize:15 weight:UIFontWeightMedium];
     _emptyLabel.textColor = SPTheme.textSecondaryColor;
     _emptyLabel.textAlignment = NSTextAlignmentCenter;
     _emptyLabel.numberOfLines = 0;
