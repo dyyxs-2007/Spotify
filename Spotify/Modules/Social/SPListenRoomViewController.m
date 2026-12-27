@@ -857,7 +857,9 @@ static UIImage *SPMakeSliderThumbImage(CGFloat diameter, UIColor *color) {
 @property (nonatomic, strong) SPScaleButton *sendBtn;
 
 @property (nonatomic, strong, nullable) NSTimer *uiTickTimer;
-@property (nonatomic, assign) BOOL isScrubbing;
+@property (nonatomic, copy, nullable) NSString *scrubRoomId;
+@property (nonatomic, copy, nullable) NSString *scrubTrackId;
+@property (nonatomic, assign) NSUInteger scrubGeneration;
 @property (nonatomic, assign) BOOL isPulsing;
 @end
 
@@ -1126,7 +1128,8 @@ static UIImage *SPMakeSliderThumbImage(CGFloat diameter, UIColor *color) {
     [_progressSlider setThumbImage:SPMakeSliderThumbImage(15, SPTheme.textPrimaryColor) forState:UIControlStateHighlighted];
     [_progressSlider addTarget:self action:@selector(sliderDown) forControlEvents:UIControlEventTouchDown];
     [_progressSlider addTarget:self action:@selector(sliderValueChanged) forControlEvents:UIControlEventValueChanged];
-    [_progressSlider addTarget:self action:@selector(sliderUp) forControlEvents:UIControlEventTouchUpInside | UIControlEventTouchUpOutside | UIControlEventTouchCancel];
+    [_progressSlider addTarget:self action:@selector(sliderUp) forControlEvents:UIControlEventTouchUpInside | UIControlEventTouchUpOutside];
+    [_progressSlider addTarget:self action:@selector(sliderCancelled) forControlEvents:UIControlEventTouchCancel];
 
     _warningProgressStack = [[UIStackView alloc] initWithArrangedSubviews:@[_warningLabel, _progressSlider]];
     _warningProgressStack.axis = UILayoutConstraintAxisVertical;
@@ -1904,7 +1907,12 @@ static UIImage *SPMakeSliderThumbImage(CGFloat diameter, UIColor *color) {
 
 - (void)updateProgressUI {
     SPSocialRoom *room = [SPSocialManager shared].activeRoom;
-    if (!room || !room.currentTrack || self.isScrubbing) return;
+    // 拖动和等待 seek 确认期间，不让定时器或房间通知写回旧进度。
+    if (self.scrubTrackId) {
+        if ([self isScrubbingRoom:room]) return;
+        [self clearScrub];
+    }
+    if (!room || !room.currentTrack) return;
     NSTimeInterval dur = room.currentTrack.duration > 0 ? room.currentTrack.duration : [SPPlayerService shared].duration;
     NSTimeInterval cur = [[SPSocialManager shared] expectedActiveRoomPositionSeconds];
     if (dur > 0) {
@@ -2491,10 +2499,33 @@ static UIImage *SPMakeSliderThumbImage(CGFloat diameter, UIColor *color) {
     }];
 }
 
-- (void)sliderDown { self.isScrubbing = YES; }
+- (BOOL)isScrubbingRoom:(nullable SPSocialRoom *)room {
+    return room != nil &&
+           [self.scrubRoomId isEqualToString:room.roomId] &&
+           [self.scrubTrackId isEqualToString:room.currentTrack.identifier];
+}
+
+- (void)sliderDown {
+    SPSocialRoom *room = [SPSocialManager shared].activeRoom;
+    self.scrubGeneration++;
+    self.scrubRoomId = room.roomId;
+    self.scrubTrackId = room.currentTrack.identifier;
+}
+
+- (void)clearScrub {
+    self.scrubRoomId = nil;
+    self.scrubTrackId = nil;
+}
+
+- (void)sliderCancelled {
+    self.scrubGeneration++;
+    [self clearScrub];
+    [self updateProgressUI];
+}
 
 - (void)sliderValueChanged {
     SPSocialRoom *room = [SPSocialManager shared].activeRoom;
+    if (![self isScrubbingRoom:room]) return;
     NSTimeInterval dur = room.currentTrack.duration > 0 ? room.currentTrack.duration : [SPPlayerService shared].duration;
     if (dur > 0) {
         self.currentTimeLabel.text = [SPFormatter timeString:(self.progressSlider.value * dur)];
@@ -2502,12 +2533,26 @@ static UIImage *SPMakeSliderThumbImage(CGFloat diameter, UIColor *color) {
 }
 
 - (void)sliderUp {
-    self.isScrubbing = NO;
-    SPSocialRoom *room = [SPSocialManager shared].activeRoom;
+    SPSocialManager *mgr = [SPSocialManager shared];
+    SPSocialRoom *room = mgr.activeRoom;
     NSTimeInterval dur = room.currentTrack.duration > 0 ? room.currentTrack.duration : [SPPlayerService shared].duration;
-    if (dur > 0) {
-        [[SPSocialManager shared] roomSeekToSeconds:(self.progressSlider.value * dur) completion:nil];
+    if (![self isScrubbingRoom:room] || !mgr.canControlActiveRoom || dur <= 0) {
+        [self sliderCancelled];
+        return;
     }
+
+    NSUInteger generation = self.scrubGeneration;
+    __weak typeof(self) weakSelf = self;
+    [mgr roomSeekToSeconds:(self.progressSlider.value * dur) completion:^(NSError *error) {
+        __strong typeof(weakSelf) strongSelf = weakSelf;
+        if (!strongSelf || strongSelf.scrubGeneration != generation) return;
+        BOOL stillSame = [strongSelf isScrubbingRoom:[SPSocialManager shared].activeRoom];
+        [strongSelf clearScrub];
+        [strongSelf updateProgressUI];
+        if (error && stillSame) {
+            [SPToast showMessage:error.localizedDescription ?: @"调整进度失败"];
+        }
+    }];
 }
 
 - (void)pickSongTapped {

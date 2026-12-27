@@ -66,6 +66,7 @@ static NSString * _Nullable SPSafeSocialIDString(id _Nullable val) {
 @property (nonatomic, assign) BOOL roomLocallyDetached;
 @property (nonatomic, assign) BOOL syncingOutsideRoomAction;
 @property (nonatomic, assign) NSInteger scheduledLeadToken;
+@property (nonatomic, assign) NSUInteger roomSeekGeneration;
 @property (nonatomic, copy, nullable) NSString *activeSessionUserId;
 @end
 
@@ -215,6 +216,7 @@ static NSString * _Nullable SPSafeSocialIDString(id _Nullable val) {
         self.activeRoom = nil;
         self.handlingRoomTrackFinish = NO;
         self.roomLocallyDetached = NO;
+        self.roomSeekGeneration += 1;
         self.roomPlaybackWarning = nil;
         [self.roomMessagesMutable removeAllObjects];
         [self.roomLocalHistoryMutable removeAllObjects];
@@ -604,17 +606,21 @@ static NSString * _Nullable SPSafeSocialIDString(id _Nullable val) {
     if (!room || self.syncingOutsideRoomAction) return;
     self.syncingOutsideRoomAction = YES;
     NSInteger posMs = (NSInteger)llround(MAX(0, seconds) * 1000.0);
+    NSString *rid = room.roomId;
     __weak typeof(self) weakSelf = self;
-    [[SPSocialAPIClient shared] sendRoomPlayback:room.roomId
+    [[SPSocialAPIClient shared] sendRoomPlayback:rid
                                           action:action
                                            track:room.currentTrack
                                       positionMs:posMs
                                  expectedVersion:room.version
                                       completion:^(SPSocialRoom *updated, NSError *error) {
-        weakSelf.syncingOutsideRoomAction = NO;
-        if (updated && [weakSelf.activeRoom.roomId isEqualToString:updated.roomId]) {
-            weakSelf.activeRoom = updated;
-            [[NSNotificationCenter defaultCenter] postNotificationName:SPSocialRoomDidUpdateNotification object:weakSelf];
+        __strong typeof(weakSelf) strongSelf = weakSelf;
+        if (!strongSelf) return;
+        strongSelf.syncingOutsideRoomAction = NO;
+        if (updated && [strongSelf.activeRoom.roomId isEqualToString:rid] && updated.version >= strongSelf.activeRoom.version) {
+            strongSelf.activeRoom = updated;
+            [strongSelf syncLocalRoomHistoryWithRoom:updated];
+            [[NSNotificationCenter defaultCenter] postNotificationName:SPSocialRoomDidUpdateNotification object:strongSelf];
         }
     }];
 }
@@ -770,6 +776,7 @@ static NSString * _Nullable SPSafeSocialIDString(id _Nullable val) {
     self.activeRoom = room;
     self.handlingRoomTrackFinish = NO;
     self.roomLocallyDetached = NO;
+    self.roomSeekGeneration += 1;
     self.roomPlaybackWarning = nil;
     [self.roomMessagesMutable removeAllObjects];
     [self.roomLocalHistoryMutable removeAllObjects];
@@ -796,6 +803,7 @@ static NSString * _Nullable SPSafeSocialIDString(id _Nullable val) {
     self.activeRoom = nil;
     self.handlingRoomTrackFinish = NO;
     self.roomLocallyDetached = NO;
+    self.roomSeekGeneration += 1;
     self.roomPlaybackWarning = nil;
     [self.roomMessagesMutable removeAllObjects];
     [self.roomLocalHistoryMutable removeAllObjects];
@@ -923,7 +931,7 @@ static NSString * _Nullable SPSafeSocialIDString(id _Nullable val) {
 
 - (void)checkRoomPlaybackDrift {
     SPSocialRoom *room = self.activeRoom;
-    if (!room || !room.currentTrack || !room.isPlaying || self.applyingRemoteRoomState || self.roomLocallyDetached) return;
+    if (!room || !room.currentTrack || !room.isPlaying || self.applyingRemoteRoomState || self.roomLocallyDetached || self.syncingOutsideRoomAction) return;
     SPPlayerService *player = [SPPlayerService shared];
     if (![player.currentTrack.identifier isEqualToString:room.currentTrack.identifier]) return;
     if (player.state != SPPlaybackStatePlaying) return;
@@ -938,20 +946,29 @@ static NSString * _Nullable SPSafeSocialIDString(id _Nullable val) {
 }
 
 - (void)roomSwitchToTrack:(SPTrack *)track completion:(void (^ _Nullable)(NSError * _Nullable))completion {
-    if (!self.activeRoom || !track) return;
+    if (!self.activeRoom || !track) {
+        if (completion) completion(nil);
+        return;
+    }
     self.roomLocallyDetached = NO;
+    self.roomSeekGeneration += 1;
+    NSString *rid = self.activeRoom.roomId;
     __weak typeof(self) weakSelf = self;
-    [[SPSocialAPIClient shared] sendRoomPlayback:self.activeRoom.roomId
+    [[SPSocialAPIClient shared] sendRoomPlayback:rid
                                           action:@"switch"
                                            track:track
                                       positionMs:0
                                  expectedVersion:self.activeRoom.version
                                       completion:^(SPSocialRoom *room, NSError *error) {
-        if (room) {
-            weakSelf.activeRoom = room;
-            [weakSelf syncLocalRoomHistoryWithRoom:room];
-            [weakSelf applyRoomPlaybackState:room];
-            [[NSNotificationCenter defaultCenter] postNotificationName:SPSocialRoomDidUpdateNotification object:weakSelf];
+        __strong typeof(weakSelf) strongSelf = weakSelf;
+        if (strongSelf && room && [strongSelf.activeRoom.roomId isEqualToString:rid] && room.version >= strongSelf.activeRoom.version) {
+            NSInteger prevVersion = strongSelf.activeRoom.version;
+            strongSelf.activeRoom = room;
+            [strongSelf syncLocalRoomHistoryWithRoom:room];
+            if (room.version > prevVersion) {
+                [strongSelf applyRoomPlaybackState:room];
+                [[NSNotificationCenter defaultCenter] postNotificationName:SPSocialRoomDidUpdateNotification object:strongSelf];
+            }
         }
         if (completion) completion(error);
     }];
@@ -959,21 +976,29 @@ static NSString * _Nullable SPSafeSocialIDString(id _Nullable val) {
 
 - (void)roomTogglePlayPause:(void (^ _Nullable)(NSError * _Nullable))completion {
     SPSocialRoom *room = self.activeRoom;
-    if (!room) return;
+    if (!room) {
+        if (completion) completion(nil);
+        return;
+    }
     self.roomLocallyDetached = NO;
+    NSString *rid = room.roomId;
     NSString *action = room.isPlaying ? @"pause" : @"play";
     NSInteger posMs = (NSInteger)llround([self expectedActiveRoomPositionSeconds] * 1000.0);
     __weak typeof(self) weakSelf = self;
-    [[SPSocialAPIClient shared] sendRoomPlayback:room.roomId
+    [[SPSocialAPIClient shared] sendRoomPlayback:rid
                                           action:action
                                            track:room.currentTrack
                                       positionMs:posMs
                                  expectedVersion:room.version
                                       completion:^(SPSocialRoom *updated, NSError *error) {
-        if (updated) {
-            weakSelf.activeRoom = updated;
-            [weakSelf applyRoomPlaybackState:updated];
-            [[NSNotificationCenter defaultCenter] postNotificationName:SPSocialRoomDidUpdateNotification object:weakSelf];
+        __strong typeof(weakSelf) strongSelf = weakSelf;
+        if (strongSelf && updated && [strongSelf.activeRoom.roomId isEqualToString:rid] && updated.version >= strongSelf.activeRoom.version) {
+            NSInteger prevVersion = strongSelf.activeRoom.version;
+            strongSelf.activeRoom = updated;
+            if (updated.version > prevVersion) {
+                [strongSelf applyRoomPlaybackState:updated];
+                [[NSNotificationCenter defaultCenter] postNotificationName:SPSocialRoomDidUpdateNotification object:strongSelf];
+            }
         }
         if (completion) completion(error);
     }];
@@ -981,8 +1006,34 @@ static NSString * _Nullable SPSafeSocialIDString(id _Nullable val) {
 
 - (void)roomSeekToSeconds:(NSTimeInterval)seconds completion:(void (^ _Nullable)(NSError * _Nullable))completion {
     SPSocialRoom *room = self.activeRoom;
-    if (!room) return;
+    if (!room || !room.currentTrack) {
+        if (completion) completion(nil);
+        return;
+    }
     self.roomLocallyDetached = NO;
+    self.roomSeekGeneration += 1;
+    NSUInteger seekGen = self.roomSeekGeneration;
+    [self sendRoomSeekToSeconds:seconds
+                         roomId:room.roomId
+                        trackId:room.currentTrack.identifier
+                 seekGeneration:seekGen
+             allowConflictRetry:YES
+                     completion:completion];
+}
+
+- (void)sendRoomSeekToSeconds:(NSTimeInterval)seconds
+                       roomId:(NSString *)roomId
+                      trackId:(NSString *)trackId
+               seekGeneration:(NSUInteger)seekGen
+           allowConflictRetry:(BOOL)allowConflictRetry
+                   completion:(void (^ _Nullable)(NSError * _Nullable))completion {
+    SPSocialRoom *room = self.activeRoom;
+    if (!room || !room.currentTrack
+        || ![room.roomId isEqualToString:roomId]
+        || ![room.currentTrack.identifier isEqualToString:trackId]) {
+        if (completion) completion(nil);
+        return;
+    }
     __weak typeof(self) weakSelf = self;
     [[SPSocialAPIClient shared] sendRoomPlayback:room.roomId
                                           action:@"seek"
@@ -990,11 +1041,46 @@ static NSString * _Nullable SPSafeSocialIDString(id _Nullable val) {
                                       positionMs:(NSInteger)llround(MAX(0, seconds) * 1000.0)
                                  expectedVersion:room.version
                                       completion:^(SPSocialRoom *updated, NSError *error) {
-        if (updated) {
-            weakSelf.activeRoom = updated;
-            [weakSelf applyRoomPlaybackState:updated];
-            [[NSNotificationCenter defaultCenter] postNotificationName:SPSocialRoomDidUpdateNotification object:weakSelf];
+        __strong typeof(weakSelf) strongSelf = weakSelf;
+        if (!strongSelf) {
+            if (completion) completion(error);
+            return;
         }
+
+        BOOL stillSameRoom = (strongSelf.activeRoom != nil && [strongSelf.activeRoom.roomId isEqualToString:roomId]);
+        BOOL isLatestSeek = (strongSelf.roomSeekGeneration == seekGen);
+        BOOL canRetryConflict = (allowConflictRetry
+                                 && error.code == 409
+                                 && isLatestSeek
+                                 && stillSameRoom
+                                 && strongSelf.canControlActiveRoom);
+
+        if (updated && stillSameRoom && updated.version >= strongSelf.activeRoom.version) {
+            NSInteger prevVersion = strongSelf.activeRoom.version;
+            strongSelf.activeRoom = updated;
+            [strongSelf syncLocalRoomHistoryWithRoom:updated];
+            BOOL willRetry = (canRetryConflict && [updated.currentTrack.identifier isEqualToString:trackId]);
+            if (updated.version > prevVersion && isLatestSeek && !willRetry) {
+                [strongSelf applyRoomPlaybackState:updated];
+                [[NSNotificationCenter defaultCenter] postNotificationName:SPSocialRoomDidUpdateNotification object:strongSelf];
+            }
+        }
+
+        if (canRetryConflict && [strongSelf.activeRoom.currentTrack.identifier isEqualToString:trackId]) {
+            [strongSelf sendRoomSeekToSeconds:seconds
+                                       roomId:roomId
+                                      trackId:trackId
+                               seekGeneration:seekGen
+                           allowConflictRetry:NO
+                                   completion:completion];
+            return;
+        }
+
+        if (!isLatestSeek) {
+            if (completion) completion(nil);
+            return;
+        }
+
         if (completion) completion(error);
     }];
 }
@@ -1230,6 +1316,7 @@ static NSString * _Nullable SPSafeSocialIDString(id _Nullable val) {
             self.activeRoom = nil;
             self.handlingRoomTrackFinish = NO;
             self.roomLocallyDetached = NO;
+            self.roomSeekGeneration += 1;
             [self.roomMessagesMutable removeAllObjects];
             [self.roomLocalHistoryMutable removeAllObjects];
             [self.roomDetachedByUserId removeAllObjects];

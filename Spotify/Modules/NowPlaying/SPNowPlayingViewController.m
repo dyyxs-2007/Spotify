@@ -561,7 +561,8 @@
     [_progressSlider setThumbImage:[self circleThumbWithDiameter:16] forState:UIControlStateHighlighted];
     [_progressSlider addTarget:self action:@selector(sliderTouchDown) forControlEvents:UIControlEventTouchDown];
     [_progressSlider addTarget:self action:@selector(sliderValueChanged) forControlEvents:UIControlEventValueChanged];
-    [_progressSlider addTarget:self action:@selector(sliderTouchUp) forControlEvents:UIControlEventTouchUpInside | UIControlEventTouchUpOutside | UIControlEventTouchCancel];
+    [_progressSlider addTarget:self action:@selector(sliderTouchUp) forControlEvents:UIControlEventTouchUpInside | UIControlEventTouchUpOutside];
+    [_progressSlider addTarget:self action:@selector(sliderTouchCancelled) forControlEvents:UIControlEventTouchCancel];
     [_playerStageView addSubview:_progressSlider];
 
     _currentTimeLabel = [UILabel new];
@@ -1622,10 +1623,17 @@ shouldBeRequiredToFailByGestureRecognizer:(UIGestureRecognizer *)otherGestureRec
 }
 
 - (void)sliderValueChanged {
+    if (!self.scrubbing) return;
     self.currentTimeLabel.text = [SPFormatter timeString:self.progressSlider.value];
 }
 
+- (void)sliderTouchCancelled {
+    self.scrubbing = NO;
+    [self reloadProgress];
+}
+
 - (void)sliderTouchUp {
+    if (!self.scrubbing) return;
     self.scrubbing = NO;
     [[SPPlayerService shared] seekToTime:self.progressSlider.value];
 }

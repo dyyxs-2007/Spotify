@@ -7,6 +7,7 @@ Pods/
 Server/node_modules/
 Server/dist/
 Server/.env
+Server/.sealos/backup/
 *.xcodeproj
 *.xcworkspace
 !*.xcworkspace/contents.xcworkspacedata
