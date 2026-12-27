@@ -29,6 +29,9 @@ FOUNDATION_EXPORT NSString * const SPSocialDefaultBaseURL;
 /// 当刷新令牌自动更新时回调（用于同步回写 Keychain 会话）
 @property (nonatomic, copy, nullable) void (^onTokensRefreshed)(NSString *accessToken, NSString *refreshToken);
 
+/// 使用当前 refreshToken 主动刷新 accessToken（支持并发合并去重）
+- (void)refreshAccessTokenWithCompletion:(void (^)(BOOL refreshed))completion;
+
 #pragma mark - Auth & Users
 - (void)registerWithUsername:(NSString *)username
                     password:(NSString *)password
@@ -110,6 +113,10 @@ FOUNDATION_EXPORT NSString * const SPSocialDefaultBaseURL;
 
 - (void)unfollowUserId:(NSString *)userId
             completion:(void (^)(BOOL success, NSError *_Nullable error))completion;
+
+/// 删除双向好友关系但不拉黑对方，后续仍可重新关注
+- (void)removeFriendUserId:(NSString *)userId
+                completion:(void (^)(BOOL success, NSError *_Nullable error))completion;
 
 - (void)fetchFriendsWithCompletion:(void (^)(NSArray<SPSocialUser *> *_Nullable friends, NSError *_Nullable error))completion;
 - (void)fetchFollowingWithCompletion:(void (^)(NSArray<SPSocialUser *> *_Nullable users, NSError *_Nullable error))completion;

@@ -107,7 +107,7 @@
 
     SPScaleButton *saveBtn = [SPScaleButton buttonWithType:UIButtonTypeSystem];
     [saveBtn setTitle:@"保存" forState:UIControlStateNormal];
-    [saveBtn setTitleColor:SPTheme.socialVioletColor forState:UIControlStateNormal];
+    [saveBtn setTitleColor:SPTheme.socialBlueColor forState:UIControlStateNormal];
     saveBtn.titleLabel.font = [SPTheme fontOfSize:15 weight:UIFontWeightBold];
     [saveBtn addTarget:self action:@selector(saveTapped) forControlEvents:UIControlEventTouchUpInside];
 
@@ -145,7 +145,7 @@
     _statusField.placeholder = @"写一句此刻的状态...";
     _statusField.font = [SPTheme fontOfSize:15 weight:UIFontWeightMedium];
     _statusField.textColor = SPTheme.textPrimaryColor;
-    _statusField.tintColor = SPTheme.socialVioletColor;
+    _statusField.tintColor = SPTheme.socialBlueColor;
     _statusField.clearButtonMode = UITextFieldViewModeWhileEditing;
     _statusField.returnKeyType = UIReturnKeyDone;
     _statusField.delegate = self;
@@ -270,6 +270,13 @@
     [self refreshVisualState];
 }
 
+- (void)traitCollectionDidChange:(UITraitCollection *)previousTraitCollection {
+    [super traitCollectionDidChange:previousTraitCollection];
+    if ([self.traitCollection hasDifferentColorAppearanceComparedToTraitCollection:previousTraitCollection]) {
+        [self refreshVisualState];
+    }
+}
+
 - (void)refreshVisualState {
     UITraitCollection *tc = [SPTheme resolvedTraitCollectionForView:self.view];
     BOOL isLight = (tc.userInterfaceStyle == UIUserInterfaceStyleLight);
@@ -280,13 +287,13 @@
 
     BOOL focused = self.statusField.isFirstResponder;
     self.inputBox.layer.borderWidth = focused ? 1.5 : (1.0 / UIScreen.mainScreen.scale);
-    self.inputBox.layer.borderColor = [(focused ? SPTheme.socialVioletColor : SPTheme.separatorColor) resolvedColorWithTraitCollection:tc].CGColor;
+    self.inputBox.layer.borderColor = [(focused ? SPTheme.socialBlueColor : SPTheme.separatorColor) resolvedColorWithTraitCollection:tc].CGColor;
 
     self.emojiPreviewLabel.text = self.selectedEmoji;
     for (NSInteger i = 0; i < (NSInteger)self.emojiButtons.count; i++) {
         BOOL active = [self.emojis[i] isEqualToString:self.selectedEmoji];
         SPScaleButton *b = self.emojiButtons[i];
-        b.backgroundColor = active ? [SPTheme.socialVioletColor colorWithAlphaComponent:0.18] : UIColor.clearColor;
+        b.backgroundColor = active ? [SPTheme.socialBlueColor colorWithAlphaComponent:0.18] : UIColor.clearColor;
     }
 
     if (self.isBusySelected) {

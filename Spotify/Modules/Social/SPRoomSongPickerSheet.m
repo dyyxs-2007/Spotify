@@ -20,6 +20,7 @@
 @property (nonatomic, strong) UILabel *artistLabel;
 @property (nonatomic, strong) SPScaleButton *playNowBtn;
 @property (nonatomic, strong) SPScaleButton *queueBtn;
+@property (nonatomic, assign) BOOL isQueuedState;
 @property (nonatomic, copy, nullable) void (^onPlayNow)(void);
 @property (nonatomic, copy, nullable) void (^onAddQueue)(void);
 + (NSString *)reuseId;
@@ -98,26 +99,38 @@
     return self;
 }
 
-- (void)configureWithTrack:(SPTrack *)track canPlayNow:(BOOL)canPlayNow alreadyQueued:(BOOL)queued {
-    [self.coverView sp_setImageWithURLString:track.coverURL placeholderColor:SPTheme.highlightColor];
-    self.titleLabel.text = track.name ?: @"未知歌曲";
-    self.artistLabel.text = [track artistNames];
-    self.playNowBtn.hidden = !canPlayNow;
+- (void)traitCollectionDidChange:(UITraitCollection *)previousTraitCollection {
+    [super traitCollectionDidChange:previousTraitCollection];
+    if ([self.traitCollection hasDifferentColorAppearanceComparedToTraitCollection:previousTraitCollection]) {
+        [self updateQueueButtonStyle];
+    }
+}
 
+- (void)updateQueueButtonStyle {
     UITraitCollection *tc = [SPTheme resolvedTraitCollectionForView:self];
     BOOL isLight = (tc.userInterfaceStyle == UIUserInterfaceStyleLight);
     UIColor *blue = [SPTheme.socialBlueColor resolvedColorWithTraitCollection:tc];
-    if (queued) {
+    UIColor *accent = [SPTheme.accentColor resolvedColorWithTraitCollection:tc];
+    if (self.isQueuedState) {
         [self.queueBtn setTitle:@"已点 ✓" forState:UIControlStateNormal];
         [self.queueBtn setTitleColor:SPTheme.accentColor forState:UIControlStateNormal];
-        self.queueBtn.backgroundColor = [SPTheme.accentColor colorWithAlphaComponent:(isLight ? 0.12 : 0.16)];
-        self.queueBtn.layer.borderColor = [SPTheme.accentColor colorWithAlphaComponent:0.35].CGColor;
+        self.queueBtn.backgroundColor = [accent colorWithAlphaComponent:(isLight ? 0.12 : 0.16)];
+        self.queueBtn.layer.borderColor = [accent colorWithAlphaComponent:0.35].CGColor;
     } else {
         [self.queueBtn setTitle:@"+ 点歌" forState:UIControlStateNormal];
         [self.queueBtn setTitleColor:blue forState:UIControlStateNormal];
         self.queueBtn.backgroundColor = [blue colorWithAlphaComponent:(isLight ? 0.10 : 0.14)];
         self.queueBtn.layer.borderColor = [blue colorWithAlphaComponent:0.32].CGColor;
     }
+}
+
+- (void)configureWithTrack:(SPTrack *)track canPlayNow:(BOOL)canPlayNow alreadyQueued:(BOOL)queued {
+    [self.coverView sp_setImageWithURLString:track.coverURL placeholderColor:SPTheme.highlightColor];
+    self.titleLabel.text = track.name ?: @"未知歌曲";
+    self.artistLabel.text = [track artistNames];
+    self.playNowBtn.hidden = !canPlayNow;
+    self.isQueuedState = queued;
+    [self updateQueueButtonStyle];
 }
 
 - (void)playNowTapped { if (self.onPlayNow) self.onPlayNow(); }
@@ -128,6 +141,7 @@
 #pragma mark - SPRoomSongPickerSheet
 
 @interface SPRoomSongPickerSheet () <UITableViewDataSource, UITableViewDelegate, UITextFieldDelegate>
+@property (nonatomic, strong) UIView *searchBox;
 @property (nonatomic, strong) UITextField *searchField;
 @property (nonatomic, strong) SPScaleButton *clearBtn;
 @property (nonatomic, strong) UIActivityIndicatorView *spinner;
@@ -160,10 +174,12 @@
 
 - (void)dealloc {
     [self.debounceTimer invalidate];
+    [[NSNotificationCenter defaultCenter] removeObserver:self];
 }
 
 - (void)viewDidLoad {
     [super viewDidLoad];
+    self.overrideUserInterfaceStyle = SPTheme.interfaceStyle;
     self.view.backgroundColor = SPTheme.backgroundColor;
     _tracks = @[];
     _queuedTrackIds = [NSMutableSet set];
@@ -171,8 +187,30 @@
         if (q.track.identifier.length > 0) [_queuedTrackIds addObject:q.track.identifier];
     }
     [self setupViews];
+    [[NSNotificationCenter defaultCenter] addObserver:self
+                                             selector:@selector(refreshSearchBoxBorder)
+                                                 name:SPThemeDidChangeNotification
+                                               object:nil];
     [self loadDefaultSuggestions];
 }
+
+- (void)traitCollectionDidChange:(UITraitCollection *)previousTraitCollection {
+    [super traitCollectionDidChange:previousTraitCollection];
+    if ([self.traitCollection hasDifferentColorAppearanceComparedToTraitCollection:previousTraitCollection]) {
+        [self refreshSearchBoxBorder];
+        [self.tableView reloadData];
+    }
+}
+
+- (void)refreshSearchBoxBorder {
+    UITraitCollection *tc = [SPTheme resolvedTraitCollectionForView:self.view];
+    BOOL focused = self.searchField.isFirstResponder;
+    self.searchBox.layer.borderWidth = focused ? 1.5 : (1.0 / UIScreen.mainScreen.scale);
+    self.searchBox.layer.borderColor = [(focused ? SPTheme.socialBlueColor : SPTheme.separatorColor) resolvedColorWithTraitCollection:tc].CGColor;
+}
+
+- (void)textFieldDidBeginEditing:(UITextField *)textField { [self refreshSearchBoxBorder]; }
+- (void)textFieldDidEndEditing:(UITextField *)textField { [self refreshSearchBoxBorder]; }
 
 - (void)viewDidAppear:(BOOL)animated {
     [super viewDidAppear:animated];
@@ -200,6 +238,7 @@
     searchBox.layer.cornerCurve = kCACornerCurveContinuous;
     searchBox.layer.borderWidth = 1.0 / UIScreen.mainScreen.scale;
     searchBox.layer.borderColor = [SPTheme.separatorColor resolvedColorWithTraitCollection:[SPTheme resolvedTraitCollectionForView:self.view]].CGColor;
+    _searchBox = searchBox;
     [self.view addSubview:searchBox];
 
     UIImageView *searchIcon = [[UIImageView alloc] initWithImage:[SPTheme symbol:@"magnifyingglass" size:15 weight:UIImageSymbolWeightMedium]];
@@ -238,6 +277,10 @@
     _tableView.backgroundColor = UIColor.clearColor;
     _tableView.separatorColor = SPTheme.separatorColor;
     _tableView.separatorInset = UIEdgeInsetsMake(0, 72, 0, SPMarginHorizontal);
+    if (@available(iOS 15.0, *)) {
+        _tableView.sectionHeaderTopPadding = 0;
+    }
+    _tableView.contentInset = UIEdgeInsetsMake(0, 0, 20, 0);
     _tableView.keyboardDismissMode = UIScrollViewKeyboardDismissModeOnDrag;
     _tableView.rowHeight = 62.0;
     _tableView.dataSource = self;

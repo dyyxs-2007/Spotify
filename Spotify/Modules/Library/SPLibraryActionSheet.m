@@ -2,11 +2,10 @@
 //  SPLibraryActionSheet.m
 //  Spotify
 //
-//  Spotify
-//
 
 #import "SPLibraryActionSheet.h"
 #import "SPLibraryStore.h"
+#import "SPBottomSheetController.h"
 #import "SPHaptics.h"
 #import "SPToast.h"
 
@@ -16,53 +15,43 @@
                             completion:(void (^ _Nullable)(SPPlaylist *created))completion {
     if (!vc) return;
     [SPHaptics light];
-    UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"新建个人歌单"
-                                                                   message:@"为你的私人歌单取一个名字"
-                                                            preferredStyle:UIAlertControllerStyleAlert];
-    alert.overrideUserInterfaceStyle = SPTheme.interfaceStyle;
-    alert.view.tintColor = SPTheme.accentColor;
-
-    [alert addTextFieldWithConfigurationHandler:^(UITextField *field) {
-        field.placeholder = @"例如：深夜微醺 / 通勤循环";
-        field.returnKeyType = UIReturnKeyDone;
-        field.clearButtonMode = UITextFieldViewModeWhileEditing;
-    }];
-    [alert addTextFieldWithConfigurationHandler:^(UITextField *field) {
-        field.placeholder = @"歌单简介（可选）";
-        field.returnKeyType = UIReturnKeyDone;
-        field.clearButtonMode = UITextFieldViewModeWhileEditing;
-    }];
-
-    [alert addAction:[UIAlertAction actionWithTitle:@"创建" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
-        NSString *name = alert.textFields.firstObject.text ?: @"";
-        NSString *desc = alert.textFields.count > 1 ? alert.textFields[1].text : nil;
+    SPBottomSheetField *nameField = [SPBottomSheetField fieldWithLabel:@"歌单名称"
+                                                           initialText:nil
+                                                           placeholder:@"例如：深夜微醺 / 通勤循环"];
+    SPBottomSheetField *descField = [SPBottomSheetField fieldWithLabel:@"歌单简介（可选）"
+                                                           initialText:nil
+                                                           placeholder:@"记录这份歌单的氛围或故事"];
+    SPBottomSheetController *sheet = [SPBottomSheetController formSheetWithTitle:@"新建个人歌单"
+                                                                        subtitle:@"为你的私人歌单取一个名字"
+                                                                      headerIcon:@"music.note.list"
+                                                                 headerIconColor:SPTheme.accentColor
+                                                                          fields:@[nameField, descField]
+                                                                    primaryTitle:@"创建歌单"
+                                                                        onSubmit:^(NSArray<NSString *> *values, NSInteger segIdx) {
+        NSString *name = values.count > 0 ? values[0] : @"";
+        NSString *desc = values.count > 1 ? values[1] : nil;
         SPPlaylist *created = [[SPLibraryStore shared] createPlaylistWithName:name desc:desc];
         [SPHaptics medium];
         [SPToast showMessage:[NSString stringWithFormat:@"已创建歌单「%@」", created.name]];
         if (completion) completion(created);
-    }]];
-    [alert addAction:[UIAlertAction actionWithTitle:@"取消" style:UIAlertActionStyleCancel handler:nil]];
-    [vc presentViewController:alert animated:YES completion:nil];
+    }];
+    [sheet presentFrom:vc];
 }
 
 + (void)presentAddTrack:(SPTrack *)track toPlaylistFrom:(UIViewController *)vc {
     if (!vc || !track) return;
     [SPHaptics light];
 
-    UIAlertController *sheet = [UIAlertController alertControllerWithTitle:@"添加到歌单"
-                                                                   message:[NSString stringWithFormat:@"%@ · %@", track.name ?: @"", [track artistNames]]
-                                                            preferredStyle:UIAlertControllerStyleActionSheet];
-    sheet.overrideUserInterfaceStyle = SPTheme.interfaceStyle;
-    sheet.view.tintColor = SPTheme.accentColor;
-
     SPLibraryStore *store = [SPLibraryStore shared];
     BOOL liked = [store isTrackLiked:track.identifier];
-    NSString *likedTitle = [NSString stringWithFormat:@"已点赞的歌曲%@（%lu 首）",
-                            liked ? @" ✓" : @"",
-                            (unsigned long)store.likedTracks.count];
-    [sheet addAction:[UIAlertAction actionWithTitle:likedTitle
-                                              style:UIAlertActionStyleDefault
-                                            handler:^(UIAlertAction *action) {
+    NSMutableArray<SPBottomSheetOption *> *options = [NSMutableArray array];
+
+    [options addObject:[SPBottomSheetOption optionWithIcon:(liked ? @"heart.fill" : @"heart")
+                                                 iconColor:SPTheme.accentColor
+                                                     title:@"已点赞的歌曲"
+                                                  subtitle:[NSString stringWithFormat:@"%lu 首歌曲", (unsigned long)store.likedTracks.count]
+                                                  selected:liked
+                                                    action:^{
         if ([store addTrack:track toPlaylistId:SPLikedSongsPlaylistId]) {
             [SPHaptics medium];
             [SPToast showMessage:@"已添加到「已点赞的歌曲」"];
@@ -72,10 +61,16 @@
     }]];
 
     for (SPPlaylist *pl in store.userPlaylists) {
-        NSString *title = [NSString stringWithFormat:@"%@（%lu 首）", pl.name, (unsigned long)pl.tracks.count];
-        [sheet addAction:[UIAlertAction actionWithTitle:title
-                                                  style:UIAlertActionStyleDefault
-                                                handler:^(UIAlertAction *action) {
+        BOOL contains = NO;
+        for (SPTrack *t in pl.tracks) {
+            if ([t.identifier isEqualToString:track.identifier]) { contains = YES; break; }
+        }
+        [options addObject:[SPBottomSheetOption optionWithIcon:@"music.note.list"
+                                                     iconColor:SPTheme.textPrimaryColor
+                                                         title:pl.name ?: @"自建歌单"
+                                                      subtitle:[NSString stringWithFormat:@"%lu 首歌曲", (unsigned long)pl.tracks.count]
+                                                      selected:contains
+                                                        action:^{
             if ([store addTrack:track toPlaylistId:pl.identifier]) {
                 [SPHaptics medium];
                 [SPToast showMessage:[NSString stringWithFormat:@"已添加到「%@」", pl.name]];
@@ -85,18 +80,27 @@
         }]];
     }
 
-    [sheet addAction:[UIAlertAction actionWithTitle:@"＋ 新建歌单并添加"
-                                              style:UIAlertActionStyleDefault
-                                            handler:^(UIAlertAction *action) {
-        [self presentCreatePlaylistAlertFrom:vc completion:^(SPPlaylist *created) {
+    __weak UIViewController *weakVC = vc;
+    [options addObject:[SPBottomSheetOption optionWithIcon:@"plus.circle"
+                                                 iconColor:SPTheme.socialBlueColor
+                                                     title:@"新建歌单并添加"
+                                                  subtitle:@"创建新歌单并立即收入此曲"
+                                                  selected:NO
+                                                    action:^{
+        UIViewController *host = weakVC;
+        if (!host) return;
+        [self presentCreatePlaylistAlertFrom:host completion:^(SPPlaylist *created) {
             [[SPLibraryStore shared] addTrack:track toPlaylistId:created.identifier];
             [SPToast showMessage:[NSString stringWithFormat:@"已加入新歌单「%@」", created.name]];
         }];
     }]];
 
-    [sheet addAction:[UIAlertAction actionWithTitle:@"取消" style:UIAlertActionStyleCancel handler:nil]];
-    [SPTheme configurePopoverForViewController:sheet sourceView:nil presentingVC:vc];
-    [vc presentViewController:sheet animated:YES completion:nil];
+    SPBottomSheetController *sheet = [SPBottomSheetController optionsSheetWithTitle:@"添加到歌单"
+                                                                           subtitle:[NSString stringWithFormat:@"%@ · %@", track.name ?: @"", [track artistNames]]
+                                                                         headerIcon:@"text.badge.plus"
+                                                                    headerIconColor:SPTheme.accentColor
+                                                                            options:options];
+    [sheet presentFrom:vc];
 }
 
 @end

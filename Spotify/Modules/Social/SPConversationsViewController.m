@@ -59,7 +59,7 @@
         _onlineDot = [UIView new];
         _onlineDot.layer.cornerRadius = 6.0;
         _onlineDot.layer.borderWidth = 2.0;
-        _onlineDot.layer.borderColor = SPTheme.backgroundColor.CGColor;
+        _onlineDot.layer.borderColor = [SPTheme.backgroundColor resolvedColorWithTraitCollection:[SPTheme resolvedTraitCollectionForView:self]].CGColor;
         [self.contentView addSubview:_onlineDot];
 
         _nameLabel = [UILabel new];
@@ -133,6 +133,13 @@
     return self;
 }
 
+- (void)traitCollectionDidChange:(UITraitCollection *)previousTraitCollection {
+    [super traitCollectionDidChange:previousTraitCollection];
+    if ([self.traitCollection hasDifferentColorAppearanceComparedToTraitCollection:previousTraitCollection]) {
+        self.onlineDot.layer.borderColor = [SPTheme.backgroundColor resolvedColorWithTraitCollection:[SPTheme resolvedTraitCollectionForView:self]].CGColor;
+    }
+}
+
 - (void)configureWithConversation:(SPSocialConversation *)conv {
     SPSocialUser *peer = conv.peer;
     self.avatarCircle.backgroundColor = [SPTheme avatarColorForSeed:(peer.userId ?: peer.username ?: @"peer")];
@@ -148,14 +155,16 @@
         self.avatarImageView.image = nil;
         self.avatarImageView.hidden = YES;
     }
-    self.onlineDot.backgroundColor = peer.online ? SPTheme.brandGreenColor : SPTheme.textTertiaryColor;
+    self.onlineDot.backgroundColor = peer.online ? SPTheme.socialBlueColor : SPTheme.textTertiaryColor;
     self.onlineDot.layer.borderColor = [SPTheme.backgroundColor resolvedColorWithTraitCollection:[SPTheme resolvedTraitCollectionForView:self]].CGColor;
 
     NSString *busyTag = peer.status.isBusy ? @" 🌙" : @"";
     self.nameLabel.text = [NSString stringWithFormat:@"%@%@", peer.nickname ?: @"好友", busyTag];
 
     if (conv.lastMessage) {
-        if ([conv.lastMessage.type isEqualToString:@"track"]) {
+        if (conv.lastMessage.recalled || [conv.lastMessage.type isEqualToString:@"recalled"]) {
+            self.previewLabel.text = @"撤回了一条消息";
+        } else if ([conv.lastMessage.type isEqualToString:@"track"]) {
             self.previewLabel.text = [NSString stringWithFormat:@"[歌曲] %@", conv.lastMessage.sharedTrack.name ?: conv.lastMessage.body];
         } else if ([conv.lastMessage.type isEqualToString:@"room_invite"]) {
             self.previewLabel.text = [NSString stringWithFormat:@"[一起听邀请] %@", conv.lastMessage.body];
@@ -186,6 +195,7 @@
 @end
 
 @interface SPConversationsViewController () <UITableViewDataSource, UITableViewDelegate>
+@property (nonatomic, strong) UIView *navHairline;
 @property (nonatomic, strong) UITableView *tableView;
 @property (nonatomic, strong) UILabel *emptyLabel;
 @end
@@ -205,6 +215,10 @@
     [[NSNotificationCenter defaultCenter] addObserver:self
                                              selector:@selector(reloadList)
                                                  name:SPSocialStateDidUpdateNotification
+                                               object:nil];
+    [[NSNotificationCenter defaultCenter] addObserver:self
+                                             selector:@selector(reloadList)
+                                                 name:SPThemeDidChangeNotification
                                                object:nil];
     [self reloadList];
     [[SPSocialManager shared] refreshConversations:nil];
@@ -237,16 +251,25 @@
     [composeBtn addTarget:self action:@selector(newChatTapped) forControlEvents:UIControlEventTouchUpInside];
     [navBar addSubview:composeBtn];
 
+    _navHairline = [UIView new];
+    _navHairline.backgroundColor = SPTheme.separatorColor;
+    _navHairline.alpha = 0.0;
+    [navBar addSubview:_navHairline];
+
     _tableView = [[UITableView alloc] initWithFrame:CGRectZero style:UITableViewStylePlain];
     _tableView.backgroundColor = UIColor.clearColor;
     _tableView.separatorColor = SPTheme.separatorColor;
     _tableView.separatorInset = UIEdgeInsetsMake(0, 76, 0, SPMarginHorizontal);
+    if (@available(iOS 15.0, *)) {
+        _tableView.sectionHeaderTopPadding = 0;
+    }
+    _tableView.contentInset = UIEdgeInsetsMake(0, 0, 20, 0);
     _tableView.rowHeight = 72.0;
     _tableView.dataSource = self;
     _tableView.delegate = self;
     [_tableView registerClass:SPConversationCell.class forCellReuseIdentifier:[SPConversationCell reuseId]];
     UIRefreshControl *rc = [UIRefreshControl new];
-    rc.tintColor = SPTheme.accentColor;
+    rc.tintColor = SPTheme.socialBlueColor;
     [rc addTarget:self action:@selector(pullRefresh:) forControlEvents:UIControlEventValueChanged];
     _tableView.refreshControl = rc;
     [self.view addSubview:_tableView];
@@ -277,6 +300,10 @@
         make.centerY.equalTo(backBtn);
         make.size.mas_equalTo(CGSizeMake(44, 44));
     }];
+    [_navHairline mas_makeConstraints:^(MASConstraintMaker *make) {
+        make.left.right.bottom.equalTo(navBar);
+        make.height.mas_equalTo(1.0 / UIScreen.mainScreen.scale);
+    }];
     [_tableView mas_makeConstraints:^(MASConstraintMaker *make) {
         make.top.equalTo(navBar.mas_bottom);
         make.left.right.bottom.equalTo(self.view);
@@ -286,6 +313,11 @@
         make.left.equalTo(self.view).offset(32);
         make.right.equalTo(self.view).offset(-32);
     }];
+}
+
+- (void)scrollViewDidScroll:(UIScrollView *)scrollView {
+    CGFloat offsetY = scrollView.contentOffset.y + scrollView.adjustedContentInset.top;
+    self.navHairline.alpha = MIN(MAX(offsetY / 24.0, 0.0), 1.0);
 }
 
 - (void)pullRefresh:(UIRefreshControl *)rc {
@@ -321,7 +353,7 @@
     NSMutableArray<SPBottomSheetOption *> *opts = [NSMutableArray array];
     for (SPSocialUser *f in friends) {
         [opts addObject:[SPBottomSheetOption optionWithIcon:@"bubble.left.and.bubble.right.fill"
-                                                  iconColor:SPTheme.accentColor
+                                                  iconColor:SPTheme.socialBlueColor
                                                       title:f.nickname
                                                    subtitle:[NSString stringWithFormat:@"@%@", f.username]
                                                    selected:NO
@@ -338,7 +370,7 @@
     SPBottomSheetController *sheet = [SPBottomSheetController optionsSheetWithTitle:@"发起私聊"
                                                                            subtitle:@"选择一位互关好友开始聊天"
                                                                          headerIcon:@"square.and.pencil"
-                                                                    headerIconColor:SPTheme.accentColor
+                                                                    headerIconColor:SPTheme.socialBlueColor
                                                                             options:opts];
     [sheet presentFrom:self];
 }

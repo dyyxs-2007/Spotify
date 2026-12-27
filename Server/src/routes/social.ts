@@ -2,6 +2,7 @@ import { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { query, withTransaction } from '../db/pool';
 import { requireAuth } from '../utils/auth';
+import { formatVisibleNowPlaying, TrackPayload } from '../utils/sanitize';
 import { formatUserProfile } from './auth';
 import { realtimeHub } from '../realtime/hub';
 import { apnsService } from '../services/apns';
@@ -16,11 +17,33 @@ interface SnapshotTrack {
   identifier?: string;
   id?: string;
   name?: string;
+  artistNames?: string;
+  albumName?: string;
   artists?: Array<{ name?: string; identifier?: string }>;
   album?: { name?: string; coverURL?: string; identifier?: string };
   trackCoverURL?: string;
   coverURL?: string;
   duration?: number;
+}
+
+function normalizeSnapshotTrack(t: SnapshotTrack): TrackPayload | null {
+  const id = String(t.id || t.identifier || '').trim();
+  const name = String(t.name || '').trim();
+  if (!id || !name) return null;
+  let artistNames = '';
+  if (typeof t.artistNames === 'string' && t.artistNames.trim()) {
+    artistNames = t.artistNames.trim();
+  } else if (Array.isArray(t.artists)) {
+    artistNames = t.artists
+      .map((a) => String(a?.name || '').trim())
+      .filter(Boolean)
+      .join(' / ');
+  }
+  const albumName =
+    typeof t.albumName === 'string' && t.albumName.trim() ? t.albumName.trim() : String(t.album?.name || '');
+  const coverURL = String(t.coverURL || t.trackCoverURL || t.album?.coverURL || '');
+  const duration = typeof t.duration === 'number' && Number.isFinite(t.duration) && t.duration >= 0 ? t.duration : 0;
+  return { id, name, artistNames, albumName, coverURL, duration };
 }
 
 function extractUserMusicTaste(snapshot: unknown, nowPlayingTrack: unknown): {
@@ -42,6 +65,11 @@ function extractUserMusicTaste(snapshot: unknown, nowPlayingTrack: unknown): {
     if (Array.isArray(t.artists)) {
       for (const a of t.artists) {
         const nm = String(a?.name || '').trim();
+        if (nm) artistNames.add(nm);
+      }
+    } else if (typeof t.artistNames === 'string' && t.artistNames.trim()) {
+      for (const part of t.artistNames.split(/\s*[/,、]\s*/)) {
+        const nm = part.trim();
         if (nm) artistNames.add(nm);
       }
     }
@@ -174,6 +202,28 @@ export async function registerSocialRoutes(app: FastifyInstance): Promise<void> 
     return reply.send({ code: 200, isFollowing: false, isFriend: false, message: '已取消关注' });
   });
 
+  // Remove mutual friend cleanly (clears both directions of follow WITHOUT blocking)
+  app.delete('/api/social/friends/:userId', { preHandler: requireAuth }, async (request, reply) => {
+    const uid = request.authUser!.id;
+    const targetId = String((request.params as { userId: string }).userId || '');
+    if (!/^\d+$/.test(targetId) || targetId === uid) {
+      return reply.code(400).send({ code: 400, message: '无效的用户 ID' });
+    }
+    await query(
+      `DELETE FROM follows
+       WHERE (follower_id = $1 AND followee_id = $2) OR (follower_id = $2 AND followee_id = $1)`,
+      [uid, targetId],
+    );
+    realtimeHub.sendToUser(targetId, 'social.unfollow', { followerId: uid, removedFriend: true });
+    return reply.send({
+      code: 200,
+      isFollowing: false,
+      isFollowedBy: false,
+      isFriend: false,
+      message: '已删除好友',
+    });
+  });
+
   // Mutual-follow Friends list
   app.get('/api/social/friends', { preHandler: requireAuth }, async (request, reply) => {
     const uid = request.authUser!.id;
@@ -279,6 +329,9 @@ export async function registerSocialRoutes(app: FastifyInstance): Promise<void> 
   app.delete('/api/social/block/:userId', { preHandler: requireAuth }, async (request, reply) => {
     const uid = request.authUser!.id;
     const targetId = String((request.params as { userId: string }).userId || '');
+    if (!/^\d+$/.test(targetId)) {
+      return reply.code(400).send({ code: 400, message: '无效的用户 ID' });
+    }
     await query(`DELETE FROM blocks WHERE blocker_id = $1 AND blocked_id = $2`, [uid, targetId]);
     return reply.send({ code: 200, message: '已取消拉黑' });
   });
@@ -333,13 +386,27 @@ export async function registerSocialRoutes(app: FastifyInstance): Promise<void> 
     if (!/^\d+$/.test(targetId) || targetId === uid) {
       return reply.code(400).send({ code: 400, message: '无效的用户 ID' });
     }
+    if (await isBlockedBetween(uid, targetId)) {
+      return reply.code(403).send({ code: 403, message: '无法查看该用户数据' });
+    }
     const rows = await query<{
       id: string;
       nickname: string;
       library_snapshot: unknown;
-      np_track: unknown;
+      np_track: TrackPayload | null;
+      np_is_playing: boolean | null;
+      np_position_ms: number | null;
+      np_visibility: string | null;
+      np_incognito: boolean | null;
+      np_updated_at: Date | null;
+      is_following: boolean;
+      is_followed_by: boolean;
     }>(
-      `SELECT u.id::text AS id, u.nickname, u.library_snapshot, np.track AS np_track
+      `SELECT u.id::text AS id, u.nickname, u.library_snapshot,
+              np.track AS np_track, np.is_playing AS np_is_playing, np.position_ms AS np_position_ms,
+              np.visibility AS np_visibility, np.incognito AS np_incognito, np.updated_at AS np_updated_at,
+              EXISTS(SELECT 1 FROM follows f WHERE f.follower_id = $1 AND f.followee_id = u.id) AS is_following,
+              EXISTS(SELECT 1 FROM follows f WHERE f.follower_id = u.id AND f.followee_id = $1) AS is_followed_by
        FROM users u
        LEFT JOIN now_playing np ON np.user_id = u.id
        WHERE u.id = $1 OR u.id = $2`,
@@ -351,8 +418,12 @@ export async function registerSocialRoutes(app: FastifyInstance): Promise<void> 
       return reply.code(404).send({ code: 404, message: '用户不存在' });
     }
 
+    const peerRel =
+      peerRow.is_following && peerRow.is_followed_by ? 'friend' : peerRow.is_following ? 'follower' : 'other';
+    const visiblePeerNP = formatVisibleNowPlaying(peerRow, peerRel);
+
     const meTaste = extractUserMusicTaste(meRow.library_snapshot, meRow.np_track);
-    const peerTaste = extractUserMusicTaste(peerRow.library_snapshot, peerRow.np_track);
+    const peerTaste = extractUserMusicTaste(peerRow.library_snapshot, visiblePeerNP ? visiblePeerNP.track : null);
 
     const commonArtists: string[] = [];
     for (const a of meTaste.artistNames) {
@@ -404,13 +475,27 @@ export async function registerSocialRoutes(app: FastifyInstance): Promise<void> 
     if (!/^\d+$/.test(targetId) || targetId === uid) {
       return reply.code(400).send({ code: 400, message: '无效的用户 ID' });
     }
+    if (await isBlockedBetween(uid, targetId)) {
+      return reply.code(403).send({ code: 403, message: '无法查看该用户数据' });
+    }
     const rows = await query<{
       id: string;
       nickname: string;
       library_snapshot: unknown;
-      np_track: unknown;
+      np_track: TrackPayload | null;
+      np_is_playing: boolean | null;
+      np_position_ms: number | null;
+      np_visibility: string | null;
+      np_incognito: boolean | null;
+      np_updated_at: Date | null;
+      is_following: boolean;
+      is_followed_by: boolean;
     }>(
-      `SELECT u.id::text AS id, u.nickname, u.library_snapshot, np.track AS np_track
+      `SELECT u.id::text AS id, u.nickname, u.library_snapshot,
+              np.track AS np_track, np.is_playing AS np_is_playing, np.position_ms AS np_position_ms,
+              np.visibility AS np_visibility, np.incognito AS np_incognito, np.updated_at AS np_updated_at,
+              EXISTS(SELECT 1 FROM follows f WHERE f.follower_id = $1 AND f.followee_id = u.id) AS is_following,
+              EXISTS(SELECT 1 FROM follows f WHERE f.follower_id = u.id AND f.followee_id = $1) AS is_followed_by
        FROM users u
        LEFT JOIN now_playing np ON np.user_id = u.id
        WHERE u.id = $1 OR u.id = $2`,
@@ -422,8 +507,12 @@ export async function registerSocialRoutes(app: FastifyInstance): Promise<void> 
       return reply.code(404).send({ code: 404, message: '用户不存在' });
     }
 
+    const peerRel =
+      peerRow.is_following && peerRow.is_followed_by ? 'friend' : peerRow.is_following ? 'follower' : 'other';
+    const visiblePeerNP = formatVisibleNowPlaying(peerRow, peerRel);
+
     const meTaste = extractUserMusicTaste(meRow.library_snapshot, meRow.np_track);
-    const peerTaste = extractUserMusicTaste(peerRow.library_snapshot, peerRow.np_track);
+    const peerTaste = extractUserMusicTaste(peerRow.library_snapshot, visiblePeerNP ? visiblePeerNP.track : null);
 
     const dayKey = new Date().toISOString().slice(0, 10);
     const pairKey = BigInt(uid) < BigInt(targetId) ? `${uid}:${targetId}` : `${targetId}:${uid}`;
@@ -437,15 +526,15 @@ export async function registerSocialRoutes(app: FastifyInstance): Promise<void> 
     const aList = sortByDay(meTaste.tracks);
     const bList = sortByDay(peerTaste.tracks);
     const seen = new Set<string>();
-    const merged: SnapshotTrack[] = [];
+    const merged: TrackPayload[] = [];
     const maxLen = Math.max(aList.length, bList.length);
     for (let i = 0; i < maxLen && merged.length < 30; i++) {
       for (const item of [aList[i], bList[i]]) {
         if (!item) continue;
-        const tid = String(item.identifier || item.id || '');
-        if (!tid || seen.has(tid)) continue;
-        seen.add(tid);
-        merged.push(item);
+        const normalized = normalizeSnapshotTrack(item);
+        if (!normalized || seen.has(normalized.id)) continue;
+        seen.add(normalized.id);
+        merged.push(normalized);
       }
     }
 

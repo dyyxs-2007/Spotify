@@ -14,8 +14,11 @@
 #import "SPSocialManager.h"
 #import "SPRootViewController.h"
 #import "SPConversationsViewController.h"
+#import "SPChatViewController.h"
 #import "SPRoomsLobbyViewController.h"
+#import "SPListenRoomViewController.h"
 #import "SPFriendsHubViewController.h"
+#import "SPUserProfileViewController.h"
 #import "SceneDelegate.h"
 #import <UserNotifications/UserNotifications.h>
 
@@ -85,17 +88,42 @@ didReceiveNotificationResponse:(UNNotificationResponse *)response
          withCompletionHandler:(void (^)(void))completionHandler {
     NSDictionary *info = response.notification.request.content.userInfo;
     NSString *type = [info[@"type"] isKindOfClass:NSString.class] ? info[@"type"] : nil;
+    NSString *convId = [info[@"conversationId"] isKindOfClass:NSString.class] ? info[@"conversationId"] : nil;
+    NSString *userId = [info[@"userId"] isKindOfClass:NSString.class] ? info[@"userId"] : nil;
     dispatch_async(dispatch_get_main_queue(), ^{
+        if (![SPSocialManager shared].isCloudSessionActive) return;
         UIViewController *root = [SceneDelegate shared].window.rootViewController;
-        if ([root isKindOfClass:SPRootViewController.class]) {
-            SPRootViewController *spRoot = (SPRootViewController *)root;
+        if (![root isKindOfClass:SPRootViewController.class]) return;
+        SPRootViewController *spRoot = (SPRootViewController *)root;
+        void (^route)(void) = ^{
             if ([type isEqualToString:@"dm"]) {
+                if (convId.length > 0) {
+                    for (SPSocialConversation *c in [SPSocialManager shared].conversations) {
+                        if ([c.conversationId isEqualToString:convId]) {
+                            [spRoot pushOnCurrentTab:[[SPChatViewController alloc] initWithConversation:c]];
+                            return;
+                        }
+                    }
+                }
                 [spRoot pushOnCurrentTab:[SPConversationsViewController new]];
             } else if ([type isEqualToString:@"room"]) {
-                [spRoot pushOnCurrentTab:[SPRoomsLobbyViewController new]];
+                if ([SPSocialManager shared].activeRoom) {
+                    [spRoot pushOnCurrentTab:[SPListenRoomViewController new]];
+                } else {
+                    [spRoot pushOnCurrentTab:[SPRoomsLobbyViewController new]];
+                }
             } else if ([type isEqualToString:@"profile"]) {
-                [spRoot pushOnCurrentTab:[SPFriendsHubViewController new]];
+                if (userId.length > 0) {
+                    [spRoot pushOnCurrentTab:[[SPUserProfileViewController alloc] initWithUserId:userId]];
+                } else {
+                    [spRoot pushOnCurrentTab:[SPFriendsHubViewController new]];
+                }
             }
+        };
+        if (spRoot.presentedViewController) {
+            [spRoot dismissViewControllerAnimated:NO completion:route];
+        } else {
+            route();
         }
     });
     completionHandler();

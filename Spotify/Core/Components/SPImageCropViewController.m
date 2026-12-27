@@ -50,7 +50,7 @@
 - (void)viewDidLoad {
     [super viewDidLoad];
     self.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
-    self.view.backgroundColor = [UIColor sp_colorWithHex:0x09090B];
+    self.view.backgroundColor = SPTheme.surfaceVoidDarkColor;
 
     _scrollView = [UIScrollView new];
     _scrollView.backgroundColor = UIColor.clearColor;
@@ -99,7 +99,7 @@
     [self.view addSubview:hintLabel];
 
     UIView *bottomBar = [UIView new];
-    bottomBar.backgroundColor = [UIColor colorWithRed:0.07 green:0.07 blue:0.09 alpha:0.92];
+    bottomBar.backgroundColor = [SPTheme.surfaceDarkColor colorWithAlphaComponent:0.92];
     [self.view addSubview:bottomBar];
 
     UIView *barHairline = [UIView new];
@@ -118,7 +118,7 @@
     confirmBtn.layer.cornerRadius = 18.0;
     confirmBtn.layer.cornerCurve = kCACornerCurveContinuous;
     [confirmBtn setTitle:@"使用照片" forState:UIControlStateNormal];
-    [confirmBtn setTitleColor:[UIColor sp_colorWithHex:0x0B0B0C] forState:UIControlStateNormal];
+    [confirmBtn setTitleColor:SPTheme.onLightSurfaceColor forState:UIControlStateNormal];
     confirmBtn.titleLabel.font = [SPTheme fontOfSize:15 weight:UIFontWeightBold];
     [confirmBtn addTarget:self action:@selector(confirmTapped) forControlEvents:UIControlEventTouchUpInside];
     [bottomBar addSubview:confirmBtn];
@@ -228,7 +228,7 @@
     fmt.opaque = YES;
     UIGraphicsImageRenderer *renderer = [[UIGraphicsImageRenderer alloc] initWithSize:outSize format:fmt];
     UIImage *cropped = [renderer imageWithActions:^(UIGraphicsImageRendererContext *ctx) {
-        [[UIColor sp_colorWithHex:0x121214] setFill];
+        [SPTheme.surfaceDarkColor setFill];
         UIRectFill(CGRectMake(0, 0, outSize.width, outSize.height));
         CGRect drawRect = CGRectMake(-cropInImageView.origin.x * scale,
                                      -cropInImageView.origin.y * scale,

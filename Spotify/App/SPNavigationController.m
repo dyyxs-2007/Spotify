@@ -33,6 +33,18 @@
     if (self.onVisibleViewControllerChanged) {
         self.onVisibleViewControllerChanged(viewController, animated);
     }
+    id<UIViewControllerTransitionCoordinator> tc = navigationController.transitionCoordinator;
+    if (tc && tc.initiallyInteractive) {
+        __weak typeof(self) weakSelf = self;
+        [tc notifyWhenInteractionChangesUsingBlock:^(id<UIViewControllerTransitionCoordinatorContext> ctx) {
+            if (ctx.isCancelled) {
+                UIViewController *fromVC = [ctx viewControllerForKey:UITransitionContextFromViewControllerKey];
+                if (fromVC && weakSelf.onVisibleViewControllerChanged) {
+                    weakSelf.onVisibleViewControllerChanged(fromVC, NO);
+                }
+            }
+        }];
+    }
 }
 
 - (void)navigationController:(UINavigationController *)navigationController

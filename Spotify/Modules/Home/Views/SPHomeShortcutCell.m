@@ -20,7 +20,7 @@
         self.contentView.layer.cornerRadius = 6;
         self.contentView.layer.cornerCurve = kCACornerCurveContinuous;
         self.contentView.layer.borderWidth = 1.0 / UIScreen.mainScreen.scale;
-        self.contentView.layer.borderColor = [SPTheme.separatorColor resolvedColorWithTraitCollection:self.traitCollection].CGColor;
+        self.contentView.layer.borderColor = [SPTheme.separatorColor resolvedColorWithTraitCollection:[SPTheme resolvedTraitCollectionForView:self]].CGColor;
         self.contentView.clipsToBounds = YES;
 
         _coverView = [UIImageView new];
@@ -52,7 +52,7 @@
 - (void)traitCollectionDidChange:(UITraitCollection *)previousTraitCollection {
     [super traitCollectionDidChange:previousTraitCollection];
     if ([self.traitCollection hasDifferentColorAppearanceComparedToTraitCollection:previousTraitCollection]) {
-        self.contentView.layer.borderColor = [SPTheme.separatorColor resolvedColorWithTraitCollection:self.traitCollection].CGColor;
+        self.contentView.layer.borderColor = [SPTheme.separatorColor resolvedColorWithTraitCollection:[SPTheme resolvedTraitCollectionForView:self]].CGColor;
     }
 }
 

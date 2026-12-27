@@ -111,6 +111,15 @@ NS_ASSUME_NONNULL_BEGIN
 + (nullable instancetype)fromDictionary:(nullable NSDictionary *)dict;
 @end
 
+@interface SPSocialRoomHistoryItem : NSObject
+@property (nonatomic, copy) NSString *itemId;
+@property (nonatomic, strong) SPTrack *track;
+@property (nonatomic, copy) NSString *playedBy;
+@property (nonatomic, copy) NSString *playedByNickname;
+@property (nonatomic, copy, nullable) NSString *playedAt;
++ (nullable instancetype)fromDictionary:(nullable NSDictionary *)dict;
+@end
+
 @interface SPSocialRoom : NSObject
 @property (nonatomic, copy) NSString *roomId;
 @property (nonatomic, copy) NSString *hostId;
@@ -129,6 +138,7 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, assign) int64_t serverTimeMs;
 @property (nonatomic, copy) NSArray<SPSocialRoomMember *> *members;
 @property (nonatomic, copy) NSArray<SPSocialRoomQueueItem *> *queue;
+@property (nonatomic, copy) NSArray<SPSocialRoomHistoryItem *> *history;
 + (nullable instancetype)fromDictionary:(nullable NSDictionary *)dict;
 @end
 

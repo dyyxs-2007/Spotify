@@ -134,13 +134,23 @@ static NSString * const SPGuestModeEnteredDefaultsKey = @"sp_guest_mode_entered_
     }
     if (!nav) return;
 
+    void (^performPush)(UIViewController *) = ^(UIViewController *targetVC) {
+        if (root.presentedViewController) {
+            [root dismissViewControllerAnimated:NO completion:^{
+                [nav pushViewController:targetVC animated:YES];
+            }];
+        } else {
+            [nav pushViewController:targetVC animated:YES];
+        }
+    };
+
     if (roomCode.length > 0) {
         [[SPSocialManager shared] joinRoomWithId:nil inviteCode:roomCode.uppercaseString completion:^(SPSocialRoom *room, NSError *error) {
             if (error || !room) {
                 [SPToast showMessage:error.localizedDescription ?: @"加入邀请房间失败"];
                 return;
             }
-            [nav pushViewController:[SPListenRoomViewController new] animated:YES];
+            performPush([SPListenRoomViewController new]);
         }];
     } else if (username.length > 0) {
         [[SPSocialAPIClient shared] searchUsersWithQuery:username completion:^(NSArray<SPSocialUser *> *users, NSError *error) {
@@ -154,7 +164,7 @@ static NSString * const SPGuestModeEnteredDefaultsKey = @"sp_guest_mode_entered_
                 return;
             }
             SPUserProfileViewController *vc = [[SPUserProfileViewController alloc] initWithUser:match];
-            [nav pushViewController:vc animated:YES];
+            performPush(vc);
         }];
     }
 }

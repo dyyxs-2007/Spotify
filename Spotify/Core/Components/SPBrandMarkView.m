@@ -13,7 +13,7 @@
 @implementation SPBrandMarkView
 
 - (instancetype)initWithFrame:(CGRect)frame {
-    return [self initWithCircleColor:SPTheme.brandGreenColor waveColor:[UIColor sp_colorWithHex:0x0B0B0C]];
+    return [self initWithCircleColor:SPTheme.brandGreenColor waveColor:SPTheme.onLightSurfaceColor];
 }
 
 - (instancetype)initWithCircleColor:(UIColor *)circleColor waveColor:(UIColor *)waveColor {
@@ -39,6 +39,11 @@
         _waveLayers = [waves copy];
     }
     return self;
+}
+
+- (void)didMoveToWindow {
+    [super didMoveToWindow];
+    if (self.window) [self updateLayerColors];
 }
 
 - (void)setCircleColor:(UIColor *)circleColor {

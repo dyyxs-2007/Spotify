@@ -7,6 +7,7 @@
 #import "SPMediaCells.h"
 #import "SPUserAvatarButton.h"
 #import "SPScaleButton.h"
+#import "SPBottomSheetController.h"
 #import "SPDetailViewController.h"
 #import "SPMusicRepository.h"
 #import "SPLibraryStore.h"
@@ -62,7 +63,7 @@
         _actionButton.layer.cornerRadius = 15;
         _actionButton.layer.cornerCurve = kCACornerCurveContinuous;
         _actionButton.layer.borderWidth = 1.0 / UIScreen.mainScreen.scale;
-        _actionButton.layer.borderColor = [SPTheme.separatorColor resolvedColorWithTraitCollection:self.traitCollection].CGColor;
+        _actionButton.layer.borderColor = [SPTheme.separatorColor resolvedColorWithTraitCollection:[SPTheme resolvedTraitCollectionForView:self]].CGColor;
         [_actionButton addTarget:self action:@selector(actionTapped) forControlEvents:UIControlEventTouchUpInside];
         [self addSubview:_actionButton];
 
@@ -102,7 +103,7 @@
 - (void)traitCollectionDidChange:(UITraitCollection *)previousTraitCollection {
     [super traitCollectionDidChange:previousTraitCollection];
     if ([self.traitCollection hasDifferentColorAppearanceComparedToTraitCollection:previousTraitCollection]) {
-        self.actionButton.layer.borderColor = [SPTheme.separatorColor resolvedColorWithTraitCollection:self.traitCollection].CGColor;
+        self.actionButton.layer.borderColor = [SPTheme.separatorColor resolvedColorWithTraitCollection:[SPTheme resolvedTraitCollectionForView:self]].CGColor;
     }
 }
 
@@ -123,6 +124,7 @@
 @property (nonatomic, assign) BOOL isGridMode;
 @property (nonatomic, strong) UICollectionView *collectionView;
 @property (nonatomic, strong) UIRefreshControl *refreshControl;
+@property (nonatomic, strong) UILabel *emptyFilterLabel;
 @property (nonatomic, copy) NSArray<id<SPMediaItem>> *remoteItems;
 @property (nonatomic, copy) NSArray<id<SPMediaItem>> *personalItems;
 @property (nonatomic, copy) NSArray<id<SPMediaItem>> *recommendedItems;
@@ -255,6 +257,14 @@
     [_refreshControl addTarget:self action:@selector(loadData) forControlEvents:UIControlEventValueChanged];
     _collectionView.refreshControl = _refreshControl;
 
+    _emptyFilterLabel = [UILabel new];
+    _emptyFilterLabel.font = [SPTheme fontOfSize:14 weight:UIFontWeightMedium];
+    _emptyFilterLabel.textColor = SPTheme.textSecondaryColor;
+    _emptyFilterLabel.textAlignment = NSTextAlignmentCenter;
+    _emptyFilterLabel.numberOfLines = 0;
+    _emptyFilterLabel.hidden = YES;
+    [self.view addSubview:_emptyFilterLabel];
+
     [_topBar mas_makeConstraints:^(MASConstraintMaker *make) {
         make.top.equalTo(self.view.mas_safeAreaLayoutGuideTop);
         make.left.right.equalTo(self.view);
@@ -290,6 +300,11 @@
     [_collectionView mas_makeConstraints:^(MASConstraintMaker *make) {
         make.top.equalTo(self.topBar.mas_bottom);
         make.left.right.bottom.equalTo(self.view);
+    }];
+    [_emptyFilterLabel mas_makeConstraints:^(MASConstraintMaker *make) {
+        make.center.equalTo(self.collectionView);
+        make.left.equalTo(self.view).offset(36);
+        make.right.equalTo(self.view).offset(-36);
     }];
 }
 
@@ -357,6 +372,18 @@
 
     self.personalItems = [self itemsMatchingCurrentFilter:rawPersonal];
     self.recommendedItems = [self itemsMatchingCurrentFilter:rawRecommended];
+    BOOL allEmpty = (self.personalItems.count == 0 && self.recommendedItems.count == 0);
+    self.emptyFilterLabel.hidden = !allEmpty;
+    if (allEmpty) {
+        NSArray<NSString *> *hints = @[
+            @"音乐库空空如也\n点右上角 + 创建你的第一个歌单",
+            @"暂无歌单内容\n点右上角 + 创建属于你的个人歌单",
+            @"暂无收藏的专辑\n去首页或搜索页逛逛，收藏喜欢的专辑吧",
+            @"暂未关注任何艺人\n去搜索页发现并关注你喜欢的歌手吧",
+        ];
+        NSInteger idx = MAX(0, MIN(self.selectedFilterIndex, (NSInteger)hints.count - 1));
+        self.emptyFilterLabel.text = hints[idx];
+    }
     [self.collectionView reloadData];
 }
 
@@ -414,18 +441,18 @@
     if (![[SPLibraryStore shared] isUserCreatedPlaylistId:item.identifier]) return;
 
     [SPHaptics medium];
-    UIAlertController *sheet = [UIAlertController alertControllerWithTitle:item.title
-                                                                   message:@"管理个人歌单"
-                                                            preferredStyle:UIAlertControllerStyleActionSheet];
-    sheet.overrideUserInterfaceStyle = SPTheme.interfaceStyle;
-    sheet.view.tintColor = SPTheme.accentColor;
-    [sheet addAction:[UIAlertAction actionWithTitle:@"删除此歌单" style:UIAlertActionStyleDestructive handler:^(UIAlertAction *action) {
+    SPBottomSheetController *sheet = [SPBottomSheetController confirmSheetWithTitle:[NSString stringWithFormat:@"删除歌单「%@」？", item.title ?: @"自建歌单"]
+                                                                           subtitle:@"删除后该个人歌单及曲目列表将被移除，无法撤销"
+                                                                         headerIcon:@"trash"
+                                                                    headerIconColor:SPTheme.dangerColor
+                                                                      highlightCode:nil
+                                                                       primaryTitle:@"删除此歌单"
+                                                                        destructive:YES
+                                                                             action:^{
         [[SPLibraryStore shared] deletePlaylistWithId:item.identifier];
         [SPToast showMessage:@"已删除歌单"];
-    }]];
-    [sheet addAction:[UIAlertAction actionWithTitle:@"取消" style:UIAlertActionStyleCancel handler:nil]];
-    [SPTheme configurePopoverForViewController:sheet sourceView:nil presentingVC:self];
-    [self presentViewController:sheet animated:YES completion:nil];
+    }];
+    [sheet presentFrom:self];
 }
 
 #pragma mark - UICollectionViewDataSource / DelegateFlowLayout

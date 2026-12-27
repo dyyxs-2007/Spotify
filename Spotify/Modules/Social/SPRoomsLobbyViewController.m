@@ -100,17 +100,26 @@ static UIColor *SPLobbyInversePrimaryColor(void) {
     return self;
 }
 
-- (void)configureWithRoom:(SPSocialRoom *)room {
+- (void)traitCollectionDidChange:(UITraitCollection *)previousTraitCollection {
+    [super traitCollectionDidChange:previousTraitCollection];
+    if ([self.traitCollection hasDifferentColorAppearanceComparedToTraitCollection:previousTraitCollection]) {
+        [self refreshCardBorders];
+    }
+}
+
+- (void)refreshCardBorders {
     UITraitCollection *tc = [SPTheme resolvedTraitCollectionForView:self];
     BOOL isLight = (tc.userInterfaceStyle == UIUserInterfaceStyleLight);
-    self.card.backgroundColor = isLight
-        ? [UIColor colorWithWhite:1.0 alpha:0.94]
-        : [UIColor colorWithRed:0.105 green:0.112 blue:0.135 alpha:0.92];
+    self.card.backgroundColor = SPTheme.roomCardSurfaceColor;
     self.card.layer.borderWidth = 1.0 / UIScreen.mainScreen.scale;
     self.card.layer.borderColor = isLight
         ? [SPTheme.separatorColor resolvedColorWithTraitCollection:tc].CGColor
         : [UIColor colorWithWhite:1.0 alpha:0.08].CGColor;
     self.badgeLabel.layer.borderColor = [[SPTheme.socialBlueColor resolvedColorWithTraitCollection:tc] colorWithAlphaComponent:0.32].CGColor;
+}
+
+- (void)configureWithRoom:(SPSocialRoom *)room {
+    [self refreshCardBorders];
     self.nameLabel.text = room.name;
     if (room.currentTrack) {
         [self.coverView sp_setImageWithURLString:room.currentTrack.coverURL placeholderColor:SPTheme.highlightColor];
@@ -214,7 +223,7 @@ static UIColor *SPLobbyInversePrimaryColor(void) {
 
     // 主行动按钮：沿用启动页/Spotify 标志性高对比中性胶囊（深色纯白 / 浅色曜石黑），告别刺眼绿条
     SPScaleButton *createBtn = [SPScaleButton buttonWithType:UIButtonTypeCustom];
-    createBtn.backgroundColor = SPTheme.textPrimaryColor;
+    createBtn.backgroundColor = SPTheme.selectedChipBackgroundColor;
     createBtn.layer.cornerRadius = 24.0;
     createBtn.layer.cornerCurve = kCACornerCurveContinuous;
     createBtn.layer.shadowColor = UIColor.blackColor.CGColor;
@@ -291,6 +300,7 @@ static UIColor *SPLobbyInversePrimaryColor(void) {
     _activeBanner.layer.cornerRadius = SPRadiusMD;
     _activeBanner.layer.cornerCurve = kCACornerCurveContinuous;
     _activeBanner.layer.borderWidth = 1.0 / UIScreen.mainScreen.scale;
+    _activeBanner.clipsToBounds = YES;
     _activeBanner.hidden = YES;
     [_activeBanner addGestureRecognizer:[[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(returnToActiveRoom)]];
     [self.view addSubview:_activeBanner];
@@ -300,12 +310,19 @@ static UIColor *SPLobbyInversePrimaryColor(void) {
     _activeBannerLabel.textColor = SPTheme.socialBlueColor;
     [_activeBanner addSubview:_activeBannerLabel];
     [_activeBannerLabel mas_makeConstraints:^(MASConstraintMaker *make) {
-        make.edges.equalTo(self.activeBanner).insets(UIEdgeInsetsMake(12, 14, 12, 14));
+        make.left.equalTo(self.activeBanner).offset(14);
+        make.right.equalTo(self.activeBanner).offset(-14);
+        make.top.equalTo(self.activeBanner).offset(12).priorityMedium();
+        make.bottom.equalTo(self.activeBanner).offset(-12).priorityMedium();
     }];
 
     _tableView = [[UITableView alloc] initWithFrame:CGRectZero style:UITableViewStylePlain];
     _tableView.backgroundColor = UIColor.clearColor;
     _tableView.separatorStyle = UITableViewCellSeparatorStyleNone;
+    if (@available(iOS 15.0, *)) {
+        _tableView.sectionHeaderTopPadding = 0;
+    }
+    _tableView.contentInset = UIEdgeInsetsMake(0, 0, 20, 0);
     _tableView.rowHeight = 86.0;
     _tableView.keyboardDismissMode = UIScrollViewKeyboardDismissModeOnDrag;
     _tableView.dataSource = self;
@@ -398,9 +415,7 @@ static UIColor *SPLobbyInversePrimaryColor(void) {
     self.decorRingInner.layer.borderColor = ringInnerCol.CGColor;
 
     self.createBtn.layer.shadowOpacity = isLight ? 0.14f : 0.28f;
-    self.inviteBar.backgroundColor = isLight
-        ? [UIColor colorWithWhite:1.0 alpha:0.92]
-        : [UIColor colorWithRed:0.105 green:0.112 blue:0.135 alpha:0.88];
+    self.inviteBar.backgroundColor = SPTheme.roomCardSurfaceColor;
     BOOL focused = self.inviteField.isFirstResponder;
     self.inviteBar.layer.borderWidth = focused ? 1.5 : (1.0 / UIScreen.mainScreen.scale);
     self.inviteBar.layer.borderColor = focused

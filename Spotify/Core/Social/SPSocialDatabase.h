@@ -29,6 +29,7 @@ NS_ASSUME_NONNULL_BEGIN
 - (NSArray<SPSocialConversation *> *)loadConversations;
 
 - (void)saveMessages:(NSArray<SPSocialMessage *> *)messages forConversationId:(NSString *)conversationId;
+- (void)markMessageRecalledWithId:(NSString *)messageId inConversationId:(NSString *)conversationId;
 - (NSArray<SPSocialMessage *> *)loadMessagesForConversationId:(NSString *)conversationId limit:(NSInteger)limit;
 - (nullable NSString *)latestMessageIdForConversationId:(NSString *)conversationId;
 

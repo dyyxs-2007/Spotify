@@ -6,6 +6,7 @@
 #import "SPMoodRoamViewController.h"
 #import "SPGradientView.h"
 #import "SPScaleButton.h"
+#import "SPBottomSheetController.h"
 #import "SPMediaCells.h"
 #import "SPAuthService.h"
 #import "SPMusicRepository.h"
@@ -435,6 +436,9 @@ static const CGFloat SPDialPixelsPerMHz = 36.0;
     _tableView.backgroundColor = UIColor.clearColor;
     _tableView.separatorStyle = UITableViewCellSeparatorStyleNone;
     _tableView.showsVerticalScrollIndicator = NO;
+    if (@available(iOS 15.0, *)) {
+        _tableView.sectionHeaderTopPadding = 0;
+    }
     _tableView.contentInset = UIEdgeInsetsMake(8, 0, 28, 0);
     _tableView.dataSource = self;
     _tableView.delegate = self;
@@ -1013,32 +1017,42 @@ static const CGFloat SPDialPixelsPerMHz = 36.0;
 }
 
 - (void)presentActionSheetForTrack:(SPTrack *)track atIndex:(NSInteger)index {
-    UIAlertController *sheet = [UIAlertController alertControllerWithTitle:track.name
-                                                                   message:[track artistNames]
-                                                            preferredStyle:UIAlertControllerStyleActionSheet];
-    sheet.overrideUserInterfaceStyle = SPTheme.interfaceStyle;
-    sheet.view.tintColor = SPTheme.accentColor;
-
     SPLibraryStore *store = [SPLibraryStore shared];
     BOOL isLiked = [store isTrackLiked:track.identifier];
     __weak typeof(self) weakSelf = self;
-    [sheet addAction:[UIAlertAction actionWithTitle:(isLiked ? @"取消喜欢" : @"喜欢这首歌")
-                                              style:UIAlertActionStyleDefault
-                                            handler:^(UIAlertAction *action) {
+    SPBottomSheetOption *likeOpt = [SPBottomSheetOption optionWithIcon:(isLiked ? @"heart.fill" : @"heart")
+                                                             iconColor:SPTheme.accentColor
+                                                                 title:(isLiked ? @"取消喜欢" : @"喜欢这首歌")
+                                                              subtitle:nil
+                                                              selected:NO
+                                                                action:^{
         BOOL likedNow = [store toggleLikeTrack:track];
         [SPHaptics medium];
         [SPToast showMessage:likedNow ? @"已添加到「已点赞的歌曲」" : @"已取消点赞"];
-    }]];
-    [sheet addAction:[UIAlertAction actionWithTitle:@"添加到歌单..." style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
+    }];
+    SPBottomSheetOption *addOpt = [SPBottomSheetOption optionWithIcon:@"text.badge.plus"
+                                                            iconColor:SPTheme.textPrimaryColor
+                                                                title:@"添加到歌单"
+                                                             subtitle:nil
+                                                             selected:NO
+                                                               action:^{
         [SPLibraryActionSheet presentAddTrack:track toPlaylistFrom:weakSelf];
-    }]];
-    [sheet addAction:[UIAlertAction actionWithTitle:@"下一首播放" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
+    }];
+    SPBottomSheetOption *nextOpt = [SPBottomSheetOption optionWithIcon:@"text.insert"
+                                                             iconColor:SPTheme.textPrimaryColor
+                                                                 title:@"下一首播放"
+                                                              subtitle:nil
+                                                              selected:NO
+                                                                action:^{
         [[SPPlayerService shared] insertNextTrack:track];
         [SPToast showMessage:@"已添加到下一首播放"];
-    }]];
-    [sheet addAction:[UIAlertAction actionWithTitle:@"取消" style:UIAlertActionStyleCancel handler:nil]];
-    [SPTheme configurePopoverForViewController:sheet sourceView:nil presentingVC:self];
-    [self presentViewController:sheet animated:YES completion:nil];
+    }];
+    SPBottomSheetController *sheet = [SPBottomSheetController optionsSheetWithTitle:track.name ?: @"歌曲操作"
+                                                                           subtitle:[track artistNames]
+                                                                         headerIcon:@"music.note"
+                                                                    headerIconColor:SPTheme.accentColor
+                                                                            options:@[likeOpt, addOpt, nextOpt]];
+    [sheet presentFrom:self];
 }
 
 - (void)tableView:(UITableView *)tableView didSelectRowAtIndexPath:(NSIndexPath *)indexPath {

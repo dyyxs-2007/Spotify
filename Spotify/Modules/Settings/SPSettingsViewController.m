@@ -122,7 +122,6 @@ typedef NS_ENUM(NSInteger, SPSettingsAccessoryType) {
         [self.contentView addSubview:textStack];
 
         _toggleSwitch = [SPToggleSwitch new];
-        _toggleSwitch.onTintColor = SPTheme.accentColor;
         [_toggleSwitch addTarget:self action:@selector(switchValueChanged:) forControlEvents:UIControlEventValueChanged];
         [_toggleSwitch setContentHuggingPriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisHorizontal];
         [_toggleSwitch setContentCompressionResistancePriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisHorizontal];
@@ -968,7 +967,7 @@ typedef NS_ENUM(NSInteger, SPSettingsSheetMode) {
     _tableView = [[UITableView alloc] initWithFrame:CGRectZero style:UITableViewStyleInsetGrouped];
     _tableView.backgroundColor = SPTheme.backgroundColor;
     _tableView.separatorColor = SPTheme.separatorColor;
-    _tableView.separatorInset = UIEdgeInsetsMake(0, 64, 0, 16);
+    _tableView.separatorInset = UIEdgeInsetsMake(0, 54, 0, 16);
     _tableView.rowHeight = UITableViewAutomaticDimension;
     _tableView.estimatedRowHeight = 66;
     _tableView.contentInset = UIEdgeInsetsMake(8, 0, 16, 0);
@@ -1279,7 +1278,7 @@ typedef NS_ENUM(NSInteger, SPSettingsSheetMode) {
 
     SPSettingsSheetOption *mockOption = [SPSettingsSheetOption
         optionWithIcon:@"music.note.list"
-             iconColor:SPTheme.socialVioletColor
+             iconColor:SPTheme.socialBlueColor
                  title:@"本地 Mock 数据"
               subtitle:@"内置离线示例歌单与音频，无网络时可用"
               selected:!isNetease
@@ -1411,7 +1410,7 @@ typedef NS_ENUM(NSInteger, SPSettingsSheetMode) {
         optionsSheetWithTitle:@"切换认证通道"
                      subtitle:@"点击右侧编辑图标可修改自建云端社交后端地址（如 Sealos 域名）"
                    headerIcon:@"key.fill"
-              headerIconColor:SPTheme.socialVioletColor
+              headerIconColor:SPTheme.socialBlueColor
                       options:@[cloudOption, localOption, neteaseAuthOption]];
     [self presentSheet:sheet];
 }
@@ -1448,7 +1447,7 @@ typedef NS_ENUM(NSInteger, SPSettingsSheetMode) {
     NSMutableArray<SPBottomSheetOption *> *opts = [NSMutableArray array];
     for (NSString *q in presets) {
         [opts addObject:[SPBottomSheetOption optionWithIcon:@"shield.lefthalf.filled"
-                                                  iconColor:SPTheme.socialVioletColor
+                                                  iconColor:SPTheme.socialBlueColor
                                                       title:q
                                                    subtitle:nil
                                                    selected:[currentQ isEqualToString:q]
@@ -1459,7 +1458,7 @@ typedef NS_ENUM(NSInteger, SPSettingsSheetMode) {
     SPBottomSheetController *picker = [SPBottomSheetController optionsSheetWithTitle:@"设置密保问题"
                                                                             subtitle:@"选择一个你最容易记住的问题，忘记密码时无需恢复码即可重置"
                                                                           headerIcon:@"shield.lefthalf.filled"
-                                                                     headerIconColor:SPTheme.socialVioletColor
+                                                                     headerIconColor:SPTheme.socialBlueColor
                                                                              options:opts];
     [picker presentFrom:self];
 }
@@ -1473,7 +1472,7 @@ typedef NS_ENUM(NSInteger, SPSettingsSheetMode) {
     SPBottomSheetController *sheet = [SPBottomSheetController formSheetWithTitle:@"填写密保答案"
                                                                         subtitle:[NSString stringWithFormat:@"问题：%@", question]
                                                                       headerIcon:@"shield.lefthalf.filled"
-                                                                 headerIconColor:SPTheme.socialVioletColor
+                                                                 headerIconColor:SPTheme.socialBlueColor
                                                                           fields:@[pwdF, ansF]
                                                                     primaryTitle:@"保存密保"
                                                                         onSubmit:^(NSArray<NSString *> *values, NSInteger segIdx) {

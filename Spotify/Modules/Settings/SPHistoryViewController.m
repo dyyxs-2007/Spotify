@@ -5,6 +5,9 @@
 
 #import "SPHistoryViewController.h"
 #import "SPScaleButton.h"
+#import "SPBottomSheetController.h"
+#import "SPLibraryStore.h"
+#import "SPLibraryActionSheet.h"
 #import "SPMediaCells.h"
 #import "SPHistoryStore.h"
 #import "SPPlayerService.h"
@@ -52,8 +55,8 @@
     [_navBar addSubview:backBtn];
 
     UILabel *titleLabel = [UILabel new];
-    titleLabel.text = @"最近收听";
-    titleLabel.font = [SPTheme fontOfSize:16 weight:UIFontWeightBold];
+    titleLabel.text = @"收听历史";
+    titleLabel.font = SPTheme.title1Font;
     titleLabel.textColor = SPTheme.textPrimaryColor;
     [_navBar addSubview:titleLabel];
 
@@ -72,6 +75,9 @@
     _tableView = [[UITableView alloc] initWithFrame:CGRectZero style:UITableViewStylePlain];
     _tableView.backgroundColor = SPTheme.backgroundColor;
     _tableView.separatorStyle = UITableViewCellSeparatorStyleNone;
+    if (@available(iOS 15.0, *)) {
+        _tableView.sectionHeaderTopPadding = 0;
+    }
     _tableView.contentInset = UIEdgeInsetsMake(0, 0, 24, 0);
     _tableView.dataSource = self;
     _tableView.delegate = self;
@@ -104,7 +110,7 @@
         make.size.mas_equalTo(CGSizeMake(44, 44));
     }];
     [titleLabel mas_makeConstraints:^(MASConstraintMaker *make) {
-        make.centerX.equalTo(self.navBar);
+        make.left.equalTo(backBtn.mas_right).offset(4);
         make.centerY.equalTo(backBtn);
     }];
     [_clearButton mas_makeConstraints:^(MASConstraintMaker *make) {
@@ -147,18 +153,18 @@
 
 - (void)clearTapped {
     [SPHaptics medium];
-    UIAlertController *sheet = [UIAlertController alertControllerWithTitle:@"清空最近收听记录？"
-                                                                   message:@"清空后当前账号的收听足迹将无法恢复"
-                                                            preferredStyle:UIAlertControllerStyleActionSheet];
-    sheet.overrideUserInterfaceStyle = SPTheme.interfaceStyle;
-    sheet.view.tintColor = SPTheme.accentColor;
-    [sheet addAction:[UIAlertAction actionWithTitle:@"确认清空" style:UIAlertActionStyleDestructive handler:^(UIAlertAction *action) {
+    SPBottomSheetController *sheet = [SPBottomSheetController confirmSheetWithTitle:@"清空收听历史？"
+                                                                           subtitle:@"清空后当前账号的最近收听足迹将无法恢复"
+                                                                         headerIcon:@"trash"
+                                                                    headerIconColor:SPTheme.dangerColor
+                                                                      highlightCode:nil
+                                                                       primaryTitle:@"确认清空"
+                                                                        destructive:YES
+                                                                             action:^{
         [[SPHistoryStore shared] clearHistory];
-        [SPToast showMessage:@"已清空最近收听记录"];
-    }]];
-    [sheet addAction:[UIAlertAction actionWithTitle:@"取消" style:UIAlertActionStyleCancel handler:nil]];
-    [SPTheme configurePopoverForViewController:sheet sourceView:self.clearButton presentingVC:self];
-    [self presentViewController:sheet animated:YES completion:nil];
+        [SPToast showMessage:@"已清空收听历史"];
+    }];
+    [sheet presentFrom:self];
 }
 
 - (void)scrollViewDidScroll:(UIScrollView *)scrollView {
@@ -188,28 +194,56 @@
 }
 
 - (void)showActionSheetForTrack:(SPTrack *)track atIndex:(NSInteger)index {
-    UIAlertController *sheet = [UIAlertController alertControllerWithTitle:track.name
-                                                                   message:[track artistNames]
-                                                            preferredStyle:UIAlertControllerStyleActionSheet];
-    sheet.overrideUserInterfaceStyle = SPTheme.interfaceStyle;
-    sheet.view.tintColor = SPTheme.accentColor;
+    SPLibraryStore *store = [SPLibraryStore shared];
+    BOOL isLiked = [store isTrackLiked:track.identifier];
     __weak typeof(self) weakSelf = self;
-    [sheet addAction:[UIAlertAction actionWithTitle:@"下一首播放" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
+    SPBottomSheetOption *likeOpt = [SPBottomSheetOption optionWithIcon:(isLiked ? @"heart.fill" : @"heart")
+                                                             iconColor:SPTheme.accentColor
+                                                                 title:(isLiked ? @"取消喜欢" : @"喜欢这首歌")
+                                                              subtitle:nil
+                                                              selected:NO
+                                                                action:^{
+        BOOL likedNow = [store toggleLikeTrack:track];
+        [SPHaptics medium];
+        [SPToast showMessage:likedNow ? @"已添加到「已点赞的歌曲」" : @"已取消点赞"];
+    }];
+    SPBottomSheetOption *addOpt = [SPBottomSheetOption optionWithIcon:@"text.badge.plus"
+                                                            iconColor:SPTheme.textPrimaryColor
+                                                                title:@"添加到歌单"
+                                                             subtitle:nil
+                                                             selected:NO
+                                                               action:^{
+        [SPLibraryActionSheet presentAddTrack:track toPlaylistFrom:weakSelf];
+    }];
+    SPBottomSheetOption *nextOpt = [SPBottomSheetOption optionWithIcon:@"text.insert"
+                                                             iconColor:SPTheme.textPrimaryColor
+                                                                 title:@"下一首播放"
+                                                              subtitle:nil
+                                                              selected:NO
+                                                                action:^{
         [[SPPlayerService shared] insertNextTrack:track];
         [SPToast showMessage:@"已添加到下一首播放"];
-    }]];
-    [sheet addAction:[UIAlertAction actionWithTitle:@"立即播放" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
+    }];
+    SPBottomSheetOption *playOpt = [SPBottomSheetOption optionWithIcon:@"play.fill"
+                                                             iconColor:SPTheme.accentColor
+                                                                 title:@"立即播放"
+                                                              subtitle:nil
+                                                              selected:NO
+                                                                action:^{
         NSUInteger currentIdx = [weakSelf.tracks indexOfObject:track];
         if (currentIdx == NSNotFound && weakSelf.tracks.count > 0) {
             currentIdx = (NSUInteger)MIN(MAX(index, 0), (NSInteger)weakSelf.tracks.count - 1);
         }
         if (currentIdx < weakSelf.tracks.count) {
-            [[SPPlayerService shared] playTracks:weakSelf.tracks startIndex:currentIdx contextTitle:@"最近收听"];
+            [[SPPlayerService shared] playTracks:weakSelf.tracks startIndex:currentIdx contextTitle:@"收听历史"];
         }
-    }]];
-    [sheet addAction:[UIAlertAction actionWithTitle:@"取消" style:UIAlertActionStyleCancel handler:nil]];
-    [SPTheme configurePopoverForViewController:sheet sourceView:nil presentingVC:self];
-    [self presentViewController:sheet animated:YES completion:nil];
+    }];
+    SPBottomSheetController *sheet = [SPBottomSheetController optionsSheetWithTitle:track.name ?: @"歌曲操作"
+                                                                           subtitle:[track artistNames]
+                                                                         headerIcon:@"music.note"
+                                                                    headerIconColor:SPTheme.accentColor
+                                                                            options:@[likeOpt, addOpt, nextOpt, playOpt]];
+    [sheet presentFrom:self];
 }
 
 - (void)tableView:(UITableView *)tableView didSelectRowAtIndexPath:(NSIndexPath *)indexPath {

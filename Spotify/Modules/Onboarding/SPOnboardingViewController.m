@@ -201,13 +201,15 @@
     ];
     self.ambientBackground.locations = @[@0.0, @0.48, @0.92];
 
-    self.eyebrowPill.backgroundColor = [slide.accentColor colorWithAlphaComponent:0.16];
-    self.eyebrowPill.layer.borderColor = [slide.accentColor colorWithAlphaComponent:0.35].CGColor;
+    UITraitCollection *darkTC = [UITraitCollection traitCollectionWithUserInterfaceStyle:UIUserInterfaceStyleDark];
+    UIColor *resolvedAccent = [slide.accentColor resolvedColorWithTraitCollection:darkTC];
+    self.eyebrowPill.backgroundColor = [resolvedAccent colorWithAlphaComponent:0.16];
+    self.eyebrowPill.layer.borderColor = [resolvedAccent colorWithAlphaComponent:0.35].CGColor;
     self.eyebrowLabel.text = slide.eyebrow;
-    self.eyebrowLabel.textColor = slide.accentColor;
+    self.eyebrowLabel.textColor = resolvedAccent;
 
     self.decorIcon.image = [SPTheme symbol:slide.symbolName size:36 weight:UIImageSymbolWeightMedium];
-    self.decorBadge.layer.borderColor = [slide.accentColor colorWithAlphaComponent:0.28].CGColor;
+    self.decorBadge.layer.borderColor = [resolvedAccent colorWithAlphaComponent:0.28].CGColor;
 
     NSMutableParagraphStyle *style = [NSMutableParagraphStyle new];
     style.lineSpacing = 4;

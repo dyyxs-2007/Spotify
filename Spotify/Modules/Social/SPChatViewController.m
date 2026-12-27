@@ -25,6 +25,8 @@
 @property (nonatomic, strong) UILabel *cardSub;
 @property (nonatomic, strong) SPScaleButton *queueNextBtn;
 @property (nonatomic, strong) UILabel *receiptLabel;
+@property (nonatomic, assign) BOOL boundIsMe;
+@property (nonatomic, assign) BOOL boundIsRecalled;
 @property (nonatomic, copy, nullable) void (^onCardTap)(void);
 @property (nonatomic, copy, nullable) void (^onQueueNextTap)(void);
 @property (nonatomic, copy, nullable) void (^onLongPress)(void);
@@ -87,8 +89,35 @@
     return self;
 }
 
+- (void)traitCollectionDidChange:(UITraitCollection *)previousTraitCollection {
+    [super traitCollectionDidChange:previousTraitCollection];
+    if ([self.traitCollection hasDifferentColorAppearanceComparedToTraitCollection:previousTraitCollection]) {
+        [self updateBubbleBorder];
+    }
+}
+
+- (void)updateBubbleBorder {
+    if (self.boundIsRecalled) {
+        self.bubbleView.layer.borderWidth = 0;
+        return;
+    }
+    UITraitCollection *tc = [SPTheme resolvedTraitCollectionForView:self];
+    BOOL isLight = (tc.userInterfaceStyle == UIUserInterfaceStyleLight);
+    if (self.boundIsMe && !isLight) {
+        self.bubbleView.layer.borderWidth = 1.0 / UIScreen.mainScreen.scale;
+        self.bubbleView.layer.borderColor = [SPTheme.chatBubbleSelfBorderColor resolvedColorWithTraitCollection:tc].CGColor;
+    } else if (!self.boundIsMe && isLight) {
+        self.bubbleView.layer.borderWidth = 1.0 / UIScreen.mainScreen.scale;
+        self.bubbleView.layer.borderColor = [SPTheme.separatorColor resolvedColorWithTraitCollection:tc].CGColor;
+    } else {
+        self.bubbleView.layer.borderWidth = 0;
+    }
+}
+
 - (void)configureWithMessage:(SPSocialMessage *)message isMe:(BOOL)isMe showReadReceipt:(BOOL)showRead {
     BOOL isRecalled = message.recalled || [message.type isEqualToString:@"recalled"];
+    self.boundIsMe = isMe;
+    self.boundIsRecalled = isRecalled;
     if (isRecalled) {
         self.bodyLabel.hidden = NO;
         self.cardCover.hidden = YES;
@@ -118,22 +147,12 @@
     BOOL isTrack = [message.type isEqualToString:@"track"] && message.sharedTrack != nil;
     BOOL isRoom = [message.type isEqualToString:@"room_invite"];
 
-    // 发送气泡与一起听房间统一采用「社交·人」暮紫色系
+    // 发送气泡统一采用私聊暮紫色系
     UIColor *sentBg = SPTheme.chatBubbleSelfColor;
     UIColor *meFg = UIColor.whiteColor;
 
-    UITraitCollection *tc = [SPTheme resolvedTraitCollectionForView:self];
-    BOOL isLight = (tc.userInterfaceStyle == UIUserInterfaceStyleLight);
     self.bubbleView.backgroundColor = isMe ? sentBg : SPTheme.elevatedColor;
-    if (isMe && !isLight) {
-        self.bubbleView.layer.borderWidth = 1.0 / UIScreen.mainScreen.scale;
-        self.bubbleView.layer.borderColor = [SPTheme.chatBubbleSelfBorderColor resolvedColorWithTraitCollection:tc].CGColor;
-    } else if (!isMe && isLight) {
-        self.bubbleView.layer.borderWidth = 1.0 / UIScreen.mainScreen.scale;
-        self.bubbleView.layer.borderColor = [SPTheme.separatorColor resolvedColorWithTraitCollection:tc].CGColor;
-    } else {
-        self.bubbleView.layer.borderWidth = 0;
-    }
+    [self updateBubbleBorder];
     self.bubbleView.layer.maskedCorners = isMe
         ? (kCALayerMinXMinYCorner | kCALayerMaxXMinYCorner | kCALayerMinXMaxYCorner)
         : (kCALayerMinXMinYCorner | kCALayerMaxXMinYCorner | kCALayerMaxXMaxYCorner);
@@ -200,13 +219,13 @@
         self.cardSub.hidden = NO;
         self.queueNextBtn.hidden = YES;
         self.cardCover.image = [SPTheme symbol:@"headphones.circle.fill" size:36 weight:UIImageSymbolWeightRegular];
-        self.cardCover.tintColor = isMe ? meFg : SPTheme.accentColor;
+        self.cardCover.tintColor = isMe ? meFg : SPTheme.socialBlueColor;
         NSString *rName = [message.payload[@"roomName"] isKindOfClass:NSString.class] ? message.payload[@"roomName"] : @"一起听房间";
         NSString *code = [message.payload[@"inviteCode"] isKindOfClass:NSString.class] ? message.payload[@"inviteCode"] : @"";
         self.cardTitle.text = [NSString stringWithFormat:@"一起听 · %@", rName];
         self.cardTitle.textColor = isMe ? meFg : SPTheme.textPrimaryColor;
         self.cardSub.text = [NSString stringWithFormat:@"邀请码 %@ · 点击立即加入", code];
-        self.cardSub.textColor = isMe ? [meFg colorWithAlphaComponent:0.85] : SPTheme.accentColor;
+        self.cardSub.textColor = isMe ? [meFg colorWithAlphaComponent:0.85] : SPTheme.socialBlueColor;
 
         [self.cardCover mas_remakeConstraints:^(MASConstraintMaker *make) {
             make.left.top.equalTo(self.bubbleView).offset(10);
@@ -266,6 +285,7 @@
 @property (nonatomic, strong) MASConstraint *composerBottomConstraint;
 @property (nonatomic, strong) UITextField *inputField;
 @property (nonatomic, strong) SPScaleButton *sendBtn;
+@property (nonatomic, strong, nullable) NSTimer *typingExpireTimer;
 @property (nonatomic, assign) BOOL loadingOlder;
 @property (nonatomic, assign) BOOL hasMoreOlder;
 @end
@@ -286,7 +306,17 @@
 - (UIStatusBarStyle)preferredStatusBarStyle { return [SPTheme preferredStatusBarStyle]; }
 
 - (void)dealloc {
+    [self.typingExpireTimer invalidate];
     [[NSNotificationCenter defaultCenter] removeObserver:self];
+}
+
+- (void)viewWillDisappear:(BOOL)animated {
+    [super viewWillDisappear:animated];
+    [self.typingExpireTimer invalidate];
+    self.typingExpireTimer = nil;
+    if (self.conversation.conversationId.length > 0) {
+        [[SPRealtimeClient shared] sendTypingForConversationId:self.conversation.conversationId isTyping:NO];
+    }
 }
 
 - (void)viewDidLoad {
@@ -299,6 +329,7 @@
     [nc addObserver:self selector:@selector(typingNotification:) name:SPSocialTypingDidUpdateNotification object:nil];
     [nc addObserver:self selector:@selector(recallNotification:) name:SPSocialMessageDidRecallNotification object:nil];
     [nc addObserver:self selector:@selector(keyboardWillChange:) name:UIKeyboardWillChangeFrameNotification object:nil];
+    [nc addObserver:self selector:@selector(themeDidChange) name:SPThemeDidChangeNotification object:nil];
 
     // 先从本地 SQLite 秒开展示缓存
     NSArray<SPSocialMessage *> *cached = [[SPSocialManager shared] cachedMessagesForConversationId:self.conversation.conversationId];
@@ -367,6 +398,9 @@
     _tableView.backgroundColor = UIColor.clearColor;
     _tableView.separatorStyle = UITableViewCellSeparatorStyleNone;
     _tableView.keyboardDismissMode = UIScrollViewKeyboardDismissModeInteractive;
+    if (@available(iOS 15.0, *)) {
+        _tableView.sectionHeaderTopPadding = 0;
+    }
     _tableView.rowHeight = UITableViewAutomaticDimension;
     _tableView.estimatedRowHeight = 60;
     _tableView.contentInset = UIEdgeInsetsMake(10, 0, 12, 0);
@@ -494,16 +528,20 @@
     }];
 }
 
+- (void)themeDidChange {
+    [self.tableView reloadData];
+}
+
 - (void)updateHeaderSubtitleTyping:(BOOL)typing {
     if (typing) {
         self.subtitleLabel.text = @"对方正在输入...";
-        self.subtitleLabel.textColor = SPTheme.accentColor;
+        self.subtitleLabel.textColor = SPTheme.socialBlueColor;
     } else if (self.conversation.peer.status.displayText.length > 0) {
         self.subtitleLabel.text = self.conversation.peer.status.displayText;
         self.subtitleLabel.textColor = SPTheme.textSecondaryColor;
     } else {
         self.subtitleLabel.text = self.conversation.peer.online ? @"在线" : @"离线";
-        self.subtitleLabel.textColor = self.conversation.peer.online ? SPTheme.accentColor : SPTheme.textSecondaryColor;
+        self.subtitleLabel.textColor = self.conversation.peer.online ? SPTheme.socialBlueColor : SPTheme.textSecondaryColor;
     }
 }
 
@@ -538,12 +576,14 @@
                                                     completion:^(NSArray<SPSocialMessage *> *older, BOOL hasMore, NSError *err) {
         weakSelf.loadingOlder = NO;
         [rc endRefreshing];
-        weakSelf.hasMoreOlder = hasMore;
-        if (!err && older.count > 0) {
-            [[SPSocialDatabase shared] saveMessages:older forConversationId:weakSelf.conversation.conversationId];
-            NSIndexSet *idxSet = [NSIndexSet indexSetWithIndexesInRange:NSMakeRange(0, older.count)];
-            [weakSelf.messages insertObjects:older atIndexes:idxSet];
-            [weakSelf.tableView reloadData];
+        if (!err) {
+            weakSelf.hasMoreOlder = hasMore;
+            if (older.count > 0) {
+                [[SPSocialDatabase shared] saveMessages:older forConversationId:weakSelf.conversation.conversationId];
+                NSIndexSet *idxSet = [NSIndexSet indexSetWithIndexesInRange:NSMakeRange(0, older.count)];
+                [weakSelf.messages insertObjects:older atIndexes:idxSet];
+                [weakSelf.tableView reloadData];
+            }
         }
     }];
 }
@@ -586,7 +626,15 @@
     NSDictionary *d = note.userInfo;
     if ([d[@"conversationId"] isEqualToString:self.conversation.conversationId]) {
         BOOL typing = [d[@"isTyping"] boolValue];
+        [self.typingExpireTimer invalidate];
+        self.typingExpireTimer = nil;
         [self updateHeaderSubtitleTyping:typing];
+        if (typing) {
+            __weak typeof(self) weakSelf = self;
+            self.typingExpireTimer = [NSTimer scheduledTimerWithTimeInterval:6.0 repeats:NO block:^(NSTimer *timer) {
+                [weakSelf updateHeaderSubtitleTyping:NO];
+            }];
+        }
     }
 }
 
@@ -594,6 +642,7 @@
     NSDictionary *d = note.userInfo;
     if (![d[@"conversationId"] isEqualToString:self.conversation.conversationId]) return;
     NSString *mid = [NSString stringWithFormat:@"%@", d[@"messageId"] ?: @""];
+    [[SPSocialDatabase shared] markMessageRecalledWithId:mid inConversationId:self.conversation.conversationId];
     for (SPSocialMessage *m in self.messages) {
         if ([m.messageId isEqualToString:mid]) {
             m.recalled = YES;
@@ -734,7 +783,7 @@
     SPBottomSheetController *sheet = [SPBottomSheetController optionsSheetWithTitle:@"分享给好友"
                                                                            subtitle:@"发送音乐卡片或邀请对方一起听歌"
                                                                          headerIcon:@"paperplane.fill"
-                                                                    headerIconColor:SPTheme.accentColor
+                                                                    headerIconColor:SPTheme.socialBlueColor
                                                                             options:opts];
     [sheet presentFrom:self];
 }
@@ -796,6 +845,8 @@
                 msg.type = @"recalled";
                 msg.body = @"撤回了一条消息";
                 msg.payload = nil;
+                [[SPSocialDatabase shared] markMessageRecalledWithId:msg.messageId inConversationId:weakSelf.conversation.conversationId];
+                [[SPSocialManager shared] refreshConversations:nil];
                 [weakSelf.tableView reloadData];
                 [SPToast showMessage:@"消息已撤回"];
             }];

@@ -9,6 +9,7 @@
 #import "SPMediaCells.h"
 #import "SPUserAvatarButton.h"
 #import "SPScaleButton.h"
+#import "SPBottomSheetController.h"
 #import "SPDetailViewController.h"
 #import "SPMusicRepository.h"
 #import "SPLibraryStore.h"
@@ -207,7 +208,8 @@ static NSString * const SPSearchHistoryDefaultsKey = @"sp_search_history_v1";
     _resultTableView = [[UITableView alloc] initWithFrame:CGRectZero style:UITableViewStyleGrouped];
     _resultTableView.backgroundColor = SPTheme.backgroundColor;
     _resultTableView.separatorStyle = UITableViewCellSeparatorStyleNone;
-    _resultTableView.contentInset = UIEdgeInsetsMake(0, 0, 16, 0);
+    _resultTableView.tableHeaderView = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 0, CGFLOAT_MIN)];
+    _resultTableView.contentInset = UIEdgeInsetsMake(0, 0, 20, 0);
     _resultTableView.scrollIndicatorInsets = _resultTableView.contentInset;
     _resultTableView.keyboardDismissMode = UIScrollViewKeyboardDismissModeOnDrag;
     _resultTableView.dataSource = self;
@@ -804,31 +806,43 @@ referenceSizeForHeaderInSection:(NSInteger)section {
 }
 
 - (void)showActionSheetForTrack:(SPTrack *)track inTracks:(NSArray<SPTrack *> *)tracks atIndex:(NSInteger)index {
-    UIAlertController *sheet = [UIAlertController alertControllerWithTitle:track.name
-                                                                   message:[track artistNames]
-                                                            preferredStyle:UIAlertControllerStyleActionSheet];
-    sheet.overrideUserInterfaceStyle = SPTheme.interfaceStyle;
-    sheet.view.tintColor = SPTheme.accentColor;
-
     SPLibraryStore *store = [SPLibraryStore shared];
     BOOL isLiked = [store isTrackLiked:track.identifier];
     __weak typeof(self) weakSelf = self;
 
-    [sheet addAction:[UIAlertAction actionWithTitle:(isLiked ? @"取消喜欢" : @"喜欢这首歌")
-                                              style:UIAlertActionStyleDefault
-                                            handler:^(UIAlertAction *action) {
+    SPBottomSheetOption *likeOpt = [SPBottomSheetOption optionWithIcon:(isLiked ? @"heart.fill" : @"heart")
+                                                             iconColor:SPTheme.accentColor
+                                                                 title:(isLiked ? @"取消喜欢" : @"喜欢这首歌")
+                                                              subtitle:nil
+                                                              selected:NO
+                                                                action:^{
         BOOL likedNow = [store toggleLikeTrack:track];
         [SPHaptics medium];
         [SPToast showMessage:likedNow ? @"已添加到「已点赞的歌曲」" : @"已取消点赞"];
-    }]];
-    [sheet addAction:[UIAlertAction actionWithTitle:@"添加到歌单..." style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
+    }];
+    SPBottomSheetOption *addOpt = [SPBottomSheetOption optionWithIcon:@"text.badge.plus"
+                                                            iconColor:SPTheme.textPrimaryColor
+                                                                title:@"添加到歌单"
+                                                             subtitle:nil
+                                                             selected:NO
+                                                               action:^{
         [SPLibraryActionSheet presentAddTrack:track toPlaylistFrom:weakSelf];
-    }]];
-    [sheet addAction:[UIAlertAction actionWithTitle:@"下一首播放" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
+    }];
+    SPBottomSheetOption *nextOpt = [SPBottomSheetOption optionWithIcon:@"text.insert"
+                                                             iconColor:SPTheme.textPrimaryColor
+                                                                 title:@"下一首播放"
+                                                              subtitle:nil
+                                                              selected:NO
+                                                                action:^{
         [[SPPlayerService shared] insertNextTrack:track];
         [SPToast showMessage:@"已添加到下一首播放"];
-    }]];
-    [sheet addAction:[UIAlertAction actionWithTitle:@"立即播放" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
+    }];
+    SPBottomSheetOption *playOpt = [SPBottomSheetOption optionWithIcon:@"play.fill"
+                                                             iconColor:SPTheme.accentColor
+                                                                 title:@"立即播放"
+                                                              subtitle:nil
+                                                              selected:NO
+                                                                action:^{
         NSUInteger currentIdx = [tracks indexOfObject:track];
         if (currentIdx == NSNotFound && tracks.count > 0) {
             currentIdx = (NSUInteger)MIN(MAX(index, 0), (NSInteger)tracks.count - 1);
@@ -836,10 +850,13 @@ referenceSizeForHeaderInSection:(NSInteger)section {
         if (currentIdx < tracks.count) {
             [[SPPlayerService shared] playTracks:tracks startIndex:currentIdx contextTitle:@"搜索结果"];
         }
-    }]];
-    [sheet addAction:[UIAlertAction actionWithTitle:@"取消" style:UIAlertActionStyleCancel handler:nil]];
-    [SPTheme configurePopoverForViewController:sheet sourceView:nil presentingVC:self];
-    [self presentViewController:sheet animated:YES completion:nil];
+    }];
+    SPBottomSheetController *sheet = [SPBottomSheetController optionsSheetWithTitle:track.name ?: @"歌曲操作"
+                                                                           subtitle:[track artistNames]
+                                                                         headerIcon:@"music.note"
+                                                                    headerIconColor:SPTheme.accentColor
+                                                                            options:@[likeOpt, addOpt, nextOpt, playOpt]];
+    [sheet presentFrom:self];
 }
 
 - (void)tableView:(UITableView *)tableView didSelectRowAtIndexPath:(NSIndexPath *)indexPath {

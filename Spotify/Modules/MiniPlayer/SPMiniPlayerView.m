@@ -712,7 +712,7 @@
     if (!(scrollView.isDragging || scrollView.isDecelerating)) return;
 
     CGFloat delta = (scrollView.contentOffset.x - self.lastPagerWidth) / self.lastPagerWidth;
-    UIColor *baseColor = self.centerTintedColor ?: SPTheme.surfaceCardDarkColor;
+    UIColor *baseColor = self.centerTintedColor ?: [self surfaceColorFromDominant:nil isLight:[self isLightSurface]];
     if (delta > 0 && self.nextTintedColor) {
         self.backgroundView.backgroundColor = [baseColor sp_interpolatedToColor:self.nextTintedColor fraction:delta];
     } else if (delta < 0 && self.prevTintedColor) {
@@ -737,7 +737,7 @@
     NSInteger page = (NSInteger)llround(scrollView.contentOffset.x / self.lastPagerWidth);
 
     if (page == 1) {
-        UIColor *restored = self.centerTintedColor ?: SPTheme.surfaceCardDarkColor;
+        UIColor *restored = self.centerTintedColor ?: [self surfaceColorFromDominant:nil isLight:[self isLightSurface]];
         if (![self.backgroundView.backgroundColor isEqual:restored]) {
             [UIView animateWithDuration:SPMotionStandard animations:^{
                 self.backgroundView.backgroundColor = restored;
@@ -753,7 +753,7 @@
         self.ignoreScrollEvents = YES;
         [scrollView setContentOffset:CGPointMake(self.lastPagerWidth, 0) animated:YES];
         self.ignoreScrollEvents = NO;
-        UIColor *restored = self.centerTintedColor ?: SPTheme.surfaceCardDarkColor;
+        UIColor *restored = self.centerTintedColor ?: [self surfaceColorFromDominant:nil isLight:[self isLightSurface]];
         self.backgroundView.backgroundColor = restored;
         return;
     }

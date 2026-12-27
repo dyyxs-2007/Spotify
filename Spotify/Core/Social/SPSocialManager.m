@@ -17,10 +17,22 @@
 NSNotificationName const SPSocialStateDidUpdateNotification = @"com.dyyxs.spotify.social.stateDidUpdate";
 NSNotificationName const SPSocialMessageDidReceiveNotification = @"com.dyyxs.spotify.social.messageDidReceive";
 NSNotificationName const SPSocialRoomDidUpdateNotification = @"com.dyyxs.spotify.social.roomDidUpdate";
+NSNotificationName const SPSocialRoomDidCloseNotification = @"com.dyyxs.spotify.social.roomDidClose";
 NSNotificationName const SPSocialRoomChatDidReceiveNotification = @"com.dyyxs.spotify.social.roomChatDidReceive";
 NSNotificationName const SPSocialTypingDidUpdateNotification = @"com.dyyxs.spotify.social.typingDidUpdate";
 NSNotificationName const SPSocialRoomReactionDidReceiveNotification = @"com.dyyxs.spotify.social.roomReactionDidReceive";
 NSNotificationName const SPSocialMessageDidRecallNotification = @"com.dyyxs.spotify.social.messageDidRecall";
+
+static NSString * _Nullable SPSafeSocialIDString(id _Nullable val) {
+    if ([val isKindOfClass:NSString.class]) {
+        NSString *s = (NSString *)val;
+        return s.length > 0 ? s : nil;
+    }
+    if ([val isKindOfClass:NSNumber.class]) {
+        return [(NSNumber *)val stringValue];
+    }
+    return nil;
+}
 
 @interface SPSocialManager () <SPAuthObserver, SPPlayerObserver>
 @property (nonatomic, strong, nullable) SPSocialUser *meProfile;
@@ -41,6 +53,7 @@ NSNotificationName const SPSocialMessageDidRecallNotification = @"com.dyyxs.spot
 
 @property (nonatomic, strong, nullable) SPSocialRoom *activeRoom;
 @property (nonatomic, strong) NSMutableArray<SPSocialMessage *> *roomMessagesMutable;
+@property (nonatomic, strong) NSMutableArray<SPSocialRoomHistoryItem *> *roomLocalHistoryMutable;
 @property (nonatomic, copy, nullable) NSString *roomPlaybackWarning;
 
 @property (nonatomic, assign) CFAbsoluteTime lastNowPlayingReportTime;
@@ -49,9 +62,11 @@ NSNotificationName const SPSocialMessageDidRecallNotification = @"com.dyyxs.spot
 
 @property (nonatomic, strong, nullable) NSTimer *roomDriftTimer;
 @property (nonatomic, assign) BOOL applyingRemoteRoomState;
+@property (nonatomic, assign) BOOL handlingRoomTrackFinish;
 @property (nonatomic, assign) BOOL roomLocallyDetached;
 @property (nonatomic, assign) BOOL syncingOutsideRoomAction;
 @property (nonatomic, assign) NSInteger scheduledLeadToken;
+@property (nonatomic, copy, nullable) NSString *activeSessionUserId;
 @end
 
 @implementation SPSocialManager
@@ -71,16 +86,12 @@ NSNotificationName const SPSocialMessageDidRecallNotification = @"com.dyyxs.spot
         _activityFeed = @[];
         _conversations = @[];
         _roomMessagesMutable = [NSMutableArray array];
+        _roomLocalHistoryMutable = [NSMutableArray array];
         _nowPlayingVisibility = @"friends";
 
         __weak typeof(self) weakSelf = self;
         [SPSocialAPIClient shared].onTokensRefreshed = ^(NSString *accessToken, NSString *refreshToken) {
-            SPUser *cur = [SPAuthService shared].currentUser;
-            if (cur) {
-                cur.accessToken = accessToken;
-                cur.refreshToken = refreshToken;
-                [[SPAuthService shared] adoptAuthenticatedUser:cur];
-            }
+            [[SPAuthService shared] updateCurrentUserTokensAccess:accessToken refresh:refreshToken];
             [[SPRealtimeClient shared] connectWithAccessToken:accessToken];
             (void)weakSelf;
         };
@@ -119,6 +130,54 @@ NSNotificationName const SPSocialMessageDidRecallNotification = @"com.dyyxs.spot
     return [self.roomMessagesMutable copy];
 }
 
+- (NSArray<SPSocialRoomHistoryItem *> *)activeRoomHistory {
+    if (self.activeRoom.history.count > 0) {
+        return [self.activeRoom.history copy];
+    }
+    return [self.roomLocalHistoryMutable copy];
+}
+
+- (NSArray<SPTrack *> *)activeRoomPlayedTracks {
+    NSMutableArray<SPTrack *> *result = [NSMutableArray array];
+    NSMutableSet<NSString *> *seen = [NSMutableSet set];
+    void (^addTrack)(SPTrack *) = ^(SPTrack *t) {
+        if (!t || t.identifier.length == 0 || [seen containsObject:t.identifier]) return;
+        [seen addObject:t.identifier];
+        [result addObject:t];
+    };
+    // 历史记录倒序存储，保存为歌单时按实际先后听歌顺序排列更贴近回忆体验
+    NSArray<SPSocialRoomHistoryItem *> *hist = self.activeRoomHistory;
+    for (SPSocialRoomHistoryItem *item in [hist reverseObjectEnumerator]) {
+        addTrack(item.track);
+    }
+    addTrack(self.activeRoom.currentTrack);
+    return [result copy];
+}
+
+- (void)recordTrackInLocalRoomHistory:(nullable SPTrack *)track playedByNickname:(nullable NSString *)nick {
+    if (!track || track.identifier.length == 0) return;
+    SPSocialRoomHistoryItem *first = self.roomLocalHistoryMutable.firstObject;
+    if (first && [first.track.identifier isEqualToString:track.identifier]) return;
+    SPSocialRoomHistoryItem *item = [SPSocialRoomHistoryItem new];
+    item.itemId = [NSString stringWithFormat:@"local_%@", NSUUID.UUID.UUIDString];
+    item.track = track;
+    item.playedByNickname = nick.length > 0 ? nick : (self.meProfile.nickname ?: @"房间成员");
+    [self.roomLocalHistoryMutable insertObject:item atIndex:0];
+    if (self.roomLocalHistoryMutable.count > 100) {
+        [self.roomLocalHistoryMutable removeLastObject];
+    }
+}
+
+- (void)syncLocalRoomHistoryWithRoom:(nullable SPSocialRoom *)room {
+    if (!room) return;
+    if (room.history.count > 0) {
+        [self.roomLocalHistoryMutable setArray:room.history];
+    }
+    if (room.currentTrack) {
+        [self recordTrackInLocalRoomHistory:room.currentTrack playedByNickname:nil];
+    }
+}
+
 - (BOOL)isActiveRoomHost {
     SPUser *u = [SPAuthService shared].currentUser;
     return self.activeRoom != nil && u.userId.length > 0 && [self.activeRoom.hostId isEqualToString:u.userId];
@@ -133,7 +192,38 @@ NSNotificationName const SPSocialMessageDidRecallNotification = @"com.dyyxs.spot
 
 - (void)syncWithCurrentAuthUser {
     SPUser *user = [SPAuthService shared].currentUser;
-    if (user && user.accessToken.length > 0 && user.refreshToken.length > 0) {
+    BOOL hasCloudUser = (user && user.accessToken.length > 0 && user.refreshToken.length > 0);
+    NSString *nextUserId = hasCloudUser ? user.userId : nil;
+    BOOL switchingAwayFromPrevious = (self.activeSessionUserId.length > 0 && ![self.activeSessionUserId isEqualToString:(nextUserId ?: @"")]);
+
+    if (switchingAwayFromPrevious || !hasCloudUser) {
+        NSString *oldRoomId = self.activeRoom.roomId;
+        NSString *oldAccess = [SPSocialAPIClient shared].accessToken;
+        NSString *oldRefresh = [SPSocialAPIClient shared].refreshToken;
+        if (oldAccess.length > 0 && oldRoomId.length > 0) {
+            [[SPSocialAPIClient shared] leaveRoomWithId:oldRoomId completion:nil];
+        }
+        if (oldAccess.length > 0 && self.cachedPushTokenHex.length > 0) {
+            [[SPSocialAPIClient shared] unregisterDevicePushToken:self.cachedPushTokenHex completion:nil];
+        }
+        if (oldRefresh.length > 0) {
+            [[SPSocialAPIClient shared] logoutWithRefreshToken:oldRefresh completion:nil];
+        }
+        [self stopRoomSyncEngine];
+        [self.libraryUploadDebounceTimer invalidate];
+        self.libraryUploadDebounceTimer = nil;
+        self.activeRoom = nil;
+        self.handlingRoomTrackFinish = NO;
+        self.roomLocallyDetached = NO;
+        self.roomPlaybackWarning = nil;
+        [self.roomMessagesMutable removeAllObjects];
+        [self.roomLocalHistoryMutable removeAllObjects];
+        [self.roomDetachedByUserId removeAllObjects];
+        [[NSNotificationCenter defaultCenter] postNotificationName:SPSocialRoomDidUpdateNotification object:self];
+    }
+
+    if (hasCloudUser) {
+        self.activeSessionUserId = nextUserId;
         [SPSocialAPIClient shared].accessToken = user.accessToken;
         [SPSocialAPIClient shared].refreshToken = user.refreshToken;
         [[SPSocialDatabase shared] switchToUserId:user.userId];
@@ -160,27 +250,20 @@ NSNotificationName const SPSocialMessageDidRecallNotification = @"com.dyyxs.spot
         [self recomputeUnreadCount];
 
         [[SPRealtimeClient shared] connectWithAccessToken:user.accessToken];
+        if (self.cachedPushTokenHex.length > 0) {
+            [self registerDevicePushTokenHex:self.cachedPushTokenHex];
+        }
         [self refreshAllSocialData];
         [self syncCloudLibraryOnSessionStart];
         [self postStateUpdate];
     } else {
-        NSString *oldRefresh = [SPSocialAPIClient shared].refreshToken;
-        if (oldRefresh.length > 0) {
-            [[SPSocialAPIClient shared] logoutWithRefreshToken:oldRefresh completion:nil];
-        }
+        self.activeSessionUserId = nil;
         [SPSocialAPIClient shared].accessToken = nil;
         [SPSocialAPIClient shared].refreshToken = nil;
         [[SPRealtimeClient shared] disconnect];
         [[SPSocialDatabase shared] switchToUserId:nil];
 
-        [self stopRoomSyncEngine];
-        [self.libraryUploadDebounceTimer invalidate];
-        self.libraryUploadDebounceTimer = nil;
-        self.activeRoom = nil;
-        self.roomLocallyDetached = NO;
         self.statusHidden = NO;
-        [self.roomMessagesMutable removeAllObjects];
-        self.roomPlaybackWarning = nil;
         self.meProfile = nil;
         self.friends = @[];
         self.following = @[];
@@ -328,6 +411,8 @@ NSNotificationName const SPSocialMessageDidRecallNotification = @"com.dyyxs.spot
 - (void)setNowPlayingVisibility:(NSString *)visibility
                       incognito:(BOOL)incognito
                      completion:(void (^ _Nullable)(NSError * _Nullable))completion {
+    NSString *prevVis = self.nowPlayingVisibility ?: @"friends";
+    BOOL prevIncog = self.incognitoListening;
     NSString *resolvedVis = visibility.length > 0 ? visibility : @"friends";
     self.nowPlayingVisibility = resolvedVis;
     self.incognitoListening = incognito;
@@ -339,21 +424,35 @@ NSNotificationName const SPSocialMessageDidRecallNotification = @"com.dyyxs.spot
     [self postStateUpdate];
 
     SPPlayerService *player = [SPPlayerService shared];
+    __weak typeof(self) weakSelf = self;
     [[SPSocialAPIClient shared] reportNowPlayingTrack:player.currentTrack
                                             isPlaying:player.isPlaying
                                            positionMs:(NSInteger)llround(player.currentTime * 1000.0)
                                            visibility:resolvedVis
                                             incognito:@(incognito)
                                            completion:^(NSError *error) {
-        if (!error) {
-            [self postStateUpdate];
+        __strong typeof(weakSelf) strongSelf = weakSelf;
+        if (!strongSelf) {
+            if (completion) completion(error);
+            return;
         }
+        if (error) {
+            strongSelf.nowPlayingVisibility = prevVis;
+            strongSelf.incognitoListening = prevIncog;
+            if (strongSelf.meProfile) {
+                strongSelf.meProfile.nowPlayingVisibility = prevVis;
+                strongSelf.meProfile.incognito = prevIncog;
+                [[SPSocialDatabase shared] saveSelfProfile:strongSelf.meProfile];
+            }
+        }
+        [strongSelf postStateUpdate];
         if (completion) completion(error);
     }];
 }
 
 - (void)setStatusHidden:(BOOL)hidden
              completion:(void (^ _Nullable)(NSError * _Nullable))completion {
+    BOOL prevHidden = self.statusHidden;
     self.statusHidden = hidden;
     if (self.meProfile) {
         self.meProfile.statusHidden = hidden;
@@ -365,14 +464,20 @@ NSNotificationName const SPSocialMessageDidRecallNotification = @"com.dyyxs.spot
     [[SPSocialAPIClient shared] setStatusHidden:hidden completion:^(BOOL statusHidden, NSError *error) {
         __strong typeof(weakSelf) strongSelf = weakSelf;
         if (!strongSelf) return;
-        if (!error) {
+        if (error) {
+            strongSelf.statusHidden = prevHidden;
+            if (strongSelf.meProfile) {
+                strongSelf.meProfile.statusHidden = prevHidden;
+                [[SPSocialDatabase shared] saveSelfProfile:strongSelf.meProfile];
+            }
+        } else {
             strongSelf.statusHidden = statusHidden;
             if (strongSelf.meProfile) {
                 strongSelf.meProfile.statusHidden = statusHidden;
                 [[SPSocialDatabase shared] saveSelfProfile:strongSelf.meProfile];
             }
-            [strongSelf postStateUpdate];
         }
+        [strongSelf postStateUpdate];
         if (completion) completion(error);
     }];
 }
@@ -461,7 +566,7 @@ NSNotificationName const SPSocialMessageDidRecallNotification = @"com.dyyxs.spot
         return;
     }
 
-    if (self.applyingRemoteRoomState || self.roomLocallyDetached || self.syncingOutsideRoomAction) return;
+    if (self.applyingRemoteRoomState || self.handlingRoomTrackFinish || self.roomLocallyDetached || self.syncingOutsideRoomAction) return;
     if (!room.currentTrack || ![player.currentTrack.identifier isEqualToString:room.currentTrack.identifier]) return;
 
     // 房外（迷你条/播放页/锁屏/拔耳机）触发暂停或播放时，与房间状态有序协调，不再互相打架
@@ -518,6 +623,13 @@ NSNotificationName const SPSocialMessageDidRecallNotification = @"com.dyyxs.spot
     SPSocialRoom *room = self.activeRoom;
     if (!room || self.roomLocallyDetached || !room.currentTrack) return NO;
     if (![finishedTrack.identifier isEqualToString:room.currentTrack.identifier]) return NO;
+
+    // 防止 SPPlayerService 随后的同步 [updateState:SPPlaybackStatePaused] 触发房外暂停同步或误将听众置为暂离
+    self.handlingRoomTrackFinish = YES;
+    __weak typeof(self) weakSelf = self;
+    dispatch_async(dispatch_get_main_queue(), ^{
+        weakSelf.handlingRoomTrackFinish = NO;
+    });
 
     // 房间歌曲播完：有控播权限时自动切到共享队列下一首，若队列为空则通知服务器置为暂停，杜绝断线重连后莫名重播
     if (self.canControlActiveRoom) {
@@ -656,9 +768,13 @@ NSNotificationName const SPSocialMessageDidRecallNotification = @"com.dyyxs.spot
 
 - (void)adoptActiveRoom:(SPSocialRoom *)room {
     self.activeRoom = room;
+    self.handlingRoomTrackFinish = NO;
     self.roomLocallyDetached = NO;
     self.roomPlaybackWarning = nil;
     [self.roomMessagesMutable removeAllObjects];
+    [self.roomLocalHistoryMutable removeAllObjects];
+    [self.roomDetachedByUserId removeAllObjects];
+    [self syncLocalRoomHistoryWithRoom:room];
     [self startRoomSyncEngine];
     [self applyRoomPlaybackState:room];
 
@@ -678,9 +794,12 @@ NSNotificationName const SPSocialMessageDidRecallNotification = @"com.dyyxs.spot
     NSString *rid = self.activeRoom.roomId;
     [self stopRoomSyncEngine];
     self.activeRoom = nil;
+    self.handlingRoomTrackFinish = NO;
     self.roomLocallyDetached = NO;
     self.roomPlaybackWarning = nil;
     [self.roomMessagesMutable removeAllObjects];
+    [self.roomLocalHistoryMutable removeAllObjects];
+    [self.roomDetachedByUserId removeAllObjects];
     [[NSNotificationCenter defaultCenter] postNotificationName:SPSocialRoomDidUpdateNotification object:self];
     [self postStateUpdate];
 
@@ -702,6 +821,7 @@ NSNotificationName const SPSocialMessageDidRecallNotification = @"com.dyyxs.spot
         if (!strongSelf) return;
         if (room && !error) {
             strongSelf.activeRoom = room;
+            [strongSelf syncLocalRoomHistoryWithRoom:room];
             [strongSelf applyRoomPlaybackState:room];
         } else if (strongSelf.activeRoom) {
             [strongSelf applyRoomPlaybackState:strongSelf.activeRoom];
@@ -785,12 +905,12 @@ NSNotificationName const SPSocialMessageDidRecallNotification = @"com.dyyxs.spot
         }
     } else {
         if (shouldPlay) {
-            if (!player.isPlaying) [player play];
+            if (!player.isPlaying && player.state != SPPlaybackStateLoading) [player play];
             if (fabs(player.currentTime - expectedSec) > 0.5) {
                 [player seekToTime:expectedSec];
             }
         } else {
-            if (player.isPlaying) [player pause];
+            if (player.isPlaying || player.state == SPPlaybackStateLoading) [player pause];
             NSTimeInterval pausedSec = alreadyFinished ? room.currentTrack.duration : (room.pausedPositionMs / 1000.0);
             if (fabs(player.currentTime - pausedSec) > 0.5) {
                 [player seekToTime:pausedSec];
@@ -829,6 +949,7 @@ NSNotificationName const SPSocialMessageDidRecallNotification = @"com.dyyxs.spot
                                       completion:^(SPSocialRoom *room, NSError *error) {
         if (room) {
             weakSelf.activeRoom = room;
+            [weakSelf syncLocalRoomHistoryWithRoom:room];
             [weakSelf applyRoomPlaybackState:room];
             [[NSNotificationCenter defaultCenter] postNotificationName:SPSocialRoomDidUpdateNotification object:weakSelf];
         }
@@ -917,6 +1038,7 @@ NSNotificationName const SPSocialMessageDidRecallNotification = @"com.dyyxs.spot
                 if (!strongSelf) return;
                 if (room && !error) {
                     strongSelf.activeRoom = room;
+                    [strongSelf syncLocalRoomHistoryWithRoom:room];
                     // 断线重连仅在未暂离且房间版本推进时同步播放，防止本地暂停/切歌或已完播后突然自播
                     if (!strongSelf.roomLocallyDetached && room.version > prevVersion) {
                         [strongSelf applyRoomPlaybackState:room];
@@ -963,12 +1085,17 @@ NSNotificationName const SPSocialMessageDidRecallNotification = @"com.dyyxs.spot
                                                             object:self
                                                           userInfo:data];
     } else if ([event isEqualToString:@"dm.recall"]) {
+        NSString *convId = SPSafeSocialIDString(data[@"conversationId"]);
+        NSString *msgId = SPSafeSocialIDString(data[@"messageId"]);
+        if (convId.length > 0 && msgId.length > 0) {
+            [[SPSocialDatabase shared] markMessageRecalledWithId:msgId inConversationId:convId];
+        }
         [self refreshConversations:nil];
         [[NSNotificationCenter defaultCenter] postNotificationName:SPSocialMessageDidRecallNotification
                                                             object:self
                                                           userInfo:data];
     } else if ([event isEqualToString:@"room.state"]) {
-        NSString *rid = [data[@"roomId"] isKindOfClass:NSString.class] ? data[@"roomId"] : [data[@"roomId"] stringValue];
+        NSString *rid = SPSafeSocialIDString(data[@"roomId"]);
         if (self.activeRoom && [self.activeRoom.roomId isEqualToString:rid]) {
             NSInteger newVersion = [data[@"version"] respondsToSelector:@selector(integerValue)] ? [data[@"version"] integerValue] : 0;
             if (newVersion > self.activeRoom.version) {
@@ -977,6 +1104,15 @@ NSNotificationName const SPSocialMessageDidRecallNotification = @"com.dyyxs.spot
                 self.activeRoom.startedAtServerMs = [data[@"startedAtServerMs"] respondsToSelector:@selector(longLongValue)] ? [data[@"startedAtServerMs"] longLongValue] : 0;
                 self.activeRoom.pausedPositionMs = [data[@"pausedPositionMs"] respondsToSelector:@selector(integerValue)] ? [data[@"pausedPositionMs"] integerValue] : 0;
                 self.activeRoom.isPlaying = [data[@"isPlaying"] respondsToSelector:@selector(boolValue)] && [data[@"isPlaying"] boolValue];
+                if ([data[@"history"] isKindOfClass:NSArray.class]) {
+                    NSMutableArray<SPSocialRoomHistoryItem *> *hist = [NSMutableArray array];
+                    for (id item in (NSArray *)data[@"history"]) {
+                        SPSocialRoomHistoryItem *h = [SPSocialRoomHistoryItem fromDictionary:item];
+                        if (h) [hist addObject:h];
+                    }
+                    self.activeRoom.history = hist;
+                }
+                [self syncLocalRoomHistoryWithRoom:self.activeRoom];
                 if (!self.roomLocallyDetached) {
                     [self applyRoomPlaybackState:self.activeRoom];
                 }
@@ -984,7 +1120,7 @@ NSNotificationName const SPSocialMessageDidRecallNotification = @"com.dyyxs.spot
             }
         }
     } else if ([event isEqualToString:@"room.queue"]) {
-        NSString *rid = [data[@"roomId"] isKindOfClass:NSString.class] ? data[@"roomId"] : [data[@"roomId"] stringValue];
+        NSString *rid = SPSafeSocialIDString(data[@"roomId"]);
         if (self.activeRoom && [self.activeRoom.roomId isEqualToString:rid] && [data[@"queue"] isKindOfClass:NSArray.class]) {
             NSMutableArray<SPSocialRoomQueueItem *> *items = [NSMutableArray array];
             for (id item in (NSArray *)data[@"queue"]) {
@@ -995,11 +1131,12 @@ NSNotificationName const SPSocialMessageDidRecallNotification = @"com.dyyxs.spot
             [[NSNotificationCenter defaultCenter] postNotificationName:SPSocialRoomDidUpdateNotification object:self];
         }
     } else if ([event isEqualToString:@"room.member"]) {
-        NSString *rid = [data[@"roomId"] isKindOfClass:NSString.class] ? data[@"roomId"] : [data[@"roomId"] stringValue];
+        NSString *rid = SPSafeSocialIDString(data[@"roomId"]);
         if (self.activeRoom && [self.activeRoom.roomId isEqualToString:rid]) {
             NSArray<SPSocialRoomMember *> *prevMembers = self.activeRoom.members;
-            if ([data[@"hostId"] isKindOfClass:NSString.class]) {
-                self.activeRoom.hostId = data[@"hostId"];
+            NSString *nextHostId = SPSafeSocialIDString(data[@"hostId"]);
+            if (nextHostId.length > 0) {
+                self.activeRoom.hostId = nextHostId;
             }
             if ([data[@"members"] isKindOfClass:NSArray.class]) {
                 NSMutableArray<SPSocialRoomMember *> *members = [NSMutableArray array];
@@ -1013,7 +1150,7 @@ NSNotificationName const SPSocialMessageDidRecallNotification = @"com.dyyxs.spot
                 self.activeRoom.members = members;
             }
             NSString *action = [data[@"action"] isKindOfClass:NSString.class] ? data[@"action"] : @"";
-            NSString *actorId = [data[@"userId"] isKindOfClass:NSString.class] ? data[@"userId"] : [data[@"userId"] stringValue];
+            NSString *actorId = SPSafeSocialIDString(data[@"userId"]);
             NSString *actorName = nil;
             for (SPSocialRoomMember *m in self.activeRoom.members) {
                 if ([m.userId isEqualToString:actorId]) { actorName = m.nickname ?: m.username; break; }
@@ -1037,15 +1174,15 @@ NSNotificationName const SPSocialMessageDidRecallNotification = @"com.dyyxs.spot
             [[NSNotificationCenter defaultCenter] postNotificationName:SPSocialRoomDidUpdateNotification object:self];
         }
     } else if ([event isEqualToString:@"room.reaction"]) {
-        NSString *rid = [data[@"roomId"] isKindOfClass:NSString.class] ? data[@"roomId"] : [data[@"roomId"] stringValue];
+        NSString *rid = SPSafeSocialIDString(data[@"roomId"]);
         if (self.activeRoom && [self.activeRoom.roomId isEqualToString:rid]) {
             [[NSNotificationCenter defaultCenter] postNotificationName:SPSocialRoomReactionDidReceiveNotification
                                                                 object:self
                                                               userInfo:data];
         }
     } else if ([event isEqualToString:@"room.sync_status"]) {
-        NSString *rid = [data[@"roomId"] isKindOfClass:NSString.class] ? data[@"roomId"] : [data[@"roomId"] stringValue];
-        NSString *uid = [data[@"userId"] isKindOfClass:NSString.class] ? data[@"userId"] : [data[@"userId"] stringValue];
+        NSString *rid = SPSafeSocialIDString(data[@"roomId"]);
+        NSString *uid = SPSafeSocialIDString(data[@"userId"]);
         BOOL detached = [data[@"detached"] respondsToSelector:@selector(boolValue)] && [data[@"detached"] boolValue];
         if (self.activeRoom && [self.activeRoom.roomId isEqualToString:rid] && uid.length > 0) {
             if (!self.roomDetachedByUserId) self.roomDetachedByUserId = [NSMutableDictionary dictionary];
@@ -1059,7 +1196,7 @@ NSNotificationName const SPSocialMessageDidRecallNotification = @"com.dyyxs.spot
             [[NSNotificationCenter defaultCenter] postNotificationName:SPSocialRoomDidUpdateNotification object:self];
         }
     } else if ([event isEqualToString:@"room.vote_skip"]) {
-        NSString *rid = [data[@"roomId"] isKindOfClass:NSString.class] ? data[@"roomId"] : [data[@"roomId"] stringValue];
+        NSString *rid = SPSafeSocialIDString(data[@"roomId"]);
         if (self.activeRoom && [self.activeRoom.roomId isEqualToString:rid]) {
             NSInteger cnt = [data[@"count"] respondsToSelector:@selector(integerValue)] ? [data[@"count"] integerValue] : 1;
             NSInteger req = [data[@"required"] respondsToSelector:@selector(integerValue)] ? [data[@"required"] integerValue] : 1;
@@ -1085,12 +1222,20 @@ NSNotificationName const SPSocialMessageDidRecallNotification = @"com.dyyxs.spot
             }
         }
     } else if ([event isEqualToString:@"room.closed"]) {
-        NSString *rid = [data[@"roomId"] isKindOfClass:NSString.class] ? data[@"roomId"] : [data[@"roomId"] stringValue];
+        NSString *rid = SPSafeSocialIDString(data[@"roomId"]);
         if (self.activeRoom && [self.activeRoom.roomId isEqualToString:rid]) {
+            NSString *closedRoomName = self.activeRoom.name ?: @"一起听房间";
+            NSArray<SPTrack *> *playedSnapshot = [self activeRoomPlayedTracks];
             [self stopRoomSyncEngine];
             self.activeRoom = nil;
+            self.handlingRoomTrackFinish = NO;
             self.roomLocallyDetached = NO;
-            [SPToast showMessage:@"一起听房间已关闭"];
+            [self.roomMessagesMutable removeAllObjects];
+            [self.roomLocalHistoryMutable removeAllObjects];
+            [self.roomDetachedByUserId removeAllObjects];
+            [[NSNotificationCenter defaultCenter] postNotificationName:SPSocialRoomDidCloseNotification
+                                                                object:self
+                                                              userInfo:@{@"roomName": closedRoomName, @"tracks": playedSnapshot ?: @[]}];
             [[NSNotificationCenter defaultCenter] postNotificationName:SPSocialRoomDidUpdateNotification object:self];
         }
     }
@@ -1141,6 +1286,10 @@ NSNotificationName const SPSocialMessageDidRecallNotification = @"com.dyyxs.spot
     [[SPSocialAPIClient shared] voteSkipInRoom:self.activeRoom.roomId completion:^(NSInteger count, NSInteger required, BOOL passed, SPSocialRoom *room, NSError *error) {
         if (!error && room) {
             weakSelf.activeRoom = room;
+            [weakSelf syncLocalRoomHistoryWithRoom:room];
+            if (passed && !weakSelf.roomLocallyDetached) {
+                [weakSelf applyRoomPlaybackState:room];
+            }
             [[NSNotificationCenter defaultCenter] postNotificationName:SPSocialRoomDidUpdateNotification object:weakSelf];
         }
         if (completion) completion(count, required, passed, error);
@@ -1156,6 +1305,7 @@ NSNotificationName const SPSocialMessageDidRecallNotification = @"com.dyyxs.spot
     [[SPSocialAPIClient shared] transferRoomHost:self.activeRoom.roomId toUserId:targetUserId completion:^(SPSocialRoom *room, NSError *error) {
         if (!error && room) {
             weakSelf.activeRoom = room;
+            [weakSelf syncLocalRoomHistoryWithRoom:room];
             [[NSNotificationCenter defaultCenter] postNotificationName:SPSocialRoomDidUpdateNotification object:weakSelf];
         }
         if (completion) completion(error);

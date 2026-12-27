@@ -54,10 +54,10 @@
         [self addSubview:_guestIconView];
 
         _unreadDot = [UIView new];
-        _unreadDot.backgroundColor = SPTheme.dangerColor;
+        _unreadDot.backgroundColor = SPTheme.socialVioletFillColor;
         _unreadDot.layer.cornerRadius = 4.5;
         _unreadDot.layer.borderWidth = 1.5;
-        _unreadDot.layer.borderColor = SPTheme.backgroundColor.CGColor;
+        _unreadDot.layer.borderColor = [SPTheme.backgroundColor resolvedColorWithTraitCollection:[SPTheme resolvedTraitCollectionForView:self]].CGColor;
         _unreadDot.userInteractionEnabled = NO;
         _unreadDot.hidden = YES;
         [self addSubview:_unreadDot];

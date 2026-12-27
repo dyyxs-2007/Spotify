@@ -250,6 +250,48 @@
     });
 }
 
+- (void)markMessageRecalledWithId:(NSString *)messageId inConversationId:(NSString *)conversationId {
+    if (messageId.length == 0 || conversationId.length == 0) return;
+    int64_t mid = [messageId longLongValue];
+    NSString *cid = [conversationId copy];
+    dispatch_async(self.dbQueue, ^{
+        if (!self.db) return;
+        const char *selSql = "SELECT json FROM messages WHERE id = ? AND conversation_id = ? LIMIT 1;";
+        sqlite3_stmt *sel = NULL;
+        NSString *existingJSON = nil;
+        if (sqlite3_prepare_v2(self.db, selSql, -1, &sel, NULL) == SQLITE_OK) {
+            sqlite3_bind_int64(sel, 1, mid);
+            sqlite3_bind_text(sel, 2, cid.UTF8String, -1, SQLITE_TRANSIENT);
+            if (sqlite3_step(sel) == SQLITE_ROW) {
+                const unsigned char *text = sqlite3_column_text(sel, 0);
+                if (text) existingJSON = [NSString stringWithUTF8String:(const char *)text];
+            }
+        }
+        sqlite3_finalize(sel);
+        if (!existingJSON) return;
+
+        NSDictionary *orig = [self objectFromJSONString:existingJSON];
+        if (![orig isKindOfClass:NSDictionary.class]) return;
+        NSMutableDictionary *mut = [orig mutableCopy];
+        mut[@"type"] = @"recalled";
+        mut[@"body"] = @"撤回了一条消息";
+        mut[@"recalled"] = @YES;
+        [mut removeObjectForKey:@"payload"];
+        NSString *updatedJSON = [self jsonStringFromObject:mut];
+        if (!updatedJSON) return;
+
+        const char *updSql = "UPDATE messages SET json = ? WHERE id = ? AND conversation_id = ?;";
+        sqlite3_stmt *upd = NULL;
+        if (sqlite3_prepare_v2(self.db, updSql, -1, &upd, NULL) == SQLITE_OK) {
+            sqlite3_bind_text(upd, 1, updatedJSON.UTF8String, -1, SQLITE_TRANSIENT);
+            sqlite3_bind_int64(upd, 2, mid);
+            sqlite3_bind_text(upd, 3, cid.UTF8String, -1, SQLITE_TRANSIENT);
+            sqlite3_step(upd);
+        }
+        sqlite3_finalize(upd);
+    });
+}
+
 - (NSArray<SPSocialMessage *> *)loadMessagesForConversationId:(NSString *)conversationId limit:(NSInteger)limit {
     __block NSMutableArray<SPSocialMessage *> *rev = [NSMutableArray array];
     if (conversationId.length == 0) return rev;

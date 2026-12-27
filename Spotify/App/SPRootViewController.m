@@ -364,18 +364,19 @@ static const CGFloat SPDockTabBarHeight = 52.0;
 - (void)setBottomDockHidden:(BOOL)hidden animated:(BOOL)animated {
     self.bottomDockHidden = hidden;
     [self updateTabDockMetrics];
-    void (^apply)(void) = ^{
-        CGFloat a = hidden ? 0.0 : 1.0;
+    void (^applyCurrent)(void) = ^{
+        BOOL h = self.bottomDockHidden;
+        CGFloat a = h ? 0.0 : 1.0;
         self.dockFadeScrim.alpha = a;
         self.tabBarOpaqueBackdrop.alpha = a;
         self.customTabBar.alpha = a;
         self.miniPlayer.alpha = a;
-        self.dockFadeScrim.hidden = hidden;
-        self.tabBarOpaqueBackdrop.hidden = hidden;
-        self.customTabBar.hidden = hidden;
-        self.miniPlayer.hidden = hidden;
-        self.customTabBar.userInteractionEnabled = !hidden;
-        self.miniPlayer.userInteractionEnabled = !hidden;
+        self.dockFadeScrim.hidden = h;
+        self.tabBarOpaqueBackdrop.hidden = h;
+        self.customTabBar.hidden = h;
+        self.miniPlayer.hidden = h;
+        self.customTabBar.userInteractionEnabled = !h;
+        self.miniPlayer.userInteractionEnabled = !h;
     };
     if (animated && !UIAccessibilityIsReduceMotionEnabled()) {
         if (!hidden) {
@@ -384,17 +385,20 @@ static const CGFloat SPDockTabBarHeight = 52.0;
             self.customTabBar.hidden = NO;
             self.miniPlayer.hidden = NO;
         }
-        [UIView animateWithDuration:SPMotionStandard delay:0 options:UIViewAnimationOptionCurveEaseOut animations:^{
-            CGFloat a = hidden ? 0.0 : 1.0;
+        [UIView animateWithDuration:SPMotionStandard
+                              delay:0
+                            options:UIViewAnimationOptionBeginFromCurrentState | UIViewAnimationOptionCurveEaseOut
+                         animations:^{
+            CGFloat a = self.bottomDockHidden ? 0.0 : 1.0;
             self.dockFadeScrim.alpha = a;
             self.tabBarOpaqueBackdrop.alpha = a;
             self.customTabBar.alpha = a;
             self.miniPlayer.alpha = a;
         } completion:^(BOOL finished) {
-            apply();
+            applyCurrent();
         }];
     } else {
-        apply();
+        applyCurrent();
     }
     [self updateTabDockMetrics];
 }

@@ -115,6 +115,10 @@ class APNsService {
       let statusCode = 0;
       req.on('response', (headers) => {
         statusCode = Number(headers[':status'] || 0);
+        req.resume();
+      });
+      req.on('data', () => {
+        // Drain error/response payload so HTTP/2 stream always reaches 'end'
       });
       req.on('end', () => {
         if (statusCode === 410) {

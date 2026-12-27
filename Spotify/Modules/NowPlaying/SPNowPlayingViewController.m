@@ -272,6 +272,10 @@
                                              selector:@selector(updateRoomReturnPill)
                                                  name:SPSocialStateDidUpdateNotification
                                                object:nil];
+    [[NSNotificationCenter defaultCenter] addObserver:self
+                                             selector:@selector(updateRoomReturnPill)
+                                                 name:SPSocialRoomDidUpdateNotification
+                                               object:nil];
     [self reloadAllAnimated:NO];
     [self updateAudioRouteUI];
     [self updateRoomReturnPill];
@@ -283,6 +287,11 @@
 
 - (void)viewDidLayoutSubviews {
     [super viewDidLayoutSubviews];
+    CGFloat safeBottom = self.view.safeAreaInsets.bottom;
+    if (fabs(self.mainScrollView.contentInset.bottom - safeBottom) > 0.5) {
+        self.mainScrollView.contentInset = UIEdgeInsetsMake(0, 0, safeBottom, 0);
+        self.mainScrollView.verticalScrollIndicatorInsets = UIEdgeInsetsMake(0, 0, safeBottom, 0);
+    }
     [self.mainScrollView layoutIfNeeded];
     [self.playerStageView layoutIfNeeded];
     [self updateTrackPagerDimensionsIfNeeded];
@@ -1461,44 +1470,66 @@ shouldBeRequiredToFailByGestureRecognizer:(UIGestureRecognizer *)otherGestureRec
     [SPHaptics light];
     SPTrack *track = [SPPlayerService shared].currentTrack;
     if (!track) return;
-    UIAlertController *sheet = [UIAlertController alertControllerWithTitle:track.name
-                                                                   message:[track artistNames]
-                                                            preferredStyle:UIAlertControllerStyleActionSheet];
-    sheet.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
-    sheet.view.tintColor = SPTheme.brandGreenColor;
-
     __weak typeof(self) weakSelf = self;
-    [sheet addAction:[UIAlertAction actionWithTitle:@"查看高清封面" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
-        [weakSelf presentCoverPreview];
-    }]];
-    [sheet addAction:[UIAlertAction actionWithTitle:@"全屏实时歌词" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
-        [weakSelf presentFullScreenLyrics];
-    }]];
     BOOL isLiked = [[SPLibraryStore shared] isTrackLiked:track.identifier];
-    [sheet addAction:[UIAlertAction actionWithTitle:(isLiked ? @"取消喜欢" : @"喜欢这首歌")
-                                              style:UIAlertActionStyleDefault
-                                            handler:^(UIAlertAction *action) {
-        [weakSelf likeTapped];
-    }]];
-    [sheet addAction:[UIAlertAction actionWithTitle:@"添加到歌单..." style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
-        [SPLibraryActionSheet presentAddTrack:track toPlaylistFrom:weakSelf];
-    }]];
-    [sheet addAction:[UIAlertAction actionWithTitle:@"下一首播放" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
-        [[SPPlayerService shared] insertNextTrack:track];
-        [SPToast showMessage:@"已添加到下一首播放"];
-    }]];
-    [sheet addAction:[UIAlertAction actionWithTitle:@"分享给好友..." style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
-        [weakSelf shareTrackToFriend:track];
-    }]];
     NSString *roomActionTitle = [SPSocialManager shared].activeRoom
         ? @"同步切歌到当前一起听房间"
         : @"用这首歌开启一起听房间";
-    [sheet addAction:[UIAlertAction actionWithTitle:roomActionTitle style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
-        [weakSelf listenTogetherWithTrack:track];
-    }]];
-    [sheet addAction:[UIAlertAction actionWithTitle:@"取消" style:UIAlertActionStyleCancel handler:nil]];
-    [SPTheme configurePopoverForViewController:sheet sourceView:self.moreButton presentingVC:self];
-    [self presentViewController:sheet animated:YES completion:nil];
+
+    NSArray<SPBottomSheetOption *> *opts = @[
+        [SPBottomSheetOption optionWithIcon:(isLiked ? @"heart.fill" : @"heart")
+                                  iconColor:SPTheme.accentColor
+                                      title:(isLiked ? @"取消喜欢" : @"喜欢这首歌")
+                                   subtitle:nil
+                                   selected:NO
+                                     action:^{ [weakSelf likeTapped]; }],
+        [SPBottomSheetOption optionWithIcon:@"text.badge.plus"
+                                  iconColor:SPTheme.textPrimaryColor
+                                      title:@"添加到歌单"
+                                   subtitle:nil
+                                   selected:NO
+                                     action:^{ [SPLibraryActionSheet presentAddTrack:track toPlaylistFrom:weakSelf]; }],
+        [SPBottomSheetOption optionWithIcon:@"text.insert"
+                                  iconColor:SPTheme.textPrimaryColor
+                                      title:@"下一首播放"
+                                   subtitle:nil
+                                   selected:NO
+                                     action:^{
+            [[SPPlayerService shared] insertNextTrack:track];
+            [SPToast showMessage:@"已添加到下一首播放"];
+        }],
+        [SPBottomSheetOption optionWithIcon:@"paperplane"
+                                  iconColor:SPTheme.socialBlueColor
+                                      title:@"分享给好友"
+                                   subtitle:nil
+                                   selected:NO
+                                     action:^{ [weakSelf shareTrackToFriend:track]; }],
+        [SPBottomSheetOption optionWithIcon:@"headphones"
+                                  iconColor:SPTheme.socialBlueColor
+                                      title:roomActionTitle
+                                   subtitle:nil
+                                   selected:NO
+                                     action:^{ [weakSelf listenTogetherWithTrack:track]; }],
+        [SPBottomSheetOption optionWithIcon:@"photo"
+                                  iconColor:SPTheme.textSecondaryColor
+                                      title:@"查看高清封面"
+                                   subtitle:nil
+                                   selected:NO
+                                     action:^{ [weakSelf presentCoverPreview]; }],
+        [SPBottomSheetOption optionWithIcon:@"quote.bubble"
+                                  iconColor:SPTheme.textSecondaryColor
+                                      title:@"全屏实时歌词"
+                                   subtitle:nil
+                                   selected:NO
+                                     action:^{ [weakSelf presentFullScreenLyrics]; }],
+    ];
+    SPBottomSheetController *sheet = [SPBottomSheetController optionsSheetWithTitle:track.name ?: @"正在播放"
+                                                                           subtitle:[track artistNames]
+                                                                         headerIcon:@"music.note"
+                                                                    headerIconColor:SPTheme.accentColor
+                                                                            options:opts];
+    sheet.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
+    [sheet presentFrom:self];
 }
 
 - (void)shareTrackToFriend:(SPTrack *)track {
@@ -1516,7 +1547,7 @@ shouldBeRequiredToFailByGestureRecognizer:(UIGestureRecognizer *)otherGestureRec
     NSMutableArray<SPBottomSheetOption *> *opts = [NSMutableArray array];
     for (SPSocialUser *f in friends) {
         [opts addObject:[SPBottomSheetOption optionWithIcon:@"paperplane.fill"
-                                                  iconColor:SPTheme.accentColor
+                                                  iconColor:SPTheme.socialBlueColor
                                                       title:f.nickname
                                                    subtitle:[NSString stringWithFormat:@"@%@", f.username]
                                                    selected:NO

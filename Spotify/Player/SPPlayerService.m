@@ -124,18 +124,23 @@ static NSString * const SPPlayerPreloadEnabledDefaultsKey = @"sp_preload_enabled
 - (NSArray<SPTrack *> *)upNextTracks { return self.queue.upNextTracks; }
 
 - (NSTimeInterval)currentTime {
-    if (!self.currentTrackLoadedInEngine && self.pendingSeekTime >= 0) {
-        return self.pendingSeekTime;
+    if (!self.currentTrackLoadedInEngine) {
+        return (self.pendingSeekTime >= 0) ? self.pendingSeekTime : 0.0;
     }
     return self.engine.currentTime;
 }
 
 - (NSTimeInterval)duration {
+    if (!self.currentTrackLoadedInEngine) {
+        return self.currentTrack.duration;
+    }
     if (self.engine.duration > 0) return self.engine.duration;
     return self.currentTrack.duration;
 }
 
-- (NSTimeInterval)bufferedTime { return self.engine.bufferedTime; }
+- (NSTimeInterval)bufferedTime {
+    return self.currentTrackLoadedInEngine ? self.engine.bufferedTime : 0.0;
+}
 
 #pragma mark - Commands
 
@@ -400,16 +405,13 @@ static NSString * const SPPlayerPreloadEnabledDefaultsKey = @"sp_preload_enabled
     self.lastSyncedDuration = 0;
     self.lastPlaybackUsedCache = NO;
     [[SPListeningStatsStore shared] recordPlaybackProgressForTrack:nil isPlaying:NO];
-    // 切歌时立刻暂停上一首音频，避免新曲 URL 解析期间旧歌继续出声或点暂停后“假暂停”
-    if (self.engine.state == SPPlaybackStatePlaying || self.engine.state == SPPlaybackStateLoading) {
-        [self.engine pause];
-    }
+    // 切歌时立刻停止并卸载上一首音频项，清空旧进度/时长，杜绝新曲加载期间进度条停留在上一首歌
+    [self.engine stop];
 
     [self notify:@selector(playerDidChangeTrack:)];
     [self notify:@selector(playerDidUpdateProgress:)];
 
     if (!track) {
-        [self.engine stop];
         [self updateState:SPPlaybackStateIdle];
         return;
     }
@@ -528,6 +530,7 @@ static NSString * const SPPlayerPreloadEnabledDefaultsKey = @"sp_preload_enabled
 #pragma mark - SPAudioEngineDelegate
 
 - (void)audioEngine:(id<SPAudioEngine>)engine didChangeState:(SPPlaybackState)state {
+    if (!self.currentTrackLoadedInEngine) return;
     [self updateState:state];
 }
 
@@ -535,6 +538,7 @@ static NSString * const SPPlayerPreloadEnabledDefaultsKey = @"sp_preload_enabled
 didUpdateCurrentTime:(NSTimeInterval)currentTime
            duration:(NSTimeInterval)duration
        bufferedTime:(NSTimeInterval)bufferedTime {
+    if (!self.currentTrackLoadedInEngine) return;
     // 真实流媒体时长解析出来后回写，防止假时长与真时长不一致引发后续跳变
     if (duration > 0 && self.currentTrack && fabs(self.currentTrack.duration - duration) > 1.0) {
         self.currentTrack.duration = duration;
@@ -548,6 +552,7 @@ didUpdateCurrentTime:(NSTimeInterval)currentTime
 }
 
 - (void)audioEngineDidFinishPlaying:(id<SPAudioEngine>)engine {
+    if (!self.currentTrackLoadedInEngine) return;
     SPTrack *finishedTrack = self.currentTrack;
     if (finishedTrack && self.onTrackDidFinishIntercept && self.onTrackDidFinishIntercept(finishedTrack)) {
         [self.engine pause];
@@ -577,6 +582,7 @@ didUpdateCurrentTime:(NSTimeInterval)currentTime
 }
 
 - (void)audioEngine:(id<SPAudioEngine>)engine didFailWithError:(NSError *)error {
+    if (!self.currentTrackLoadedInEngine) return;
     [[SPAudioCacheManager shared] invalidateCacheForTrack:self.currentTrack];
     [self handlePlaybackFailureWithMessage:error.localizedDescription ?: @"音频播放失败"];
 }

@@ -214,6 +214,7 @@ typedef NS_ENUM(NSInteger, SPBottomSheetMode) {
 @property (nonatomic, strong) NSMutableArray<UIView *> *fieldContainers;
 @property (nonatomic, strong) NSMutableArray<UITextField *> *textFields;
 @property (nonatomic, strong, nullable) UISegmentedControl *segmentControl;
+@property (nonatomic, strong, nullable) UIView *highlightCodeBox;
 @property (nonatomic, assign) BOOL hasAnimatedIn;
 @property (nonatomic, assign) BOOL isDismissing;
 @end
@@ -293,7 +294,9 @@ typedef NS_ENUM(NSInteger, SPBottomSheetMode) {
 - (void)viewDidLoad {
     [super viewDidLoad];
     self.view.backgroundColor = UIColor.clearColor;
-    self.overrideUserInterfaceStyle = SPTheme.interfaceStyle;
+    if (self.overrideUserInterfaceStyle == UIUserInterfaceStyleUnspecified) {
+        self.overrideUserInterfaceStyle = SPTheme.interfaceStyle;
+    }
     _optionCards = [NSMutableArray array];
     _fieldContainers = [NSMutableArray array];
     _textFields = [NSMutableArray array];
@@ -551,8 +554,8 @@ typedef NS_ENUM(NSInteger, SPBottomSheetMode) {
             codeBox.layer.cornerRadius = SPRadiusMD;
             codeBox.layer.cornerCurve = kCACornerCurveContinuous;
             codeBox.layer.borderWidth = 1.2;
-            codeBox.layer.borderColor = [SPTheme.accentColor colorWithAlphaComponent:0.45].CGColor;
             [codeBox addTarget:self action:@selector(copyHighlightCode) forControlEvents:UIControlEventTouchUpInside];
+            self.highlightCodeBox = codeBox;
 
             UILabel *codeLbl = [UILabel new];
             codeLbl.text = self.highlightCode;
@@ -646,6 +649,10 @@ typedef NS_ENUM(NSInteger, SPBottomSheetMode) {
     for (SPBottomSheetOptionCard *card in self.optionCards) {
         [card refreshAppearance];
     }
+    if (self.highlightCodeBox) {
+        UIColor *codeAccent = [SPTheme.accentColor resolvedColorWithTraitCollection:tc];
+        self.highlightCodeBox.layer.borderColor = [codeAccent colorWithAlphaComponent:0.45].CGColor;
+    }
 }
 
 - (void)traitCollectionDidChange:(UITraitCollection *)previousTraitCollection {
@@ -709,7 +716,8 @@ typedef NS_ENUM(NSInteger, SPBottomSheetMode) {
     if (self.highlightCode.length == 0) return;
     [SPHaptics light];
     UIPasteboard.generalPasteboard.string = self.highlightCode;
-    [SPToast showMessage:@"恢复码已复制到剪贴板"];
+    NSString *msg = (self.qrContentURL.length > 0) ? @"已复制到剪贴板" : @"恢复码已复制到剪贴板";
+    [SPToast showMessage:msg];
 }
 
 - (void)handleConfirm {

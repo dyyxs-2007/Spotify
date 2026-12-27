@@ -612,7 +612,7 @@
         self.avatarStatusBadge.backgroundColor = st.isBusy
             ? SPTheme.socialAmberColor
             : SPTheme.highlightColor;
-        self.statusEntryButton.tintColor = st.isBusy ? SPTheme.socialAmberColor : SPTheme.socialVioletColor;
+        self.statusEntryButton.tintColor = st.isBusy ? SPTheme.socialAmberColor : SPTheme.socialBlueColor;
     } else {
         self.statusEntryButton.tintColor = SPTheme.textSecondaryColor;
     }
@@ -670,7 +670,7 @@
     NSInteger s = sec % 60;
     self.sleepSubtitleLabel.hidden = NO;
     self.sleepSubtitleLabel.text = [NSString stringWithFormat:@"剩余 %02ld:%02ld", (long)m, (long)s];
-    self.sleepSubtitleLabel.textColor = SPTheme.socialVioletColor;
+    self.sleepSubtitleLabel.textColor = SPTheme.socialAmberColor;
 }
 
 - (void)themeDidChange {
@@ -782,7 +782,7 @@
     for (NSNumber *mins in durations) {
         NSInteger m = mins.integerValue;
         [opts addObject:[SPBottomSheetOption optionWithIcon:@"moon.zzz.fill"
-                                                  iconColor:SPTheme.socialVioletColor
+                                                  iconColor:SPTheme.socialAmberColor
                                                       title:[NSString stringWithFormat:@"%ld 分钟后暂停", (long)m]
                                                    subtitle:nil
                                                    selected:NO
@@ -807,7 +807,7 @@
     SPBottomSheetController *sheet = [SPBottomSheetController optionsSheetWithTitle:@"睡眠定时"
                                                                            subtitle:nil
                                                                          headerIcon:@"moon.zzz.fill"
-                                                                    headerIconColor:SPTheme.socialVioletColor
+                                                                    headerIconColor:SPTheme.socialAmberColor
                                                                             options:opts];
     [sheet presentFrom:self];
 }

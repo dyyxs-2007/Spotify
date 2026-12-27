@@ -260,6 +260,15 @@ static UIColor *SPDynamicColor(UIColor *darkColor, UIColor *lightColor) {
     return SPDynamicColor([UIColor sp_colorWithHex:0x2B2D3B], UIColor.whiteColor);
 }
 
++ (UIColor *)roomCardSurfaceColor {
+    return SPDynamicColor([UIColor colorWithRed:0.105 green:0.112 blue:0.138 alpha:0.90],
+                          [UIColor colorWithWhite:1.0 alpha:0.95]);
+}
+
++ (UIColor *)skeletonBaseColor {
+    return SPDynamicColor([UIColor sp_colorWithHex:0x222222], [UIColor sp_colorWithHex:0xE5E7EB]);
+}
+
 #pragma mark - Typography Scale (8 Discrete Tiers)
 
 + (UIFont *)fontOfSize:(CGFloat)size weight:(UIFontWeight)weight {

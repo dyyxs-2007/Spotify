@@ -8,6 +8,7 @@
 #import "SPGradientView.h"
 #import "SPSkeletonView.h"
 #import "SPScaleButton.h"
+#import "SPBottomSheetController.h"
 #import "SPMediaCells.h"
 #import "SPMusicRepository.h"
 #import "SPLibraryStore.h"
@@ -92,7 +93,33 @@
     BOOL isLocalPlaylist = ([[SPLibraryStore shared] localPlaylistWithId:self.mediaItem.identifier] != nil);
     if (self.tracks.count == 0 && !isLocalPlaylist) {
         [self loadDetail];
+    } else {
+        [self updateEmptyFooter];
     }
+}
+
+- (void)updateEmptyFooter {
+    if (self.tracks.count > 0 || self.skeletonView != nil) {
+        self.tableView.tableFooterView = nil;
+        return;
+    }
+    UIView *footer = [[UIView alloc] initWithFrame:CGRectMake(0, 0, CGRectGetWidth(self.view.bounds), 140)];
+    UILabel *lbl = [UILabel new];
+    BOOL isLiked = [self.mediaItem.identifier isEqualToString:@"liked_songs"];
+    lbl.text = isLiked
+        ? @"还没有点赞的歌曲\n播放时轻点红心，喜欢的歌会出现在这里"
+        : @"歌单里还没有歌曲\n在歌曲右侧「…」菜单中可随时添加到此歌单";
+    lbl.font = [SPTheme fontOfSize:14 weight:UIFontWeightMedium];
+    lbl.textColor = SPTheme.textSecondaryColor;
+    lbl.textAlignment = NSTextAlignmentCenter;
+    lbl.numberOfLines = 0;
+    [footer addSubview:lbl];
+    [lbl mas_makeConstraints:^(MASConstraintMaker *make) {
+        make.center.equalTo(footer);
+        make.left.equalTo(footer).offset(36);
+        make.right.equalTo(footer).offset(-36);
+    }];
+    self.tableView.tableFooterView = footer;
 }
 
 - (void)libraryDidUpdate {
@@ -115,6 +142,7 @@
                                  isPlaying:[self isPlayingCurrentContext]
                             shuffleEnabled:[SPPlayerService shared].isShuffleEnabled];
         [self updateHeaderLayout];
+        [self updateEmptyFooter];
         [self.tableView reloadData];
     } else if (self.mediaItem.mediaType == SPMediaTypePlaylist
                && [[SPLibraryStore shared] isUserCreatedPlaylistId:self.mediaItem.identifier]
@@ -141,6 +169,9 @@
     _tableView = [[UITableView alloc] initWithFrame:CGRectZero style:UITableViewStylePlain];
     _tableView.backgroundColor = UIColor.clearColor;
     _tableView.separatorStyle = UITableViewCellSeparatorStyleNone;
+    if (@available(iOS 15.0, *)) {
+        _tableView.sectionHeaderTopPadding = 0;
+    }
     _tableView.dataSource = self;
     _tableView.delegate = self;
     _tableView.showsVerticalScrollIndicator = NO;
@@ -392,60 +423,86 @@
 }
 
 - (void)handleHeaderMore {
-    UIAlertController *sheet = [UIAlertController alertControllerWithTitle:self.mediaItem.title
-                                                                   message:nil
-                                                            preferredStyle:UIAlertControllerStyleActionSheet];
-    sheet.overrideUserInterfaceStyle = SPTheme.interfaceStyle;
-    sheet.view.tintColor = SPTheme.accentColor;
-
     __weak typeof(self) weakSelf = self;
     BOOL isUserPlaylist = [[SPLibraryStore shared] isUserCreatedPlaylistId:self.mediaItem.identifier];
+    NSMutableArray<SPBottomSheetOption *> *opts = [NSMutableArray array];
     if (isUserPlaylist) {
-        [sheet addAction:[UIAlertAction actionWithTitle:@"删除此歌单" style:UIAlertActionStyleDestructive handler:^(UIAlertAction *action) {
+        SPBottomSheetOption *delOpt = [SPBottomSheetOption optionWithIcon:@"trash"
+                                                                iconColor:SPTheme.dangerColor
+                                                                    title:@"删除此歌单"
+                                                                 subtitle:@"从你的音乐库中移除此个人歌单"
+                                                                 selected:NO
+                                                                   action:^{
             [[SPLibraryStore shared] deletePlaylistWithId:weakSelf.mediaItem.identifier];
             [SPToast showMessage:@"已删除歌单"];
             [weakSelf.navigationController popViewControllerAnimated:YES];
-        }]];
+        }];
+        delOpt.destructive = YES;
+        [opts addObject:delOpt];
     } else if (self.tracks.count > 0 && ![self.mediaItem.identifier isEqualToString:SPLikedSongsPlaylistId]) {
-        [sheet addAction:[UIAlertAction actionWithTitle:@"另存为我的歌单" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
-            SPPlaylist *saved = [[SPLibraryStore shared] createPlaylistWithName:weakSelf.mediaItem.title desc:@"从推荐歌单收藏"];
-            for (NSInteger i = (NSInteger)weakSelf.tracks.count - 1; i >= 0; i--) {
-                [[SPLibraryStore shared] addTrack:weakSelf.tracks[i] toPlaylistId:saved.identifier];
-            }
-            [SPToast showMessage:[NSString stringWithFormat:@"已保存为「%@」", saved.name]];
+        [opts addObject:[SPBottomSheetOption optionWithIcon:@"text.badge.plus"
+                                                  iconColor:SPTheme.accentColor
+                                                      title:@"另存为我的歌单"
+                                                   subtitle:[NSString stringWithFormat:@"将全部 %lu 首曲目保存到我的音乐库", (unsigned long)self.tracks.count]
+                                                   selected:NO
+                                                     action:^{
+            SPPlaylist *saved = [[SPLibraryStore shared] createPlaylistWithName:weakSelf.mediaItem.title
+                                                                           desc:@"从推荐歌单收藏"
+                                                                         tracks:weakSelf.tracks];
+            [SPToast showMessage:[NSString stringWithFormat:@"已保存为「%@」（%lu 首）", saved.name, (unsigned long)saved.tracks.count]];
         }]];
     }
-    [sheet addAction:[UIAlertAction actionWithTitle:@"取消" style:UIAlertActionStyleCancel handler:nil]];
-    [SPTheme configurePopoverForViewController:sheet sourceView:nil presentingVC:self];
-    [self presentViewController:sheet animated:YES completion:nil];
+    if (opts.count == 0) {
+        [SPToast showMessage:@"暂无更多可执行操作"];
+        return;
+    }
+    SPBottomSheetController *sheet = [SPBottomSheetController optionsSheetWithTitle:self.mediaItem.title ?: @"歌单选项"
+                                                                           subtitle:nil
+                                                                         headerIcon:@"music.note.list"
+                                                                    headerIconColor:SPTheme.accentColor
+                                                                            options:opts];
+    [sheet presentFrom:self];
 }
 
 - (void)showActionSheetForTrack:(SPTrack *)track atIndex:(NSInteger)index {
-    UIAlertController *sheet = [UIAlertController alertControllerWithTitle:track.name
-                                                                   message:[track artistNames]
-                                                            preferredStyle:UIAlertControllerStyleActionSheet];
-    sheet.overrideUserInterfaceStyle = SPTheme.interfaceStyle;
-    sheet.view.tintColor = SPTheme.accentColor;
-
     SPLibraryStore *store = [SPLibraryStore shared];
     BOOL isLiked = [store isTrackLiked:track.identifier];
     __weak typeof(self) weakSelf = self;
 
-    [sheet addAction:[UIAlertAction actionWithTitle:(isLiked ? @"取消喜欢" : @"喜欢这首歌")
-                                              style:UIAlertActionStyleDefault
-                                            handler:^(UIAlertAction *action) {
+    NSMutableArray<SPBottomSheetOption *> *opts = [NSMutableArray array];
+    [opts addObject:[SPBottomSheetOption optionWithIcon:(isLiked ? @"heart.fill" : @"heart")
+                                              iconColor:SPTheme.accentColor
+                                                  title:(isLiked ? @"取消喜欢" : @"喜欢这首歌")
+                                               subtitle:nil
+                                               selected:NO
+                                                 action:^{
         BOOL likedNow = [store toggleLikeTrack:track];
         [SPHaptics medium];
         [SPToast showMessage:likedNow ? @"已添加到「已点赞的歌曲」" : @"已取消点赞"];
     }]];
-    [sheet addAction:[UIAlertAction actionWithTitle:@"添加到歌单..." style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
+    [opts addObject:[SPBottomSheetOption optionWithIcon:@"text.badge.plus"
+                                              iconColor:SPTheme.textPrimaryColor
+                                                  title:@"添加到歌单"
+                                               subtitle:nil
+                                               selected:NO
+                                                 action:^{
         [SPLibraryActionSheet presentAddTrack:track toPlaylistFrom:weakSelf];
     }]];
-    [sheet addAction:[UIAlertAction actionWithTitle:@"下一首播放" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
+    [opts addObject:[SPBottomSheetOption optionWithIcon:@"text.insert"
+                                              iconColor:SPTheme.textPrimaryColor
+                                                  title:@"下一首播放"
+                                               subtitle:nil
+                                               selected:NO
+                                                 action:^{
         [[SPPlayerService shared] insertNextTrack:track];
         [SPToast showMessage:@"已添加到下一首播放"];
     }]];
-    [sheet addAction:[UIAlertAction actionWithTitle:@"立即播放" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
+    [opts addObject:[SPBottomSheetOption optionWithIcon:@"play.fill"
+                                              iconColor:SPTheme.accentColor
+                                                  title:@"立即播放"
+                                               subtitle:nil
+                                               selected:NO
+                                                 action:^{
         NSUInteger currentIdx = [weakSelf.tracks indexOfObject:track];
         if (currentIdx == NSNotFound && weakSelf.tracks.count > 0) {
             currentIdx = (NSUInteger)MIN(MAX(index, 0), (NSInteger)weakSelf.tracks.count - 1);
@@ -455,14 +512,24 @@
         }
     }]];
     if ([store localPlaylistWithId:self.mediaItem.identifier] != nil) {
-        [sheet addAction:[UIAlertAction actionWithTitle:@"从此歌单移除" style:UIAlertActionStyleDestructive handler:^(UIAlertAction *action) {
+        SPBottomSheetOption *rmOpt = [SPBottomSheetOption optionWithIcon:@"minus.circle"
+                                                               iconColor:SPTheme.dangerColor
+                                                                   title:@"从此歌单移除"
+                                                                subtitle:nil
+                                                                selected:NO
+                                                                  action:^{
             [store removeTrackId:track.identifier fromPlaylistId:weakSelf.mediaItem.identifier];
             [SPToast showMessage:@"已从歌单移除"];
-        }]];
+        }];
+        rmOpt.destructive = YES;
+        [opts addObject:rmOpt];
     }
-    [sheet addAction:[UIAlertAction actionWithTitle:@"取消" style:UIAlertActionStyleCancel handler:nil]];
-    [SPTheme configurePopoverForViewController:sheet sourceView:nil presentingVC:self];
-    [self presentViewController:sheet animated:YES completion:nil];
+    SPBottomSheetController *sheet = [SPBottomSheetController optionsSheetWithTitle:track.name ?: @"歌曲操作"
+                                                                           subtitle:[track artistNames]
+                                                                         headerIcon:@"music.note"
+                                                                    headerIconColor:SPTheme.accentColor
+                                                                            options:opts];
+    [sheet presentFrom:self];
 }
 
 - (void)tableView:(UITableView *)tableView didSelectRowAtIndexPath:(NSIndexPath *)indexPath {

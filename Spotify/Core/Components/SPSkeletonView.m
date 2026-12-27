@@ -13,11 +13,7 @@
 
 - (instancetype)initWithCornerRadius:(CGFloat)cornerRadius {
     if (self = [super initWithFrame:CGRectZero]) {
-        self.backgroundColor = [UIColor colorWithDynamicProvider:^UIColor *(UITraitCollection *traitCollection) {
-            return (traitCollection.userInterfaceStyle == UIUserInterfaceStyleLight)
-                ? [UIColor sp_colorWithHex:0xE5E7EB]
-                : [UIColor sp_colorWithHex:0x222222];
-        }];
+        self.backgroundColor = SPTheme.skeletonBaseColor;
         self.layer.cornerRadius = cornerRadius;
         self.layer.cornerCurve = kCACornerCurveContinuous;
         self.clipsToBounds = YES;
@@ -33,7 +29,8 @@
 }
 
 - (void)updateShimmerColors {
-    BOOL isLight = (self.traitCollection.userInterfaceStyle == UIUserInterfaceStyleLight);
+    UITraitCollection *tc = [SPTheme resolvedTraitCollectionForView:self];
+    BOOL isLight = (tc.userInterfaceStyle == UIUserInterfaceStyleLight);
     UIColor *base = [UIColor colorWithWhite:1.0 alpha:0.0];
     UIColor *glow = [UIColor colorWithWhite:1.0 alpha:isLight ? 0.55 : 0.08];
     self.shimmerLayer.colors = @[(__bridge id)base.CGColor, (__bridge id)glow.CGColor, (__bridge id)base.CGColor];
@@ -56,6 +53,7 @@
 - (void)didMoveToWindow {
     [super didMoveToWindow];
     if (self.window) {
+        [self updateShimmerColors];
         [self startShimmer];
     } else {
         [self.shimmerLayer removeAnimationForKey:@"shimmer"];

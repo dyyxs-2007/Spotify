@@ -738,15 +738,40 @@ static CGFloat SPDockScrimBottomLuminance(SPRootViewController *rootVC) {
                                                                         ? (SPRootViewController *)win.rootViewController : rootVC;
                                                                     UINavigationController *nav = (UINavigationController *)activeRoot.tabController.selectedViewController;
 
-                                                                    // 截图 1: 一起听房间（深色模式 + 聊天消息 + 共享队列加入一首歌）
+                                                                    // 截图 1: 一起听房间（深色模式 + 聊天消息 + 共享队列加入一首歌 + 独立退出按钮）
                                                                     [weakMgr roomAddTrackToQueue:sampleTrack completion:^(NSError *qErr) {
                                                                         SPListenRoomViewController *roomVC = [SPListenRoomViewController new];
                                                                         [nav pushViewController:roomVC animated:NO];
                                                                         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.65 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+                                                                            assertCheck(weakMgr.activeRoomHistory.count >= 1 && weakMgr.activeRoomPlayedTracks.count >= 1,
+                                                                                        @"一起听房间自动留存听歌历史记录供回听与导出歌单");
                                                                             [self captureWindow:win named:@"snap_room_dark.png"];
 
-                                                                            // 截图 2: 一体化单页点歌面板 (#5)
-                                                                            [SPRoomSongPickerSheet presentFromViewController:roomVC];
+                                                                            // 切换到「队列与记录」分栏并抓拍（展示待播队列 + 已听记录双分区）
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wundeclared-selector"
+#pragma clang diagnostic ignored "-Warc-performSelector-leaks"
+                                                                            [roomVC performSelector:@selector(selectQueueTab)];
+#pragma clang diagnostic pop
+                                                                            [roomVC.view layoutIfNeeded];
+                                                                            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.25 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+                                                                                [self captureWindow:win named:@"snap_room_queue_history.png"];
+                                                                                // 呼出仿 QQ 音乐退出结算与保存歌单弹窗并抓拍
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wundeclared-selector"
+#pragma clang diagnostic ignored "-Warc-performSelector-leaks"
+                                                                                [roomVC performSelector:@selector(leaveTapped)];
+#pragma clang diagnostic pop
+                                                                                dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.35 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+                                                                                    [self captureWindow:win named:@"snap_room_exit_sheet.png"];
+                                                                                    [roomVC dismissViewControllerAnimated:NO completion:^{
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wundeclared-selector"
+#pragma clang diagnostic ignored "-Warc-performSelector-leaks"
+                                                                                        [roomVC performSelector:@selector(selectChatTab)];
+#pragma clang diagnostic pop
+                                                                                        // 截图 2: 一体化单页点歌面板 (#5)
+                                                                                        [SPRoomSongPickerSheet presentFromViewController:roomVC];
                                                                             dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.35 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
                                                                                 [self captureWindow:win named:@"snap_room_picker.png"];
                                                                                 [roomVC dismissViewControllerAnimated:NO completion:^{
@@ -803,6 +828,8 @@ static CGFloat SPDockScrimBottomLuminance(SPRootViewController *rootVC) {
                                                                                                             CGRect bRect = [bv convertRect:bv.bounds toView:win];
                                                                                                             assertCheck(!bv.hidden && bRect.origin.y >= win.safeAreaInsets.top + 40.0 && CGRectGetHeight(bRect) > 150.0 && auraView.image != nil,
                                                                                                                         [NSString stringWithFormat:@"个人主页自定义背景严格位于灵动岛与导航栏下方且灵动岛色彩虚化衔接生效 (y=%.1f, safeTop=%.1f, h=%.1f)", bRect.origin.y, win.safeAreaInsets.top, CGRectGetHeight(bRect)]);
+                                                                                                            assertCheck(pScroll.contentInset.bottom >= 100.0,
+                                                                                                                        [NSString stringWithFormat:@"个人主页滚动区已同步底部安全区避开迷你播放器遮挡 (bottomInset=%.1f)", pScroll.contentInset.bottom]);
                                                                                                             [self captureWindow:win named:@"snap_profile_banner.png"];
 
                                                                                                             // 验证下拉 -80pt 时背景图紧贴导航栏下沿放大拉伸，不露黑色底色
@@ -851,8 +878,11 @@ static CGFloat SPDockScrimBottomLuminance(SPRootViewController *rootVC) {
                                                                                     });
                                                                                 }];
                                                                             });
-                                                                        });
-                                                                    }];
+                                                                        }];
+                                                                    });
+                                                                });
+                                                            });
+                                                        }];
                                                                 }];
                                                             }];
                                                         }];

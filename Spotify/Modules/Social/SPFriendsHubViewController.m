@@ -9,6 +9,7 @@
 #import "SPUserProfileViewController.h"
 #import "SPChatViewController.h"
 #import "SPListenRoomViewController.h"
+#import "SPBottomSheetController.h"
 #import "SPPlayerService.h"
 #import "SPScaleButton.h"
 #import "SPHaptics.h"
@@ -75,7 +76,7 @@
         _onlineDot = [UIView new];
         _onlineDot.layer.cornerRadius = 5.5;
         _onlineDot.layer.borderWidth = 2.0;
-        _onlineDot.layer.borderColor = SPTheme.elevatedColor.CGColor;
+        _onlineDot.layer.borderColor = [SPTheme.elevatedColor resolvedColorWithTraitCollection:[SPTheme resolvedTraitCollectionForView:self]].CGColor;
         [_cardView addSubview:_onlineDot];
 
         _nameLabel = [UILabel new];
@@ -183,11 +184,26 @@
     return self;
 }
 
-- (void)configureWithUser:(SPSocialUser *)user showActivity:(BOOL)showActivity {
+- (void)traitCollectionDidChange:(UITraitCollection *)previousTraitCollection {
+    [super traitCollectionDidChange:previousTraitCollection];
+    if ([self.traitCollection hasDifferentColorAppearanceComparedToTraitCollection:previousTraitCollection]) {
+        [self refreshDynamicBorders];
+    }
+}
+
+- (void)refreshDynamicBorders {
     UITraitCollection *tc = [SPTheme resolvedTraitCollectionForView:self];
     BOOL isLight = (tc.userInterfaceStyle == UIUserInterfaceStyleLight);
     self.cardView.layer.borderWidth = isLight ? (1.0 / UIScreen.mainScreen.scale) : 0;
     self.cardView.layer.borderColor = [SPTheme.separatorColor resolvedColorWithTraitCollection:tc].CGColor;
+    self.onlineDot.layer.borderColor = [SPTheme.elevatedColor resolvedColorWithTraitCollection:tc].CGColor;
+    if (self.actionButton.layer.borderWidth > 0) {
+        self.actionButton.layer.borderColor = [[SPTheme.textPrimaryColor colorWithAlphaComponent:0.22] resolvedColorWithTraitCollection:tc].CGColor;
+    }
+}
+
+- (void)configureWithUser:(SPSocialUser *)user showActivity:(BOOL)showActivity {
+    UITraitCollection *tc = [SPTheme resolvedTraitCollectionForView:self];
     self.avatarCircle.backgroundColor = [SPTheme avatarColorForSeed:(user.userId ?: user.username ?: @"friend")];
     self.avatarInitialLabel.text = user.avatarInitial;
     NSString *absAvatar = [SPSocialAPIClient resolvedAbsoluteURLString:user.avatarURL];
@@ -201,8 +217,8 @@
         self.avatarImageView.image = nil;
         self.avatarImageView.hidden = YES;
     }
-    self.onlineDot.backgroundColor = user.online ? SPTheme.brandGreenColor : SPTheme.textTertiaryColor;
-    self.onlineDot.layer.borderColor = [SPTheme.elevatedColor resolvedColorWithTraitCollection:[SPTheme resolvedTraitCollectionForView:self]].CGColor;
+    self.onlineDot.backgroundColor = user.online ? SPTheme.socialBlueColor : SPTheme.textTertiaryColor;
+    [self refreshDynamicBorders];
 
     self.nameLabel.text = user.nickname;
     if (showActivity) {
@@ -314,6 +330,7 @@
 #pragma mark - SPFriendsHubViewController
 
 @interface SPFriendsHubViewController () <UITableViewDataSource, UITableViewDelegate, UITextFieldDelegate>
+@property (nonatomic, strong) UIView *navHairline;
 @property (nonatomic, strong) UIView *searchBox;
 @property (nonatomic, strong) UITextField *searchField;
 @property (nonatomic, copy) NSArray<UIButton *> *chipButtons;
@@ -343,7 +360,27 @@
                                              selector:@selector(reloadDisplay)
                                                  name:SPSocialStateDidUpdateNotification
                                                object:nil];
+    [[NSNotificationCenter defaultCenter] addObserver:self
+                                             selector:@selector(applyThemeRefresh)
+                                                 name:SPThemeDidChangeNotification
+                                               object:nil];
     [[SPSocialManager shared] refreshFriendsAndActivity:nil];
+}
+
+- (void)traitCollectionDidChange:(UITraitCollection *)previousTraitCollection {
+    [super traitCollectionDidChange:previousTraitCollection];
+    if ([self.traitCollection hasDifferentColorAppearanceComparedToTraitCollection:previousTraitCollection]) {
+        [self applyThemeRefresh];
+    }
+}
+
+- (void)applyThemeRefresh {
+    UITraitCollection *tc = [SPTheme resolvedTraitCollectionForView:self.view];
+    BOOL focused = self.searchField.isFirstResponder;
+    self.searchBox.layer.borderWidth = focused ? 1.5 : (1.0 / UIScreen.mainScreen.scale);
+    self.searchBox.layer.borderColor = [(focused ? SPTheme.socialBlueColor : SPTheme.separatorColor) resolvedColorWithTraitCollection:tc].CGColor;
+    [self updateChipStyles];
+    [self.tableView reloadData];
 }
 
 - (void)setupViews {
@@ -361,6 +398,11 @@
     titleLabel.font = SPTheme.title1Font;
     titleLabel.textColor = SPTheme.textPrimaryColor;
     [navBar addSubview:titleLabel];
+
+    _navHairline = [UIView new];
+    _navHairline.backgroundColor = SPTheme.separatorColor;
+    _navHairline.alpha = 0.0;
+    [navBar addSubview:_navHairline];
 
     // Search bar
     UIView *searchBox = [UIView new];
@@ -380,7 +422,7 @@
     _searchField.placeholder = @"搜索用户名或昵称";
     _searchField.font = SPTheme.subheadFont;
     _searchField.textColor = SPTheme.textPrimaryColor;
-    _searchField.tintColor = SPTheme.accentColor;
+    _searchField.tintColor = SPTheme.socialBlueColor;
     _searchField.clearButtonMode = UITextFieldViewModeWhileEditing;
     _searchField.returnKeyType = UIReturnKeySearch;
     _searchField.autocapitalizationType = UITextAutocapitalizationTypeNone;
@@ -418,6 +460,9 @@
     _tableView.backgroundColor = UIColor.clearColor;
     _tableView.separatorStyle = UITableViewCellSeparatorStyleNone;
     _tableView.keyboardDismissMode = UIScrollViewKeyboardDismissModeOnDrag;
+    if (@available(iOS 15.0, *)) {
+        _tableView.sectionHeaderTopPadding = 0;
+    }
     _tableView.rowHeight = UITableViewAutomaticDimension;
     _tableView.estimatedRowHeight = 96;
     _tableView.contentInset = UIEdgeInsetsMake(4, 0, 24, 0);
@@ -425,7 +470,7 @@
     _tableView.delegate = self;
     [_tableView registerClass:SPSocialUserCell.class forCellReuseIdentifier:[SPSocialUserCell reuseId]];
     UIRefreshControl *rc = [UIRefreshControl new];
-    rc.tintColor = SPTheme.accentColor;
+    rc.tintColor = SPTheme.socialBlueColor;
     [rc addTarget:self action:@selector(pullRefresh:) forControlEvents:UIControlEventValueChanged];
     _tableView.refreshControl = rc;
     [self.view addSubview:_tableView];
@@ -450,6 +495,10 @@
     [titleLabel mas_makeConstraints:^(MASConstraintMaker *make) {
         make.left.equalTo(backBtn.mas_right).offset(4);
         make.centerY.equalTo(backBtn);
+    }];
+    [_navHairline mas_makeConstraints:^(MASConstraintMaker *make) {
+        make.left.right.bottom.equalTo(navBar);
+        make.height.mas_equalTo(1.0 / UIScreen.mainScreen.scale);
     }];
     [searchBox mas_makeConstraints:^(MASConstraintMaker *make) {
         make.top.equalTo(navBar.mas_bottom).offset(6);
@@ -525,9 +574,21 @@
 
 - (void)chipTapped:(UIButton *)sender {
     [SPHaptics light];
+    if (self.isSearching || self.searchField.text.length > 0) {
+        self.searchToken += 1;
+        self.isSearching = NO;
+        self.searchField.text = @"";
+        self.searchResults = @[];
+        [self.searchField resignFirstResponder];
+    }
     self.selectedTab = sender.tag;
     [self updateChipStyles];
     [self reloadDisplay];
+}
+
+- (void)scrollViewDidScroll:(UIScrollView *)scrollView {
+    CGFloat offsetY = scrollView.contentOffset.y + scrollView.adjustedContentInset.top;
+    self.navHairline.alpha = MIN(MAX(offsetY / 24.0, 0.0), 1.0);
 }
 
 - (void)pullRefresh:(UIRefreshControl *)rc {
@@ -541,7 +602,7 @@
 - (void)textFieldDidBeginEditing:(UITextField *)textField {
     UITraitCollection *tc = [SPTheme resolvedTraitCollectionForView:self.view];
     self.searchBox.layer.borderWidth = 1.5;
-    self.searchBox.layer.borderColor = [SPTheme.accentColor resolvedColorWithTraitCollection:tc].CGColor;
+    self.searchBox.layer.borderColor = [SPTheme.socialBlueColor resolvedColorWithTraitCollection:tc].CGColor;
 }
 
 - (void)textFieldDidEndEditing:(UITextField *)textField {
@@ -608,6 +669,7 @@
                 if (!err) {
                     [SPToast showMessage:@"已取消关注"];
                     [[SPSocialManager shared] refreshFriendsAndActivity:nil];
+                    [[SPSocialManager shared] refreshProfileAndCounts:nil];
                     if (weakSelf.isSearching) [weakSelf searchChanged];
                 }
             }];
@@ -616,6 +678,7 @@
                 if (err) { [SPToast showMessage:err.localizedDescription]; return; }
                 [SPToast showMessage:msg ?: (isFriend ? @"已互关成为好友" : @"关注成功")];
                 [[SPSocialManager shared] refreshFriendsAndActivity:nil];
+                [[SPSocialManager shared] refreshProfileAndCounts:nil];
                 if (weakSelf.isSearching) [weakSelf searchChanged];
             }];
         }
@@ -644,6 +707,49 @@
 - (void)tableView:(UITableView *)tableView didSelectRowAtIndexPath:(NSIndexPath *)indexPath {
     SPSocialUser *user = [self currentItems][indexPath.row];
     [self.navigationController pushViewController:[[SPUserProfileViewController alloc] initWithUser:user] animated:YES];
+}
+
+- (nullable UISwipeActionsConfiguration *)tableView:(UITableView *)tableView
+  trailingSwipeActionsConfigurationForRowAtIndexPath:(NSIndexPath *)indexPath {
+    NSArray<SPSocialUser *> *items = [self currentItems];
+    if (indexPath.row < 0 || indexPath.row >= (NSInteger)items.count) return nil;
+    SPSocialUser *user = items[indexPath.row];
+    if (!user.isFriend) return nil;
+
+    __weak typeof(self) weakSelf = self;
+    UIContextualAction *removeAct = [UIContextualAction contextualActionWithStyle:UIContextualActionStyleDestructive
+                                                                            title:@"删除好友"
+                                                                          handler:^(UIContextualAction *action, UIView *sourceView, void (^completionHandler)(BOOL)) {
+        completionHandler(YES);
+        [weakSelf confirmRemoveFriend:user];
+    }];
+    removeAct.backgroundColor = SPTheme.dangerColor;
+    UISwipeActionsConfiguration *cfg = [UISwipeActionsConfiguration configurationWithActions:@[removeAct]];
+    cfg.performsFirstActionWithFullSwipe = NO;
+    return cfg;
+}
+
+- (void)confirmRemoveFriend:(SPSocialUser *)user {
+    if (!user || user.userId.length == 0) return;
+    [SPHaptics medium];
+    __weak typeof(self) weakSelf = self;
+    SPBottomSheetController *sheet = [SPBottomSheetController confirmSheetWithTitle:@"删除好友"
+                                                                           subtitle:[NSString stringWithFormat:@"删除 %@ 后将解除双方互关好友关系，不会拉黑对方，后续仍可重新关注。", user.nickname ?: user.username ?: @"该好友"]
+                                                                         headerIcon:@"person.badge.minus"
+                                                                    headerIconColor:SPTheme.dangerColor
+                                                                      highlightCode:nil
+                                                                       primaryTitle:@"确认删除好友"
+                                                                        destructive:YES
+                                                                             action:^{
+        [[SPSocialAPIClient shared] removeFriendUserId:user.userId completion:^(BOOL success, NSError *error) {
+            if (error) { [SPToast showMessage:error.localizedDescription ?: @"删除失败"]; return; }
+            [SPToast showMessage:@"已删除好友"];
+            [[SPSocialManager shared] refreshFriendsAndActivity:nil];
+            [[SPSocialManager shared] refreshProfileAndCounts:nil];
+            if (weakSelf.isSearching) [weakSelf searchChanged];
+        }];
+    }];
+    [sheet presentFrom:self];
 }
 
 @end

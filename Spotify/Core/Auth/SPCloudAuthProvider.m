@@ -39,7 +39,8 @@ static NSString *SPPendingSecurityAnswer = nil;
 - (SPUser *)userFromAuthJSON:(NSDictionary *)json {
     NSDictionary *uDict = [json[@"user"] isKindOfClass:NSDictionary.class] ? json[@"user"] : @{};
     SPUser *user = [SPUser new];
-    user.userId = [uDict[@"id"] isKindOfClass:NSString.class] ? uDict[@"id"] : [uDict[@"id"] stringValue] ?: @"";
+    id rawId = uDict[@"id"];
+    user.userId = [rawId isKindOfClass:NSString.class] ? rawId : ([rawId isKindOfClass:NSNumber.class] ? [rawId stringValue] : @"");
     user.account = [uDict[@"username"] isKindOfClass:NSString.class] ? uDict[@"username"] : @"";
     user.nickname = [uDict[@"nickname"] isKindOfClass:NSString.class] ? uDict[@"nickname"] : user.account;
     user.planName = @"Spotify Cloud";

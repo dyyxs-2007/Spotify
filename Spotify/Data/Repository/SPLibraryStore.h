@@ -40,6 +40,9 @@ FOUNDATION_EXPORT NSNotificationName const SPLibraryDidUpdateNotification;
 #pragma mark - User Playlists
 @property (nonatomic, copy, readonly) NSArray<SPPlaylist *> *userPlaylists;
 - (SPPlaylist *)createPlaylistWithName:(NSString *)name desc:(nullable NSString *)desc;
+- (SPPlaylist *)createPlaylistWithName:(NSString *)name
+                                  desc:(nullable NSString *)desc
+                                tracks:(NSArray<SPTrack *> *)tracks;
 - (BOOL)deletePlaylistWithId:(NSString *)playlistId;
 - (BOOL)addTrack:(SPTrack *)track toPlaylistId:(NSString *)playlistId;
 - (BOOL)removeTrackId:(NSString *)trackId fromPlaylistId:(NSString *)playlistId;

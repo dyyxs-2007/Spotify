@@ -48,6 +48,7 @@ typedef NS_ENUM(NSInteger, SPProfilePickMode) {
 @property (nonatomic, strong) SPToggleSwitch *incogSwitch;
 @property (nonatomic, strong) SPToggleSwitch *hideStatusSwitch;
 @property (nonatomic, assign) BOOL hasAnimatedIn;
+@property (nonatomic, assign) BOOL isDismissing;
 @end
 
 @implementation SPProfilePrivacySheet
@@ -68,7 +69,6 @@ typedef NS_ENUM(NSInteger, SPProfilePickMode) {
     self.overrideUserInterfaceStyle = SPTheme.interfaceStyle;
 
     _backdropView = [UIView new];
-    _backdropView.backgroundColor = [UIColor colorWithWhite:0 alpha:0.55];
     _backdropView.alpha = 0;
     [_backdropView addGestureRecognizer:[[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(dismissSheet)]];
     [self.view addSubview:_backdropView];
@@ -79,8 +79,11 @@ typedef NS_ENUM(NSInteger, SPProfilePickMode) {
     _sheetView.layer.cornerRadius = SPRadiusLG;
     _sheetView.layer.cornerCurve = kCACornerCurveContinuous;
     _sheetView.layer.borderWidth = 1.0 / UIScreen.mainScreen.scale;
-    _sheetView.layer.borderColor = [SPTheme.separatorColor resolvedColorWithTraitCollection:[SPTheme resolvedTraitCollectionForView:self.view]].CGColor;
+    _sheetView.layer.shadowColor = UIColor.blackColor.CGColor;
+    _sheetView.layer.shadowOffset = CGSizeMake(0, 10);
+    _sheetView.layer.shadowRadius = 28.0;
     _sheetView.alpha = 0;
+    [_sheetView addGestureRecognizer:[[UIPanGestureRecognizer alloc] initWithTarget:self action:@selector(handlePan:)]];
     [self.view addSubview:_sheetView];
 
     UIView *grabber = [UIView new];
@@ -177,12 +180,10 @@ typedef NS_ENUM(NSInteger, SPProfilePickMode) {
     togglesCard.layer.cornerCurve = kCACornerCurveContinuous;
 
     _incogSwitch = [SPToggleSwitch new];
-    _incogSwitch.onTintColor = [SPTheme.accentColor colorWithAlphaComponent:0.82];
     [_incogSwitch setOn:self.incognitoOn animated:NO];
     [_incogSwitch addTarget:self action:@selector(incogSwitchChanged) forControlEvents:UIControlEventValueChanged];
 
     _hideStatusSwitch = [SPToggleSwitch new];
-    _hideStatusSwitch.onTintColor = [SPTheme.accentColor colorWithAlphaComponent:0.82];
     [_hideStatusSwitch setOn:self.statusHiddenOn animated:NO];
     [_hideStatusSwitch addTarget:self action:@selector(hideStatusSwitchChanged) forControlEvents:UIControlEventValueChanged];
 
@@ -209,11 +210,11 @@ typedef NS_ENUM(NSInteger, SPProfilePickMode) {
     }];
 
     SPScaleButton *doneBtn = [SPScaleButton buttonWithType:UIButtonTypeCustom];
-    doneBtn.backgroundColor = SPTheme.textPrimaryColor;
+    doneBtn.backgroundColor = SPTheme.selectedChipBackgroundColor;
     doneBtn.layer.cornerRadius = 22.0;
     doneBtn.layer.cornerCurve = kCACornerCurveContinuous;
     [doneBtn setTitle:@"完成" forState:UIControlStateNormal];
-    [doneBtn setTitleColor:SPTheme.backgroundColor forState:UIControlStateNormal];
+    [doneBtn setTitleColor:SPTheme.selectedChipTextColor forState:UIControlStateNormal];
     doneBtn.titleLabel.font = [SPTheme fontOfSize:15 weight:UIFontWeightBold];
     [doneBtn addTarget:self action:@selector(dismissSheet) forControlEvents:UIControlEventTouchUpInside];
     [doneBtn mas_makeConstraints:^(MASConstraintMaker *make) { make.height.mas_equalTo(44); }];
@@ -280,19 +281,47 @@ typedef NS_ENUM(NSInteger, SPProfilePickMode) {
     return row;
 }
 
+- (void)traitCollectionDidChange:(UITraitCollection *)previousTraitCollection {
+    [super traitCollectionDidChange:previousTraitCollection];
+    if ([self.traitCollection hasDifferentColorAppearanceComparedToTraitCollection:previousTraitCollection]) {
+        [self refreshSelectionVisuals];
+    }
+}
+
 - (void)refreshSelectionVisuals {
     NSArray<NSString *> *keys = @[@"public", @"friends", @"private"];
     UITraitCollection *tc = [SPTheme resolvedTraitCollectionForView:self.view];
     BOOL isLight = (tc.userInterfaceStyle == UIUserInterfaceStyleLight);
-    UIColor *violet = [SPTheme.socialVioletColor resolvedColorWithTraitCollection:tc];
+    self.backdropView.backgroundColor = [UIColor colorWithWhite:0 alpha:(isLight ? 0.34 : 0.54)];
+    self.sheetView.layer.borderColor = [SPTheme.separatorColor resolvedColorWithTraitCollection:tc].CGColor;
+    self.sheetView.layer.shadowOpacity = isLight ? 0.16f : 0.42f;
+    UIColor *accent = [SPTheme.socialBlueColor resolvedColorWithTraitCollection:tc];
     for (NSInteger i = 0; i < (NSInteger)self.visButtons.count; i++) {
         BOOL sel = [keys[i] isEqualToString:self.selectedVisibility];
         SPScaleButton *btn = self.visButtons[i];
         UIImageView *chk = self.visChecks[i];
-        btn.backgroundColor = sel ? [violet colorWithAlphaComponent:(isLight ? 0.10 : 0.15)] : SPTheme.highlightColor;
-        btn.layer.borderColor = sel ? [violet colorWithAlphaComponent:0.55].CGColor : [SPTheme.separatorColor resolvedColorWithTraitCollection:tc].CGColor;
+        btn.backgroundColor = sel ? [accent colorWithAlphaComponent:(isLight ? 0.10 : 0.15)] : SPTheme.highlightColor;
+        btn.layer.borderColor = sel ? [accent colorWithAlphaComponent:0.55].CGColor : [SPTheme.separatorColor resolvedColorWithTraitCollection:tc].CGColor;
         chk.image = [SPTheme symbol:(sel ? @"checkmark.circle.fill" : @"circle") size:20 weight:(sel ? UIImageSymbolWeightSemibold : UIImageSymbolWeightRegular)];
-        chk.tintColor = sel ? violet : SPTheme.textTertiaryColor;
+        chk.tintColor = sel ? accent : SPTheme.textTertiaryColor;
+    }
+}
+
+- (void)handlePan:(UIPanGestureRecognizer *)pan {
+    CGPoint t = [pan translationInView:self.view];
+    CGPoint v = [pan velocityInView:self.view];
+    if (pan.state == UIGestureRecognizerStateChanged) {
+        self.sheetView.transform = CGAffineTransformMakeTranslation(0, t.y >= 0 ? t.y : t.y * 0.14);
+        self.backdropView.alpha = 1.0 - MIN(MAX(t.y / 180.0, 0.0), 1.0) * 0.45;
+    } else if (pan.state == UIGestureRecognizerStateEnded || pan.state == UIGestureRecognizerStateCancelled) {
+        if (t.y > 68 || v.y > 650) {
+            [self dismissSheet];
+        } else {
+            [UIView animateWithDuration:0.25 delay:0 usingSpringWithDamping:0.86 initialSpringVelocity:0 options:UIViewAnimationOptionCurveEaseOut animations:^{
+                self.sheetView.transform = CGAffineTransformIdentity;
+                self.backdropView.alpha = 1.0;
+            } completion:nil];
+        }
     }
 }
 
@@ -330,6 +359,8 @@ typedef NS_ENUM(NSInteger, SPProfilePickMode) {
 }
 
 - (void)dismissSheet {
+    if (self.isDismissing) return;
+    self.isDismissing = YES;
     [SPHaptics light];
     [UIView animateWithDuration:0.20 animations:^{
         self.backdropView.alpha = 0;
@@ -468,8 +499,24 @@ typedef NS_ENUM(NSInteger, SPProfilePickMode) {
     }
 }
 
+- (void)viewSafeAreaInsetsDidChange {
+    [super viewSafeAreaInsetsDidChange];
+    [self syncScrollViewBottomInset];
+}
+
+- (void)syncScrollViewBottomInset {
+    if (!self.scrollView) return;
+    // 顶部由 navBar 接管保持 0 inset（保证下拉拉伸数学精确），底部同步 safeAreaInsets.bottom（含 MiniPlayer + TabBar），防止底部内容被遮挡拉不下去
+    CGFloat bottomInset = self.view.safeAreaInsets.bottom + 12.0;
+    if (fabs(self.scrollView.contentInset.bottom - bottomInset) > 0.5) {
+        self.scrollView.contentInset = UIEdgeInsetsMake(0, 0, bottomInset, 0);
+        self.scrollView.verticalScrollIndicatorInsets = UIEdgeInsetsMake(0, 0, bottomInset, 0);
+    }
+}
+
 - (void)viewDidLayoutSubviews {
     [super viewDidLayoutSubviews];
+    [self syncScrollViewBottomInset];
     if (self.navBannerAuraMask && !CGRectIsEmpty(self.navBannerAuraWrap.bounds)) {
         CGFloat totalH = CGRectGetHeight(self.navBannerAuraWrap.bounds);
         CGFloat navH = CGRectGetHeight(self.navBar.bounds);
@@ -607,6 +654,7 @@ typedef NS_ENUM(NSInteger, SPProfilePickMode) {
     self.onlineDot.layer.borderColor = bg.CGColor;
     self.secondaryActionBtn.layer.borderColor = [SPTheme.separatorColor resolvedColorWithTraitCollection:tc].CGColor;
     self.privacyEntryRow.layer.borderColor = [SPTheme.separatorColor resolvedColorWithTraitCollection:tc].CGColor;
+    self.compatibilityCard.layer.borderColor = [SPTheme.separatorColor resolvedColorWithTraitCollection:tc].CGColor;
     self.roomBannerCard.layer.borderColor = [[SPTheme.socialBlueColor resolvedColorWithTraitCollection:tc] colorWithAlphaComponent:0.38].CGColor;
     self.bannerBottomScrim.colors = @[[bg colorWithAlphaComponent:0.0], [bg colorWithAlphaComponent:0.55], bg];
     self.navSolidOverlay.backgroundColor = SPTheme.backgroundColor;
@@ -672,7 +720,12 @@ typedef NS_ENUM(NSInteger, SPProfilePickMode) {
 }
 
 - (void)scrollViewDidScroll:(UIScrollView *)scrollView {
-    [self updateBannerStretchAndNavForOffsetY:scrollView.contentOffset.y];
+    if (self.hasCustomBannerImage) {
+        [self updateBannerStretchAndNavForOffsetY:scrollView.contentOffset.y];
+    } else {
+        CGFloat offsetY = scrollView.contentOffset.y + scrollView.adjustedContentInset.top;
+        self.navBarSeparator.alpha = MIN(MAX(offsetY / 24.0, 0.0), 1.0);
+    }
 }
 
 - (void)applyBannerHeaderLayout {
@@ -726,6 +779,8 @@ typedef NS_ENUM(NSInteger, SPProfilePickMode) {
             if (user && !error) {
                 weakSelf.user = user;
                 [weakSelf renderUser];
+            } else if (error && !weakSelf.user) {
+                [SPToast showMessage:error.localizedDescription ?: @"无法访问该用户主页"];
             }
         }];
     }
@@ -928,7 +983,7 @@ typedef NS_ENUM(NSInteger, SPProfilePickMode) {
 
     _statusCaptionLabel = [UILabel new];
     _statusCaptionLabel.font = SPTheme.captionFont;
-    _statusCaptionLabel.textColor = SPTheme.socialVioletColor;
+    _statusCaptionLabel.textColor = SPTheme.socialBlueColor;
     _statusCaptionLabel.textAlignment = NSTextAlignmentNatural;
     _statusCaptionLabel.numberOfLines = 1;
     _statusCaptionLabel.userInteractionEnabled = self.isSelfProfile;
@@ -1231,23 +1286,23 @@ typedef NS_ENUM(NSInteger, SPProfilePickMode) {
         make.height.mas_equalTo(1.0 / UIScreen.mainScreen.scale);
     }];
     [_backNavButton mas_makeConstraints:^(MASConstraintMaker *make) {
-        make.left.equalTo(self.navBar).offset(10);
-        make.bottom.equalTo(self.navBar).offset(-5);
-        make.size.mas_equalTo(CGSizeMake(36, 36));
+        make.left.equalTo(self.navBar).offset(6);
+        make.bottom.equalTo(self.navBar).offset(-2);
+        make.size.mas_equalTo(CGSizeMake(44, 44));
     }];
     [_navTitleLabel mas_makeConstraints:^(MASConstraintMaker *make) {
         make.centerX.equalTo(self.navBar);
         make.centerY.equalTo(self.backNavButton);
     }];
     [_moreButton mas_makeConstraints:^(MASConstraintMaker *make) {
-        make.right.equalTo(self.navBar).offset(-10);
+        make.right.equalTo(self.navBar).offset(-6);
         make.centerY.equalTo(self.backNavButton);
-        make.size.mas_equalTo(CGSizeMake(36, 36));
+        make.size.mas_equalTo(CGSizeMake(44, 44));
     }];
     [_statusNavButton mas_makeConstraints:^(MASConstraintMaker *make) {
-        make.right.equalTo(self.moreButton.mas_left).offset(-6);
+        make.right.equalTo(self.moreButton.mas_left).offset(-2);
         make.centerY.equalTo(self.backNavButton);
-        make.size.mas_equalTo(CGSizeMake(36, 36));
+        make.size.mas_equalTo(CGSizeMake(44, 44));
     }];
     [_scrollView mas_makeConstraints:^(MASConstraintMaker *make) {
         make.top.equalTo(self.navBar.mas_bottom);
@@ -1501,7 +1556,7 @@ typedef NS_ENUM(NSInteger, SPProfilePickMode) {
 
     // Online dot & GitHub-style avatar corner status badge
     BOOL online = self.isSelfProfile ? [SPSocialManager shared].isRealtimeConnected : u.online;
-    self.onlineDot.backgroundColor = online ? SPTheme.brandGreenColor : SPTheme.textTertiaryColor;
+    self.onlineDot.backgroundColor = online ? SPTheme.socialBlueColor : SPTheme.textTertiaryColor;
 
     SPSocialStatus *st = u.status;
     BOOL isHiddenStatus = self.isSelfProfile && ([SPSocialManager shared].statusHidden || u.statusHidden);
@@ -1569,9 +1624,9 @@ typedef NS_ENUM(NSInteger, SPProfilePickMode) {
             [self.primaryActionBtn setTitleColor:SPTheme.textPrimaryColor forState:UIControlStateNormal];
             self.secondaryActionBtn.hidden = YES;
         } else {
-            self.primaryActionBtn.backgroundColor = SPTheme.textPrimaryColor;
+            self.primaryActionBtn.backgroundColor = SPTheme.selectedChipBackgroundColor;
             [self.primaryActionBtn setTitle:(u.isFollowedBy ? @"回关成为好友" : @"关注") forState:UIControlStateNormal];
-            [self.primaryActionBtn setTitleColor:SPTheme.backgroundColor forState:UIControlStateNormal];
+            [self.primaryActionBtn setTitleColor:SPTheme.selectedChipTextColor forState:UIControlStateNormal];
             self.secondaryActionBtn.hidden = YES;
         }
     }
@@ -1689,7 +1744,7 @@ typedef NS_ENUM(NSInteger, SPProfilePickMode) {
     }
     __weak typeof(self) weakSelf = self;
     SPBottomSheetOption *pickOpt = [SPBottomSheetOption optionWithIcon:@"photo.on.rectangle.angled"
-                                                             iconColor:SPTheme.accentColor
+                                                             iconColor:SPTheme.socialBlueColor
                                                                  title:@"从相册选择并裁剪头像"
                                                               subtitle:nil
                                                               selected:NO
@@ -1714,7 +1769,7 @@ typedef NS_ENUM(NSInteger, SPProfilePickMode) {
     SPBottomSheetController *sheet = [SPBottomSheetController optionsSheetWithTitle:@"更换头像"
                                                                            subtitle:nil
                                                                          headerIcon:@"person.crop.circle"
-                                                                    headerIconColor:SPTheme.accentColor
+                                                                    headerIconColor:SPTheme.socialBlueColor
                                                                             options:@[pickOpt, resetOpt]];
     [sheet presentFrom:self];
 }
@@ -1728,7 +1783,7 @@ typedef NS_ENUM(NSInteger, SPProfilePickMode) {
     }
     __weak typeof(self) weakSelf = self;
     SPBottomSheetOption *pickOpt = [SPBottomSheetOption optionWithIcon:@"photo.on.rectangle.angled"
-                                                             iconColor:SPTheme.socialVioletColor
+                                                             iconColor:SPTheme.socialBlueColor
                                                                  title:@"从相册选择并裁剪背景"
                                                               subtitle:@"覆盖头像后方的主页顶部区域"
                                                               selected:NO
@@ -1753,7 +1808,7 @@ typedef NS_ENUM(NSInteger, SPProfilePickMode) {
     SPBottomSheetController *sheet = [SPBottomSheetController optionsSheetWithTitle:@"主页顶部背景"
                                                                            subtitle:nil
                                                                          headerIcon:@"photo"
-                                                                    headerIconColor:SPTheme.socialVioletColor
+                                                                    headerIconColor:SPTheme.socialBlueColor
                                                                             options:@[pickOpt, resetOpt]];
     [sheet presentFrom:self];
 }
@@ -1846,6 +1901,7 @@ typedef NS_ENUM(NSInteger, SPProfilePickMode) {
             [SPToast showMessage:msg ?: (isFriend ? @"已互关成为好友" : @"关注成功")];
             [weakSelf fetchLatestProfile];
             [[SPSocialManager shared] refreshFriendsAndActivity:nil];
+            [[SPSocialManager shared] refreshProfileAndCounts:nil];
         }];
     }
 }
@@ -1853,9 +1909,51 @@ typedef NS_ENUM(NSInteger, SPProfilePickMode) {
 - (void)secondaryActionTapped {
     [SPHaptics light];
     if (self.isSelfProfile || !self.user) return;
-    if (self.user.isFollowing) {
+    if (self.user.isFriend) {
+        __weak typeof(self) weakSelf = self;
+        SPBottomSheetOption *removeFriendOpt = [SPBottomSheetOption optionWithIcon:@"person.badge.minus"
+                                                                         iconColor:SPTheme.dangerColor
+                                                                             title:@"删除好友"
+                                                                          subtitle:@"双向解除好友关系，不拉黑，之后仍可重新关注"
+                                                                          selected:NO
+                                                                            action:^{ [weakSelf confirmRemoveFriend]; }];
+        removeFriendOpt.destructive = YES;
+        SPBottomSheetOption *unfollowOpt = [SPBottomSheetOption optionWithIcon:@"person.crop.circle.badge.minus"
+                                                                     iconColor:SPTheme.textSecondaryColor
+                                                                         title:@"仅取消关注"
+                                                                      subtitle:@"仅取消我对 TA 的关注"
+                                                                      selected:NO
+                                                                        action:^{ [weakSelf confirmUnfollow]; }];
+        SPBottomSheetController *sheet = [SPBottomSheetController optionsSheetWithTitle:self.user.nickname ?: @"好友关系"
+                                                                               subtitle:@"选择要调整的好友关系"
+                                                                             headerIcon:@"person.2"
+                                                                        headerIconColor:SPTheme.socialBlueColor
+                                                                                options:@[removeFriendOpt, unfollowOpt]];
+        [sheet presentFrom:self];
+    } else if (self.user.isFollowing) {
         [self confirmUnfollow];
     }
+}
+
+- (void)confirmRemoveFriend {
+    __weak typeof(self) weakSelf = self;
+    SPBottomSheetController *sheet = [SPBottomSheetController confirmSheetWithTitle:@"删除好友"
+                                                                           subtitle:[NSString stringWithFormat:@"删除 %@ 后将解除双方互关好友关系，但不会拉黑对方，后续仍可随时重新关注。", self.user.nickname ?: @"该用户"]
+                                                                         headerIcon:@"person.badge.minus"
+                                                                    headerIconColor:SPTheme.dangerColor
+                                                                      highlightCode:nil
+                                                                       primaryTitle:@"确认删除好友"
+                                                                        destructive:YES
+                                                                             action:^{
+        [[SPSocialAPIClient shared] removeFriendUserId:weakSelf.user.userId completion:^(BOOL success, NSError *error) {
+            if (error) { [SPToast showMessage:error.localizedDescription]; return; }
+            [SPToast showMessage:@"已删除好友"];
+            [weakSelf fetchLatestProfile];
+            [[SPSocialManager shared] refreshFriendsAndActivity:nil];
+            [[SPSocialManager shared] refreshProfileAndCounts:nil];
+        }];
+    }];
+    [sheet presentFrom:self];
 }
 
 - (void)confirmUnfollow {
@@ -1873,6 +1971,7 @@ typedef NS_ENUM(NSInteger, SPProfilePickMode) {
             [SPToast showMessage:@"已取消关注"];
             [weakSelf fetchLatestProfile];
             [[SPSocialManager shared] refreshFriendsAndActivity:nil];
+            [[SPSocialManager shared] refreshProfileAndCounts:nil];
         }];
     }];
     [sheet presentFrom:self];
@@ -1901,7 +2000,7 @@ typedef NS_ENUM(NSInteger, SPProfilePickMode) {
                                                                     selected:NO
                                                                       action:^{ [weakSelf bannerEditTapped]; }];
         SPBottomSheetOption *statusOpt = [SPBottomSheetOption optionWithIcon:@"face.smiling"
-                                                                   iconColor:SPTheme.socialVioletColor
+                                                                   iconColor:SPTheme.socialBlueColor
                                                                        title:@"个人状态"
                                                                     subtitle:nil
                                                                     selected:NO
@@ -1928,12 +2027,24 @@ typedef NS_ENUM(NSInteger, SPProfilePickMode) {
     }
     if (!self.user) return;
     __weak typeof(self) weakSelf = self;
+    NSMutableArray<SPBottomSheetOption *> *peerOpts = [NSMutableArray array];
     SPBottomSheetOption *sharePeerQR = [SPBottomSheetOption optionWithIcon:@"qrcode"
                                                                  iconColor:SPTheme.socialBlueColor
                                                                      title:@"分享 TA 的主页链接"
                                                                   subtitle:nil
                                                                   selected:NO
                                                                     action:^{ [weakSelf presentShareProfileQR]; }];
+    [peerOpts addObject:sharePeerQR];
+    if (self.user.isFriend) {
+        SPBottomSheetOption *removeFriendOpt = [SPBottomSheetOption optionWithIcon:@"person.badge.minus"
+                                                                         iconColor:SPTheme.dangerColor
+                                                                             title:@"删除好友"
+                                                                          subtitle:@"解除双向好友关系，不会拉黑对方"
+                                                                          selected:NO
+                                                                            action:^{ [weakSelf confirmRemoveFriend]; }];
+        removeFriendOpt.destructive = YES;
+        [peerOpts addObject:removeFriendOpt];
+    }
     SPBottomSheetOption *blockOpt = [SPBottomSheetOption optionWithIcon:@"hand.raised.fill"
                                                               iconColor:SPTheme.dangerColor
                                                                   title:@"拉黑该用户"
@@ -1944,16 +2055,19 @@ typedef NS_ENUM(NSInteger, SPProfilePickMode) {
             if (!err) {
                 [SPToast showMessage:@"已拉黑该用户"];
                 [[SPSocialManager shared] refreshFriendsAndActivity:nil];
+                [[SPSocialManager shared] refreshConversations:nil];
+                [[SPSocialManager shared] refreshProfileAndCounts:nil];
                 [weakSelf.navigationController popViewControllerAnimated:YES];
             }
         }];
     }];
     blockOpt.destructive = YES;
+    [peerOpts addObject:blockOpt];
     SPBottomSheetController *sheet = [SPBottomSheetController optionsSheetWithTitle:self.user.nickname
                                                                            subtitle:nil
                                                                          headerIcon:@"ellipsis.circle"
                                                                     headerIconColor:SPTheme.textSecondaryColor
-                                                                            options:@[sharePeerQR, blockOpt]];
+                                                                            options:peerOpts];
     [sheet presentFrom:self];
 }
 
@@ -1965,7 +2079,7 @@ typedef NS_ENUM(NSInteger, SPProfilePickMode) {
     SPBottomSheetController *sheet = [SPBottomSheetController formSheetWithTitle:@"编辑个人资料"
                                                                         subtitle:@"修改后的昵称与简介将实时同步给所有好友"
                                                                       headerIcon:@"pencil"
-                                                                 headerIconColor:SPTheme.accentColor
+                                                                 headerIconColor:SPTheme.socialBlueColor
                                                                           fields:@[nickField, bioField]
                                                                     primaryTitle:@"保存资料"
                                                                         onSubmit:^(NSArray<NSString *> *values, NSInteger segIdx) {

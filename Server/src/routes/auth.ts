@@ -264,20 +264,25 @@ export async function registerAuthRoutes(app: FastifyInstance): Promise<void> {
       return reply.code(400).send({ code: 400, message: '缺少 refreshToken' });
     }
     const tokenHash = hashToken(raw);
-    const res = await query<{ id: string; user_id: string; username: string; expires_at: Date; revoked_at: Date | null }>(
-      `SELECT rt.id::text AS id, rt.user_id::text AS user_id, u.username, rt.expires_at, rt.revoked_at
-       FROM refresh_tokens rt
-       JOIN users u ON u.id = rt.user_id
-       WHERE rt.token_hash = $1`,
-      [tokenHash],
-    );
-    const record = res.rows[0];
-    if (!record || record.revoked_at || new Date(record.expires_at).getTime() <= Date.now()) {
+    const consumed = await withTransaction(async (client) => {
+      const upd = await client.query<{ id: string; user_id: string; username: string }>(
+        `UPDATE refresh_tokens rt
+         SET revoked_at = NOW()
+         FROM users u
+         WHERE rt.user_id = u.id
+           AND rt.token_hash = $1
+           AND rt.revoked_at IS NULL
+           AND rt.expires_at > NOW()
+         RETURNING rt.id::text AS id, rt.user_id::text AS user_id, u.username`,
+        [tokenHash],
+      );
+      return upd.rows[0] || null;
+    });
+    if (!consumed) {
       return reply.code(401).send({ code: 401, message: '刷新令牌已失效，请重新登录' });
     }
 
-    await query(`UPDATE refresh_tokens SET revoked_at = NOW() WHERE id = $1`, [record.id]);
-    const tokens = await issueSessionTokens(record.user_id, record.username, body.deviceName || 'iOS');
+    const tokens = await issueSessionTokens(consumed.user_id, consumed.username, body.deviceName || 'iOS');
     return reply.send({ code: 200, ...tokens });
   });
 
@@ -592,8 +597,17 @@ export async function registerAuthRoutes(app: FastifyInstance): Promise<void> {
          SELECT COUNT(*) AS cnt
          FROM conversation_members cm
          JOIN conversations c ON c.id = cm.conversation_id AND c.type = 'dm'
+         JOIN conversation_members peer ON peer.conversation_id = c.id AND peer.user_id <> $1
          JOIN messages m ON m.conversation_id = c.id
-         WHERE cm.user_id = $1 AND m.id > cm.last_read_message_id AND m.sender_id <> $1
+         WHERE cm.user_id = $1
+           AND m.id > cm.last_read_message_id
+           AND m.sender_id <> $1
+           AND m.recalled_at IS NULL
+           AND NOT EXISTS (
+             SELECT 1 FROM blocks b
+             WHERE (b.blocker_id = $1 AND b.blocked_id = peer.user_id)
+                OR (b.blocker_id = peer.user_id AND b.blocked_id = $1)
+           )
        ) sub`,
       [uid],
     );

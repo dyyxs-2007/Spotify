@@ -59,8 +59,8 @@
     [_navBar addSubview:backBtn];
 
     UILabel *titleLabel = [UILabel new];
-    titleLabel.text = @"新动态";
-    titleLabel.font = [SPTheme fontOfSize:16 weight:UIFontWeightBold];
+    titleLabel.text = @"新歌速递";
+    titleLabel.font = SPTheme.title1Font;
     titleLabel.textColor = SPTheme.textPrimaryColor;
     [_navBar addSubview:titleLabel];
 
@@ -72,6 +72,9 @@
     _tableView = [[UITableView alloc] initWithFrame:CGRectZero style:UITableViewStylePlain];
     _tableView.backgroundColor = SPTheme.backgroundColor;
     _tableView.separatorStyle = UITableViewCellSeparatorStyleNone;
+    if (@available(iOS 15.0, *)) {
+        _tableView.sectionHeaderTopPadding = 0;
+    }
     _tableView.contentInset = UIEdgeInsetsMake(0, 0, 24, 0);
     _tableView.dataSource = self;
     _tableView.delegate = self;
@@ -114,7 +117,7 @@
         make.size.mas_equalTo(CGSizeMake(44, 44));
     }];
     [titleLabel mas_makeConstraints:^(MASConstraintMaker *make) {
-        make.centerX.equalTo(self.navBar);
+        make.left.equalTo(backBtn.mas_right).offset(4);
         make.centerY.equalTo(backBtn);
     }];
     [_navDivider mas_makeConstraints:^(MASConstraintMaker *make) {

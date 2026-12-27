@@ -20,7 +20,7 @@ const SendMessageSchema = z.object({
 });
 
 const ReadSchema = z.object({
-  lastReadMessageId: z.union([z.string(), z.number()]).transform((v) => Number(v)),
+  lastReadMessageId: z.coerce.number().int().nonnegative(),
 });
 
 function makeDMKey(a: string, b: string): string {
@@ -86,6 +86,7 @@ export async function registerDMRoutes(app: FastifyInstance): Promise<void> {
       last_msg_type: string | null;
       last_msg_body: string | null;
       last_msg_payload: unknown;
+      last_msg_recalled_at: Date | null;
       last_msg_created_at: Date | null;
       unread_count: string;
     }>(
@@ -110,11 +111,13 @@ export async function registerDMRoutes(app: FastifyInstance): Promise<void> {
               lm.type AS last_msg_type,
               lm.body AS last_msg_body,
               lm.payload AS last_msg_payload,
+              lm.recalled_at AS last_msg_recalled_at,
               lm.created_at AS last_msg_created_at,
               (SELECT COUNT(*) FROM messages m
                WHERE m.conversation_id = c.id
                  AND m.id > me.last_read_message_id
-                 AND m.sender_id <> $1)::text AS unread_count
+                 AND m.sender_id <> $1
+                 AND m.recalled_at IS NULL)::text AS unread_count
        FROM conversation_members me
        JOIN conversations c ON c.id = me.conversation_id AND c.type = 'dm'
        JOIN conversation_members peer ON peer.conversation_id = c.id AND peer.user_id <> $1
@@ -157,9 +160,10 @@ export async function registerDMRoutes(app: FastifyInstance): Promise<void> {
               id: r.last_msg_id,
               conversationId: r.conversation_id,
               senderId: r.last_msg_sender_id,
-              type: r.last_msg_type,
-              body: r.last_msg_body,
-              payload: r.last_msg_payload || null,
+              type: r.last_msg_recalled_at ? 'recalled' : r.last_msg_type,
+              body: r.last_msg_recalled_at ? '撤回了一条消息' : r.last_msg_body,
+              payload: r.last_msg_recalled_at ? null : r.last_msg_payload || null,
+              recalled: Boolean(r.last_msg_recalled_at),
               createdAt: r.last_msg_created_at ? new Date(r.last_msg_created_at).toISOString() : null,
             }
           : null,
@@ -183,18 +187,20 @@ export async function registerDMRoutes(app: FastifyInstance): Promise<void> {
 
     const dmKey = makeDMKey(uid, peerId);
     const convId = await withTransaction(async (client) => {
-      const existing = await client.query<{ id: string }>(
-        `SELECT id::text AS id FROM conversations WHERE dm_key = $1`,
-        [dmKey],
-      );
-      if (existing.rows[0]) {
-        return existing.rows[0].id;
-      }
       const ins = await client.query<{ id: string }>(
-        `INSERT INTO conversations (type, dm_key) VALUES ('dm', $1) RETURNING id::text AS id`,
+        `INSERT INTO conversations (type, dm_key) VALUES ('dm', $1)
+         ON CONFLICT (dm_key) DO NOTHING
+         RETURNING id::text AS id`,
         [dmKey],
       );
-      const id = ins.rows[0].id;
+      let id = ins.rows[0]?.id;
+      if (!id) {
+        const existing = await client.query<{ id: string }>(
+          `SELECT id::text AS id FROM conversations WHERE dm_key = $1`,
+          [dmKey],
+        );
+        id = existing.rows[0].id;
+      }
       await client.query(
         `INSERT INTO conversation_members (conversation_id, user_id) VALUES ($1, $2), ($1, $3) ON CONFLICT DO NOTHING`,
         [id, uid, peerId],
@@ -207,22 +213,43 @@ export async function registerDMRoutes(app: FastifyInstance): Promise<void> {
       username: string;
       nickname: string;
       avatar_url: string | null;
+      banner_url: string | null;
       last_seen_at: Date;
-    }>(`SELECT id::text AS id, username, nickname, avatar_url, last_seen_at FROM users WHERE id = $1`, [peerId]);
+      status_hidden: boolean | null;
+      status_emoji: string | null;
+      status_text: string | null;
+      status_is_busy: boolean | null;
+      status_expires_at: Date | null;
+      peer_last_read_id: string | null;
+    }>(
+      `SELECT u.id::text AS id, u.username, u.nickname, u.avatar_url, u.banner_url, u.last_seen_at,
+              u.status_hidden,
+              us.emoji AS status_emoji, us.text AS status_text, us.is_busy AS status_is_busy, us.expires_at AS status_expires_at,
+              pm.last_read_message_id::text AS peer_last_read_id
+       FROM users u
+       LEFT JOIN user_status us ON us.user_id = u.id
+       LEFT JOIN conversation_members pm ON pm.conversation_id = $2 AND pm.user_id = u.id
+       WHERE u.id = $1`,
+      [peerId, convId],
+    );
+    const p = peerRes.rows[0];
 
     return reply.send({
       code: 200,
       conversation: {
         id: convId,
         type: 'dm',
-        peer: peerRes.rows[0]
+        peerLastReadMessageId: p?.peer_last_read_id || '0',
+        peer: p
           ? {
-              id: peerRes.rows[0].id,
-              username: peerRes.rows[0].username,
-              nickname: peerRes.rows[0].nickname,
-              avatarUrl: peerRes.rows[0].avatar_url,
+              id: p.id,
+              username: p.username,
+              nickname: p.nickname,
+              avatarUrl: p.avatar_url,
+              bannerUrl: p.banner_url,
               online: realtimeHub.isUserOnline(peerId),
-              lastSeenAt: new Date(peerRes.rows[0].last_seen_at).toISOString(),
+              lastSeenAt: new Date(p.last_seen_at).toISOString(),
+              status: formatActiveStatus(p, false),
             }
           : null,
       },
@@ -383,14 +410,27 @@ export async function registerDMRoutes(app: FastifyInstance): Promise<void> {
     if (!/^\d+$/.test(msgId)) {
       return reply.code(400).send({ code: 400, message: '无效的消息 ID' });
     }
-    const existing = await query<{ id: string; conversation_id: string; sender_id: string; created_at: Date; recalled_at: Date | null }>(
-      `SELECT id::text AS id, conversation_id::text AS conversation_id, sender_id::text AS sender_id, created_at, recalled_at
-       FROM messages WHERE id = $1`,
+    const existing = await query<{
+      id: string;
+      conversation_id: string;
+      conversation_type: string;
+      sender_id: string;
+      created_at: Date;
+      recalled_at: Date | null;
+    }>(
+      `SELECT m.id::text AS id, m.conversation_id::text AS conversation_id, c.type AS conversation_type,
+              m.sender_id::text AS sender_id, m.created_at, m.recalled_at
+       FROM messages m
+       JOIN conversations c ON c.id = m.conversation_id
+       WHERE m.id = $1`,
       [msgId],
     );
     const row = existing.rows[0];
     if (!row) {
       return reply.code(404).send({ code: 404, message: '消息不存在' });
+    }
+    if (row.conversation_type !== 'dm') {
+      return reply.code(400).send({ code: 400, message: '房间消息不支持撤回' });
     }
     if (row.sender_id !== uid) {
       return reply.code(403).send({ code: 403, message: '只能撤回自己发送的消息' });

@@ -1086,23 +1086,17 @@
         return;
     }
 
-    __weak typeof(self) weakSelf = self;
-    [[SPNeteaseSession shared] ensureCookieWithClient:self.client completion:^(NSString *cookie) {
-        __strong typeof(weakSelf) strongSelf = weakSelf;
-        if (!strongSelf) {
-            if (completion) completion(nil, [NSError errorWithDomain:SPMusicErrorDomain code:SPMusicErrorNetwork userInfo:@{NSLocalizedDescriptionKey: @"数据源已切换"}]);
-            return;
-        }
-        [strongSelf requestPlayURLForTrack:track cookie:cookie allowAnonRefresh:YES completion:completion];
-    }];
+    // 仅在用户主动扫码登录网易云时携带 userCookie；未登录网易云时优先不带降级匿名 Cookie，
+    // 避免服务端被低权限 MUSIC_A 覆盖导致 VIP/受限曲目返回 404（0 秒无法播放）
+    NSString *userCookie = [SPNeteaseSession shared].userCookie;
+    [self requestPlayURLForTrack:track cookie:(userCookie.length > 0 ? userCookie : nil) allowCookielessFallback:(userCookie.length > 0) completion:completion];
 }
 
 - (void)requestPlayURLForTrack:(SPTrack *)track
                         cookie:(nullable NSString *)cookie
-              allowAnonRefresh:(BOOL)allowAnonRefresh
+         allowCookielessFallback:(BOOL)allowCookielessFallback
                     completion:(void (^)(NSURL *, NSError *))completion {
     __weak typeof(self) weakSelf = self;
-    // 使用 POST 携带紧凑 Cookie，避免 GET URL 超长被代理/网关截断导致 0 秒无法播放
     [self.client POST:@"/song/url/v1"
            parameters:@{@"id": track.identifier, @"level": @"standard"}
                cookie:cookie
@@ -1117,20 +1111,11 @@
             completion(resolved, nil);
             return;
         }
-        // 匿名态首次拿不到 URL（例如匿名 Cookie 失效或尚未成功初始化）时自动刷新一次匿名 Cookie 再试
-        if (allowAnonRefresh && [SPNeteaseSession shared].userCookie.length == 0) {
-            [[SPNeteaseSession shared] refreshAnonymousCookieWithClient:innerSelf.client completion:^(NSString *freshCookie) {
-                __strong typeof(weakSelf) retrySelf = weakSelf;
-                if (!retrySelf) return;
-                if (freshCookie.length > 0 && ![freshCookie isEqualToString:(cookie ?: @"")]) {
-                    [retrySelf requestPlayURLForTrack:track cookie:freshCookie allowAnonRefresh:NO completion:completion];
-                } else {
-                    [retrySelf fallbackLegacySongURLForTrack:track cookie:(freshCookie ?: cookie) primaryError:error completion:completion];
-                }
-            }];
+        if (allowCookielessFallback && cookie.length > 0) {
+            [innerSelf requestPlayURLForTrack:track cookie:nil allowCookielessFallback:NO completion:completion];
             return;
         }
-        [innerSelf fallbackLegacySongURLForTrack:track cookie:cookie primaryError:error completion:completion];
+        [innerSelf fallbackLegacySongURLForTrack:track cookie:nil primaryError:error completion:completion];
     }];
 }
 

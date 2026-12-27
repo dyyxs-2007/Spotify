@@ -441,6 +441,44 @@ static NSString * const SPDefaultUserPlaylistId = @"user_pl_default";
     return pl;
 }
 
+- (SPPlaylist *)createPlaylistWithName:(NSString *)name
+                                  desc:(nullable NSString *)desc
+                                tracks:(NSArray<SPTrack *> *)tracks {
+    NSString *trimmed = [name stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+    if (trimmed.length == 0) trimmed = @"一起听歌单";
+
+    NSMutableArray<SPTrack *> *unique = [NSMutableArray array];
+    NSMutableSet<NSString *> *seen = [NSMutableSet set];
+    for (SPTrack *t in tracks) {
+        if (!t || t.identifier.length == 0 || [seen containsObject:t.identifier]) continue;
+        [seen addObject:t.identifier];
+        [unique addObject:t];
+    }
+
+    SPPlaylist *pl = [SPPlaylist new];
+    long long ts = (long long)(NSDate.date.timeIntervalSince1970 * 1000.0);
+    pl.identifier = [NSString stringWithFormat:@"user_pl_%lld_%u", ts, arc4random_uniform(1000)];
+    pl.name = trimmed;
+    pl.desc = desc.length > 0 ? desc : @"由一起听房间保存的歌单";
+    pl.creatorName = [SPAuthService shared].currentUser.nickname ?: @"你";
+    pl.tracks = unique;
+    for (SPTrack *t in unique) {
+        if (t.coverURL.length > 0) {
+            pl.coverURL = t.coverURL;
+            break;
+        }
+    }
+
+    @synchronized (self) {
+        [self ensureScopeMatchesCurrentUserLocked];
+        pl.colorHex = [self paletteHexForIndex:self.playlistsStorage.count];
+        [self.playlistsStorage insertObject:pl atIndex:0];
+        [self saveToDisk];
+    }
+    [self postDidUpdate];
+    return pl;
+}
+
 - (BOOL)deletePlaylistWithId:(NSString *)playlistId {
     if (playlistId.length == 0) return NO;
     BOOL deleted = NO;

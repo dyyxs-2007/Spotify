@@ -286,12 +286,13 @@
     cfg.baseForegroundColor = followed ? SPTheme.accentColor : SPTheme.textPrimaryColor;
     self.followButton.configuration = cfg;
     void (^apply)(void) = ^{
+        UITraitCollection *tc = [SPTheme resolvedTraitCollectionForView:self];
         if (followed) {
             self.followButton.backgroundColor = [SPTheme.accentColor colorWithAlphaComponent:0.16];
-            self.followButton.layer.borderColor = [SPTheme.accentColor resolvedColorWithTraitCollection:self.traitCollection].CGColor;
+            self.followButton.layer.borderColor = [SPTheme.accentColor resolvedColorWithTraitCollection:tc].CGColor;
         } else {
             self.followButton.backgroundColor = UIColor.clearColor;
-            self.followButton.layer.borderColor = [[SPTheme.textPrimaryColor colorWithAlphaComponent:0.32] resolvedColorWithTraitCollection:self.traitCollection].CGColor;
+            self.followButton.layer.borderColor = [[SPTheme.textPrimaryColor colorWithAlphaComponent:0.32] resolvedColorWithTraitCollection:tc].CGColor;
         }
     };
     if (animated && !UIAccessibilityIsReduceMotionEnabled()) {
@@ -311,7 +312,8 @@
 - (void)traitCollectionDidChange:(UITraitCollection *)previousTraitCollection {
     [super traitCollectionDidChange:previousTraitCollection];
     if ([self.traitCollection hasDifferentColorAppearanceComparedToTraitCollection:previousTraitCollection]) {
-        self.shadowContainer.layer.shadowOpacity = (self.traitCollection.userInterfaceStyle == UIUserInterfaceStyleLight) ? 0.20 : 0.55;
+        UITraitCollection *tc = [SPTheme resolvedTraitCollectionForView:self];
+        self.shadowContainer.layer.shadowOpacity = (tc.userInterfaceStyle == UIUserInterfaceStyleLight) ? 0.20 : 0.55;
         [self updateFollowState:self.followed animated:NO];
     }
 }

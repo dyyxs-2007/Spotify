@@ -16,6 +16,8 @@ NSNotificationName const SPRealtimeConnectionStateDidChangeNotification = @"com.
 @property (nonatomic, assign) BOOL shouldReconnect;
 @property (nonatomic, assign, getter=isConnected) BOOL connected;
 @property (nonatomic, assign) NSInteger reconnectAttempt;
+@property (nonatomic, assign) NSUInteger connectGeneration;
+@property (nonatomic, assign) BOOL refreshingForAuthError;
 @property (nonatomic, strong, nullable) NSTimer *heartbeatTimer;
 @property (nonatomic, strong) NSMutableArray<NSNumber *> *clockSamples;
 @property (nonatomic, assign) double clockOffsetMs;
@@ -50,6 +52,8 @@ NSNotificationName const SPRealtimeConnectionStateDidChangeNotification = @"com.
 
 - (void)connectWithAccessToken:(NSString *)accessToken {
     if (accessToken.length == 0) return;
+    self.connectGeneration += 1;
+    self.refreshingForAuthError = NO;
     self.accessToken = accessToken;
     self.shouldReconnect = YES;
     self.reconnectAttempt = 0;
@@ -57,6 +61,8 @@ NSNotificationName const SPRealtimeConnectionStateDidChangeNotification = @"com.
 }
 
 - (void)disconnect {
+    self.connectGeneration += 1;
+    self.refreshingForAuthError = NO;
     self.shouldReconnect = NO;
     self.accessToken = nil;
     [self.heartbeatTimer invalidate];
@@ -123,9 +129,13 @@ NSNotificationName const SPRealtimeConnectionStateDidChangeNotification = @"com.
     if ([event isEqualToString:@"auth.ok"]) {
         self.connected = YES;
         self.reconnectAttempt = 0;
+        self.refreshingForAuthError = NO;
         [self startClockSyncBurst];
         [self startHeartbeat];
         [[NSNotificationCenter defaultCenter] postNotificationName:SPRealtimeConnectionStateDidChangeNotification object:self];
+    } else if ([event isEqualToString:@"auth.error"]) {
+        [self refreshTokenAndReconnect];
+        return;
     } else if ([event isEqualToString:@"pong"]) {
         int64_t t1 = [self localEpochMs];
         int64_t t0 = [payload[@"clientTimeMs"] respondsToSelector:@selector(longLongValue)] ? [payload[@"clientTimeMs"] longLongValue] : 0;
@@ -194,6 +204,43 @@ NSNotificationName const SPRealtimeConnectionStateDidChangeNotification = @"com.
     [self sendEvent:@"dm.typing" data:@{@"conversationId": conversationId, @"isTyping": @(isTyping)}];
 }
 
+- (void)refreshTokenAndReconnect {
+    [self.heartbeatTimer invalidate];
+    self.heartbeatTimer = nil;
+    if (self.socketTask) {
+        [self.socketTask cancelWithCloseCode:NSURLSessionWebSocketCloseCodeNormalClosure reason:nil];
+        self.socketTask = nil;
+    }
+    if (self.connected) {
+        self.connected = NO;
+        [[NSNotificationCenter defaultCenter] postNotificationName:SPRealtimeConnectionStateDidChangeNotification object:self];
+    }
+    if (!self.shouldReconnect || self.refreshingForAuthError) return;
+    if ([SPSocialAPIClient shared].refreshToken.length == 0) {
+        self.shouldReconnect = NO;
+        return;
+    }
+    self.refreshingForAuthError = YES;
+    NSUInteger gen = self.connectGeneration;
+    __weak typeof(self) weakSelf = self;
+    [[SPSocialAPIClient shared] refreshAccessTokenWithCompletion:^(BOOL refreshed) {
+        dispatch_async(dispatch_get_main_queue(), ^{
+            __strong typeof(weakSelf) strongSelf = weakSelf;
+            if (!strongSelf) return;
+            strongSelf.refreshingForAuthError = NO;
+            if (!strongSelf.shouldReconnect || strongSelf.connectGeneration != gen) return;
+            NSString *freshAccess = [SPSocialAPIClient shared].accessToken;
+            if (refreshed && freshAccess.length > 0) {
+                strongSelf.accessToken = freshAccess;
+                strongSelf.reconnectAttempt = 0;
+                [strongSelf openSocket];
+            } else {
+                strongSelf.shouldReconnect = NO;
+            }
+        });
+    }];
+}
+
 - (void)handleDisconnect {
     [self.heartbeatTimer invalidate];
     self.heartbeatTimer = nil;
@@ -202,13 +249,16 @@ NSNotificationName const SPRealtimeConnectionStateDidChangeNotification = @"com.
         self.connected = NO;
         [[NSNotificationCenter defaultCenter] postNotificationName:SPRealtimeConnectionStateDidChangeNotification object:self];
     }
-    if (!self.shouldReconnect || self.accessToken.length == 0) return;
+    if (!self.shouldReconnect || self.accessToken.length == 0 || self.refreshingForAuthError) return;
 
     NSTimeInterval delay = MIN(30.0, pow(2.0, MIN(self.reconnectAttempt, 5)));
     self.reconnectAttempt += 1;
+    NSUInteger gen = self.connectGeneration;
     __weak typeof(self) weakSelf = self;
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(delay * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-        [weakSelf openSocket];
+        __strong typeof(weakSelf) strongSelf = weakSelf;
+        if (!strongSelf || strongSelf.connectGeneration != gen || !strongSelf.shouldReconnect) return;
+        [strongSelf openSocket];
     });
 }
 
@@ -219,7 +269,11 @@ NSNotificationName const SPRealtimeConnectionStateDidChangeNotification = @"com.
 didCloseWithCode:(NSURLSessionWebSocketCloseCode)closeCode
              reason:(NSData *)reason {
     if (webSocketTask == self.socketTask) {
-        [self handleDisconnect];
+        if ((NSInteger)closeCode == 4001) {
+            [self refreshTokenAndReconnect];
+        } else {
+            [self handleDisconnect];
+        }
     }
 }
 

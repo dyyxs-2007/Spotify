@@ -24,6 +24,7 @@ static NSString * const SPSocialMigratedCloudKey = @"sp_social_migrated_sealos_v
 @property (nonatomic, strong) NSURLSession *session;
 @property (nonatomic, strong) NSMutableArray<void (^)(BOOL)> *refreshWaiters;
 @property (nonatomic, assign) BOOL isRefreshingToken;
+@property (nonatomic, copy) NSString *cachedDeviceName;
 @end
 
 @implementation SPSocialAPIClient
@@ -239,6 +240,15 @@ static NSString * const SPSocialMigratedCloudKey = @"sp_social_migrated_sealos_v
         cfg.timeoutIntervalForResource = 20.0;
         _session = [NSURLSession sessionWithConfiguration:cfg];
         _refreshWaiters = [NSMutableArray array];
+        if (NSThread.isMainThread) {
+            _cachedDeviceName = UIDevice.currentDevice.name ?: @"iOS";
+        } else {
+            _cachedDeviceName = @"iOS";
+            __weak typeof(self) weakSelf = self;
+            dispatch_async(dispatch_get_main_queue(), ^{
+                weakSelf.cachedDeviceName = UIDevice.currentDevice.name ?: @"iOS";
+            });
+        }
 #if !TARGET_OS_SIMULATOR
         // 启动即在后台 2 秒内自动探测热点/局域网下本机 Mac 的真实 IP，杜绝切换 Wi-Fi / 热点后的超时
         [SPSocialAPIClient discoverReachableLocalServerForce:NO completion:nil];
@@ -380,7 +390,7 @@ static NSString * const SPSocialMigratedCloudKey = @"sp_social_migrated_sealos_v
     [self requestMethod:@"POST"
                    path:@"/api/auth/refresh"
                   query:nil
-                   body:@{@"refreshToken": rt, @"deviceName": UIDevice.currentDevice.name ?: @"iOS"}
+                   body:@{@"refreshToken": rt, @"deviceName": self.cachedDeviceName ?: @"iOS"}
            requiresAuth:NO
             allowRetry:NO
              completion:^(NSDictionary *json, NSError *error) {
@@ -680,6 +690,13 @@ static NSString * const SPSocialMigratedCloudKey = @"sp_social_migrated_sealos_v
 
 - (void)unfollowUserId:(NSString *)userId completion:(void (^)(BOOL, NSError * _Nullable))completion {
     NSString *path = [NSString stringWithFormat:@"/api/social/follow/%@", userId ?: @""];
+    [self requestMethod:@"DELETE" path:path query:nil body:nil requiresAuth:YES allowRetry:YES completion:^(NSDictionary *json, NSError *error) {
+        if (completion) completion(error == nil, error);
+    }];
+}
+
+- (void)removeFriendUserId:(NSString *)userId completion:(void (^)(BOOL, NSError * _Nullable))completion {
+    NSString *path = [NSString stringWithFormat:@"/api/social/friends/%@", userId ?: @""];
     [self requestMethod:@"DELETE" path:path query:nil body:nil requiresAuth:YES allowRetry:YES completion:^(NSDictionary *json, NSError *error) {
         if (completion) completion(error == nil, error);
     }];

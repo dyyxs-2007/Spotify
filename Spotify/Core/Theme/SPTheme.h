@@ -87,13 +87,15 @@ static const NSTimeInterval SPMotionEmphasis = 0.40; ///< Sheet / 抽屉 / 封�
 @property (class, nonatomic, readonly) UIColor *playerDefaultThemeColor;    ///< 播放器默认主色 #28282D
 @property (class, nonatomic, readonly) UIColor *playerIdleTopColor;         ///< 空白播放页顶色 #1E222B
 @property (class, nonatomic, readonly) UIColor *playerIdleMidColor;         ///< 空白播放页中色 #15171C
-@property (class, nonatomic, readonly) UIColor *detailDefaultThemeColor;    ///< 详情页默认主色 #3A2E5E
-@property (class, nonatomic, readonly) UIColor *homeAmbientVioletColor;     ///< 首页暮夜氛围色 #2A1F4A
+@property (class, nonatomic, readonly) UIColor *detailDefaultThemeColor;    ///< 详情页默认主色 #2A2A2E
+@property (class, nonatomic, readonly) UIColor *homeAmbientVioletColor;     ///< 首页深苔氛围色 #1B2420
 @property (class, nonatomic, readonly) UIColor *homeAmbientGreenColor;      ///< 统计深绿底色 #19231D
 @property (class, nonatomic, readonly) UIColor *onboardingForestTopColor;   ///< 引导页森绿顶色 #143828
 @property (class, nonatomic, readonly) UIColor *onboardingWarmTopColor;     ///< 引导页暖琥珀顶色 #2F2217
 @property (class, nonatomic, readonly) UIColor *roomTabTrackColor;          ///< 房间 Tab 槽底色
 @property (class, nonatomic, readonly) UIColor *roomTabIndicatorColor;      ///< 房间 Tab 滑块色
+@property (class, nonatomic, readonly) UIColor *roomCardSurfaceColor;       ///< 房间/大厅卡片磨砂表面色
+@property (class, nonatomic, readonly) UIColor *skeletonBaseColor;          ///< 骨架屏占位块底色
 
 #pragma mark - Typography Scale (8 Discrete Tiers)
 + (UIFont *)fontOfSize:(CGFloat)size weight:(UIFontWeight)weight;

@@ -55,6 +55,9 @@ FOUNDATION_EXPORT NSNotificationName const SPAuthUserProfileDidUpdateNotificatio
 /// 仅同步更新当前用户的展示昵称并写入 Keychain，不重置播放/缓存或重建社交连接
 - (void)updateCurrentUserNickname:(NSString *)nickname;
 
+/// 静默刷新当前用户的云端 Access/Refresh Token 并写入 Keychain，不触发切号、不重置播放或清空缓存
+- (void)updateCurrentUserTokensAccess:(NSString *)accessToken refresh:(NSString *)refreshToken;
+
 - (void)logout;
 
 @end

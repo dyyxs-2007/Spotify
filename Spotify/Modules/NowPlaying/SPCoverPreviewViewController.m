@@ -8,6 +8,7 @@
 #import "SPCoverPreviewViewController.h"
 #import "SPGradientView.h"
 #import "SPScaleButton.h"
+#import "SPBottomSheetController.h"
 #import "SPAlbum.h"
 #import "UIImage+SPDominantColor.h"
 #import "SPHaptics.h"
@@ -527,21 +528,26 @@
 }
 
 - (void)presentActionMenu {
-    UIAlertController *sheet = [UIAlertController alertControllerWithTitle:self.track.name
-                                                                   message:@"专辑高清封面选项"
-                                                            preferredStyle:UIAlertControllerStyleActionSheet];
-    sheet.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
-    sheet.view.tintColor = SPTheme.brandGreenColor;
     __weak typeof(self) weakSelf = self;
-    [sheet addAction:[UIAlertAction actionWithTitle:@"保存高清封面到相册" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
-        [weakSelf saveTapped];
-    }]];
-    [sheet addAction:[UIAlertAction actionWithTitle:@"分享歌曲封面" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
-        [weakSelf shareTapped];
-    }]];
-    [sheet addAction:[UIAlertAction actionWithTitle:@"取消" style:UIAlertActionStyleCancel handler:nil]];
-    [SPTheme configurePopoverForViewController:sheet sourceView:nil presentingVC:self];
-    [self presentViewController:sheet animated:YES completion:nil];
+    SPBottomSheetOption *saveOpt = [SPBottomSheetOption optionWithIcon:@"square.and.arrow.down"
+                                                             iconColor:SPTheme.accentColor
+                                                                 title:@"保存高清封面到相册"
+                                                              subtitle:nil
+                                                              selected:NO
+                                                                action:^{ [weakSelf saveTapped]; }];
+    SPBottomSheetOption *shareOpt = [SPBottomSheetOption optionWithIcon:@"square.and.arrow.up"
+                                                              iconColor:SPTheme.socialBlueColor
+                                                                  title:@"分享歌曲封面"
+                                                               subtitle:nil
+                                                               selected:NO
+                                                                 action:^{ [weakSelf shareTapped]; }];
+    SPBottomSheetController *sheet = [SPBottomSheetController optionsSheetWithTitle:self.track.name ?: @"高清封面"
+                                                                           subtitle:@"专辑高清封面选项"
+                                                                         headerIcon:@"photo"
+                                                                    headerIconColor:SPTheme.textPrimaryColor
+                                                                            options:@[saveOpt, shareOpt]];
+    sheet.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
+    [sheet presentFrom:self];
 }
 
 - (void)saveTapped {

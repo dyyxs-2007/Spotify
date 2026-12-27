@@ -839,7 +839,7 @@
     NSMutableArray<SPBottomSheetOption *> *opts = [NSMutableArray array];
     for (NSString *q in presets) {
         [opts addObject:[SPBottomSheetOption optionWithIcon:@"shield.lefthalf.filled"
-                                                  iconColor:SPTheme.socialVioletColor
+                                                  iconColor:SPTheme.socialBlueColor
                                                       title:q
                                                    subtitle:nil
                                                    selected:[weakSelf.selectedSecurityQuestion isEqualToString:q]
@@ -869,7 +869,7 @@
     SPBottomSheetController *sheet = [SPBottomSheetController optionsSheetWithTitle:@"选择密保问题"
                                                                            subtitle:@"忘记密码时只需回答该问题即可直接重设密码，无需记住复杂恢复码"
                                                                          headerIcon:@"shield.lefthalf.filled"
-                                                                    headerIconColor:SPTheme.socialVioletColor
+                                                                    headerIconColor:SPTheme.socialBlueColor
                                                                             options:opts];
     [sheet presentFrom:self];
 }
@@ -933,7 +933,7 @@
     SPBottomSheetController *sheet = [SPBottomSheetController formSheetWithTitle:@"回答密保问题重置密码"
                                                                         subtitle:[NSString stringWithFormat:@"密保问题：%@", question]
                                                                       headerIcon:@"shield.lefthalf.filled"
-                                                                 headerIconColor:SPTheme.socialVioletColor
+                                                                 headerIconColor:SPTheme.socialBlueColor
                                                                           fields:@[ansField, pwdField]
                                                                     primaryTitle:@"确认重置密码"
                                                                         onSubmit:^(NSArray<NSString *> *values, NSInteger segIdx) {

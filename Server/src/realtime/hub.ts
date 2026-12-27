@@ -159,6 +159,7 @@ export async function registerWebSocketRoutes(app: FastifyInstance): Promise<voi
             serverTimeMs: Date.now(),
           }),
         );
+        socket.close(4001, 'auth_expired');
         return false;
       }
       if (authedUserId && authedUserId !== user.id) {
@@ -227,7 +228,14 @@ export async function registerWebSocketRoutes(app: FastifyInstance): Promise<voi
         if (event === 'dm.typing') {
           const conversationId = String(data.conversationId || '');
           const isTyping = Boolean(data.isTyping);
-          if (!conversationId) return;
+          if (!/^\d+$/.test(conversationId)) return;
+          const memCheck = await query(
+            `SELECT 1 FROM conversation_members cm
+             JOIN conversations c ON c.id = cm.conversation_id AND c.type = 'dm'
+             WHERE cm.conversation_id = $1 AND cm.user_id = $2`,
+            [conversationId, authedUserId],
+          );
+          if (!memCheck.rowCount) return;
           const peerRes = await query<{ user_id: string }>(
             `SELECT user_id::text AS user_id FROM conversation_members
              WHERE conversation_id = $1 AND user_id <> $2`,

@@ -58,18 +58,23 @@ NSDictionary *SPSocialTrackToDictionary(SPTrack *track) {
 SPTrack * _Nullable SPSocialTrackFromDictionary(NSDictionary * _Nullable dict) {
     if (![dict isKindOfClass:NSDictionary.class]) return nil;
     NSString *tid = SPStr(dict[@"id"]);
+    if (tid.length == 0) tid = SPStr(dict[@"identifier"]);
     NSString *name = SPStr(dict[@"name"]);
     if (tid.length == 0 || name.length == 0) return nil;
 
     SPTrack *t = [SPTrack new];
     t.identifier = tid;
     t.name = name;
+    NSDictionary *albDict = SPDict(dict[@"album"]);
     NSString *cover = SPStr(dict[@"coverURL"]);
+    if (cover.length == 0) cover = SPStr(dict[@"trackCoverURL"]);
+    if (cover.length == 0 && albDict) cover = SPStr(albDict[@"coverURL"]);
     t.trackCoverURL = cover;
     NSString *albumName = SPStr(dict[@"albumName"]);
+    if (albumName.length == 0 && albDict) albumName = SPStr(albDict[@"name"]);
     if (albumName.length > 0 || cover.length > 0) {
         SPAlbum *alb = [SPAlbum new];
-        alb.identifier = @"";
+        alb.identifier = albDict ? SPStr(albDict[@"identifier"]) : @"";
         alb.name = albumName;
         alb.coverURL = cover;
         t.album = alb;
@@ -82,6 +87,22 @@ SPTrack * _Nullable SPSocialTrackFromDictionary(NSDictionary * _Nullable dict) {
         a.identifier = @"";
         a.name = artistStr;
         t.artists = @[a];
+    } else {
+        NSArray *rawArtists = SPArr(dict[@"artists"]);
+        if (rawArtists.count > 0) {
+            NSMutableArray<SPArtist *> *parsed = [NSMutableArray array];
+            for (id item in rawArtists) {
+                NSDictionary *ad = SPDict(item);
+                NSString *aname = ad ? SPStr(ad[@"name"]) : @"";
+                if (aname.length > 0) {
+                    SPArtist *a = [SPArtist new];
+                    a.identifier = SPStr(ad[@"identifier"]);
+                    a.name = aname;
+                    [parsed addObject:a];
+                }
+            }
+            if (parsed.count > 0) t.artists = parsed;
+        }
     }
     return t;
 }
@@ -353,6 +374,24 @@ SPTrack * _Nullable SPSocialTrackFromDictionary(NSDictionary * _Nullable dict) {
 
 @end
 
+@implementation SPSocialRoomHistoryItem
+
++ (nullable instancetype)fromDictionary:(nullable NSDictionary *)dict {
+    if (![dict isKindOfClass:NSDictionary.class]) return nil;
+    SPTrack *track = SPSocialTrackFromDictionary(SPDict(dict[@"track"]));
+    if (!track) return nil;
+    SPSocialRoomHistoryItem *h = [SPSocialRoomHistoryItem new];
+    h.itemId = SPStr(dict[@"id"]);
+    h.track = track;
+    h.playedBy = SPStr(dict[@"playedBy"]);
+    h.playedByNickname = SPStr(dict[@"playedByNickname"]);
+    if (h.playedByNickname.length == 0) h.playedByNickname = @"听友";
+    h.playedAt = SPNullableStr(dict[@"playedAt"]);
+    return h;
+}
+
+@end
+
 @implementation SPSocialRoom
 
 + (nullable instancetype)fromDictionary:(nullable NSDictionary *)dict {
@@ -389,6 +428,13 @@ SPTrack * _Nullable SPSocialTrackFromDictionary(NSDictionary * _Nullable dict) {
         if (q) [queue addObject:q];
     }
     r.queue = queue;
+
+    NSMutableArray<SPSocialRoomHistoryItem *> *history = [NSMutableArray array];
+    for (id item in SPArr(dict[@"history"]) ?: @[]) {
+        SPSocialRoomHistoryItem *h = [SPSocialRoomHistoryItem fromDictionary:SPDict(item)];
+        if (h) [history addObject:h];
+    }
+    r.history = history;
     return r;
 }
 

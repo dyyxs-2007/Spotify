@@ -175,6 +175,17 @@ NSNotificationName const SPAuthUserProfileDidUpdateNotification = @"com.dyyxs.sp
     }
 }
 
+- (void)updateCurrentUserTokensAccess:(NSString *)accessToken refresh:(NSString *)refreshToken {
+    if (accessToken.length == 0 || refreshToken.length == 0) return;
+    @synchronized (self) {
+        if (!_currentUser) return;
+        _currentUser.accessToken = accessToken;
+        _currentUser.refreshToken = refreshToken;
+        NSData *data = [_currentUser yy_modelToJSONData];
+        if (data) [SPKeychainStore setData:data forKey:SPSessionKeychainKey];
+    }
+}
+
 #pragma mark - Actions
 
 - (void)sendVerificationCodeToAccount:(NSString *)account

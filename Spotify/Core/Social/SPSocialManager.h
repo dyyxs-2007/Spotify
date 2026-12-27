@@ -14,6 +14,7 @@ NS_ASSUME_NONNULL_BEGIN
 FOUNDATION_EXPORT NSNotificationName const SPSocialStateDidUpdateNotification;
 FOUNDATION_EXPORT NSNotificationName const SPSocialMessageDidReceiveNotification;
 FOUNDATION_EXPORT NSNotificationName const SPSocialRoomDidUpdateNotification;
+FOUNDATION_EXPORT NSNotificationName const SPSocialRoomDidCloseNotification;
 FOUNDATION_EXPORT NSNotificationName const SPSocialRoomChatDidReceiveNotification;
 FOUNDATION_EXPORT NSNotificationName const SPSocialTypingDidUpdateNotification;
 FOUNDATION_EXPORT NSNotificationName const SPSocialRoomReactionDidReceiveNotification;
@@ -41,6 +42,10 @@ FOUNDATION_EXPORT NSNotificationName const SPSocialMessageDidRecallNotification;
 #pragma mark - Listen Together Active Room
 @property (nonatomic, strong, readonly, nullable) SPSocialRoom *activeRoom;
 @property (nonatomic, copy, readonly) NSArray<SPSocialMessage *> *activeRoomMessages;
+/// 房间听歌记录（倒序，优先采用服务端持久化历史，兼容离线/旧服务端本地追踪）
+@property (nonatomic, copy, readonly) NSArray<SPSocialRoomHistoryItem *> *activeRoomHistory;
+/// 本次一起听会话听过的去重歌曲列表（供退出/结束时一键保存为歌单）
+@property (nonatomic, copy, readonly) NSArray<SPTrack *> *activeRoomPlayedTracks;
 @property (nonatomic, assign, readonly) BOOL isActiveRoomHost;
 @property (nonatomic, assign, readonly) BOOL canControlActiveRoom;
 /// 用户在房外自行切歌/暂停后暂离房间同步，期间房间推送不会强行打断当前播放
