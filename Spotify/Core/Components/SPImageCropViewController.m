@@ -85,14 +85,14 @@
     [_overlayView.layer addSublayer:_borderStrokeLayer];
 
     UILabel *titleLabel = [UILabel new];
-    titleLabel.text = (self.shape == SPImageCropShapeCircle) ? @"裁剪头像" : @"裁剪主页背景";
+    titleLabel.text = (self.shape == SPImageCropShapeCircle) ? NSLocalizedString(@"裁剪头像", nil) : NSLocalizedString(@"裁剪主页背景", nil);
     titleLabel.font = [SPTheme fontOfSize:16 weight:UIFontWeightBold];
     titleLabel.textColor = UIColor.whiteColor;
     titleLabel.textAlignment = NSTextAlignmentCenter;
     [self.view addSubview:titleLabel];
 
     UILabel *hintLabel = [UILabel new];
-    hintLabel.text = @"双指缩放 · 拖动调整显示区域";
+    hintLabel.text = NSLocalizedString(@"双指缩放 · 拖动调整显示区域", nil);
     hintLabel.font = [SPTheme fontOfSize:12 weight:UIFontWeightMedium];
     hintLabel.textColor = [UIColor colorWithWhite:1.0 alpha:0.65];
     hintLabel.textAlignment = NSTextAlignmentCenter;
@@ -107,7 +107,7 @@
     [bottomBar addSubview:barHairline];
 
     SPScaleButton *cancelBtn = [SPScaleButton buttonWithType:UIButtonTypeSystem];
-    [cancelBtn setTitle:@"取消" forState:UIControlStateNormal];
+    [cancelBtn setTitle:NSLocalizedString(@"取消", nil) forState:UIControlStateNormal];
     [cancelBtn setTitleColor:[UIColor colorWithWhite:1.0 alpha:0.86] forState:UIControlStateNormal];
     cancelBtn.titleLabel.font = [SPTheme fontOfSize:16 weight:UIFontWeightMedium];
     [cancelBtn addTarget:self action:@selector(cancelTapped) forControlEvents:UIControlEventTouchUpInside];
@@ -117,7 +117,7 @@
     confirmBtn.backgroundColor = UIColor.whiteColor;
     confirmBtn.layer.cornerRadius = 18.0;
     confirmBtn.layer.cornerCurve = kCACornerCurveContinuous;
-    [confirmBtn setTitle:@"使用照片" forState:UIControlStateNormal];
+    [confirmBtn setTitle:NSLocalizedString(@"使用照片", nil) forState:UIControlStateNormal];
     [confirmBtn setTitleColor:SPTheme.onLightSurfaceColor forState:UIControlStateNormal];
     confirmBtn.titleLabel.font = [SPTheme fontOfSize:15 weight:UIFontWeightBold];
     [confirmBtn addTarget:self action:@selector(confirmTapped) forControlEvents:UIControlEventTouchUpInside];

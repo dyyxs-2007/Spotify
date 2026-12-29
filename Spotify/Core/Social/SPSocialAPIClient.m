@@ -260,7 +260,7 @@ static NSString * const SPSocialMigratedCloudKey = @"sp_social_migrated_sealos_v
 - (NSError *)apiError:(NSInteger)code message:(NSString *)message {
     return [NSError errorWithDomain:SPSocialAPIErrorDomain
                                code:code
-                           userInfo:@{NSLocalizedDescriptionKey: message.length > 0 ? message : @"网络请求失败"}];
+                           userInfo:@{NSLocalizedDescriptionKey: message.length > 0 ? message : NSLocalizedString(@"网络请求失败", nil)}];
 }
 
 - (void)requestMethod:(NSString *)method
@@ -281,7 +281,7 @@ static NSString * const SPSocialMigratedCloudKey = @"sp_social_migrated_sealos_v
     }
     NSURL *url = comps.URL;
     if (!url) {
-        if (completion) dispatch_async(dispatch_get_main_queue(), ^{ completion(nil, [self apiError:-1 message:@"无效的服务器地址"]); });
+        if (completion) dispatch_async(dispatch_get_main_queue(), ^{ completion(nil, [self apiError:-1 message:NSLocalizedString(@"无效的服务器地址", nil)]); });
         return;
     }
 
@@ -324,7 +324,7 @@ static NSString * const SPSocialMigratedCloudKey = @"sp_social_migrated_sealos_v
                                        completion:completion];
                     } else {
                         NSError *friendly = [strongSelf apiError:error.code
-                                                         message:[NSString stringWithFormat:@"无法连接本地服务器 (%@)，请确认 Mac 后端已启动且与手机在同一热点/Wi-Fi", base]];
+                                                         message:[NSString stringWithFormat:NSLocalizedString(@"无法连接本地服务器 (%@)，请确认 Mac 后端已启动且与手机在同一热点/Wi-Fi", nil), base]];
                         if (completion) completion(nil, friendly);
                     }
                 }];
@@ -337,7 +337,7 @@ static NSString * const SPSocialMigratedCloudKey = @"sp_social_migrated_sealos_v
                     || error.code == NSURLErrorCannotFindHost
                     || error.code == NSURLErrorCannotConnectToHost)) {
                 outErr = [strongSelf apiError:error.code
-                                      message:[NSString stringWithFormat:@"无法连接服务器 (%@)，请确认后端已启动且在同一局域网/热点", base]];
+                                      message:[NSString stringWithFormat:NSLocalizedString(@"无法连接服务器 (%@)，请确认后端已启动且在同一局域网/热点", nil), base]];
             }
             if (completion) dispatch_async(dispatch_get_main_queue(), ^{ completion(nil, outErr); });
             return;
@@ -351,7 +351,7 @@ static NSString * const SPSocialMigratedCloudKey = @"sp_social_migrated_sealos_v
                     [strongSelf requestMethod:method path:path query:queryParams body:body requiresAuth:requiresAuth allowRetry:NO completion:completion];
                 } else {
                     if (completion) dispatch_async(dispatch_get_main_queue(), ^{
-                        completion(nil, [strongSelf apiError:401 message:@"登录态已失效，请重新登录"]);
+                        completion(nil, [strongSelf apiError:401 message:NSLocalizedString(@"登录态已失效，请重新登录", nil)]);
                     });
                 }
             }];
@@ -367,7 +367,7 @@ static NSString * const SPSocialMigratedCloudKey = @"sp_social_migrated_sealos_v
         if (status >= 200 && status < 300) {
             if (completion) dispatch_async(dispatch_get_main_queue(), ^{ completion(json ?: @{}, nil); });
         } else {
-            NSString *msg = [json[@"message"] isKindOfClass:NSString.class] ? json[@"message"] : [NSString stringWithFormat:@"请求失败 (%ld)", (long)status];
+            NSString *msg = [json[@"message"] isKindOfClass:NSString.class] ? json[@"message"] : [NSString stringWithFormat:NSLocalizedString(@"请求失败 (%ld)", nil), (long)status];
             if (completion) dispatch_async(dispatch_get_main_queue(), ^{ completion(json, [strongSelf apiError:status message:msg]); });
         }
     }];
@@ -865,7 +865,7 @@ static NSString * const SPSocialMigratedCloudKey = @"sp_social_migrated_sealos_v
               initialTrack:(nullable SPTrack *)initialTrack
                 completion:(void (^)(SPSocialRoom * _Nullable, NSError * _Nullable))completion {
     NSMutableDictionary *body = [NSMutableDictionary dictionary];
-    body[@"name"] = name ?: @"一起听房间";
+    body[@"name"] = name ?: NSLocalizedString(@"一起听房间", nil);
     body[@"privacy"] = privacy.length > 0 ? privacy : @"friends";
     body[@"controlMode"] = controlMode.length > 0 ? controlMode : @"host_only";
     if (initialTrack) body[@"initialTrack"] = SPSocialTrackToDictionary(initialTrack);

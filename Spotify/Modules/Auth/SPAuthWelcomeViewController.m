@@ -98,7 +98,7 @@
     NSMutableParagraphStyle *pStyle = [NSMutableParagraphStyle new];
     pStyle.alignment = NSTextAlignmentCenter;
     pStyle.lineSpacing = 4;
-    headlineLabel.attributedText = [[NSAttributedString alloc] initWithString:@"数百万首歌曲。\n随时随地畅听。" attributes:@{
+    headlineLabel.attributedText = [[NSAttributedString alloc] initWithString:NSLocalizedString(@"数百万首歌曲。\n随时随地畅听。", nil) attributes:@{
         NSParagraphStyleAttributeName: pStyle,
         NSFontAttributeName: [SPTheme fontOfSize:28 weight:UIFontWeightBold],
         NSForegroundColorAttributeName: UIColor.whiteColor,
@@ -107,7 +107,7 @@
     [heroContainer addSubview:headlineLabel];
 
     UILabel *subLabel = [UILabel new];
-    subLabel.text = @"登录或免费注册，延续你的专属音乐品味";
+    subLabel.text = NSLocalizedString(@"登录或免费注册，延续你的专属音乐品味", nil);
     subLabel.font = [SPTheme fontOfSize:15 weight:UIFontWeightRegular];
     subLabel.textColor = [UIColor colorWithWhite:1.0 alpha:0.58];
     subLabel.textAlignment = NSTextAlignmentCenter;
@@ -120,23 +120,23 @@
     registerBtn.backgroundColor = SPTheme.brandGreenColor;
     registerBtn.layer.cornerRadius = 25;
     registerBtn.layer.cornerCurve = kCACornerCurveContinuous;
-    [registerBtn setTitle:@"免费注册" forState:UIControlStateNormal];
+    [registerBtn setTitle:NSLocalizedString(@"免费注册", nil) forState:UIControlStateNormal];
     [registerBtn setTitleColor:SPTheme.onAccentColor forState:UIControlStateNormal];
     registerBtn.titleLabel.font = [SPTheme fontOfSize:16 weight:UIFontWeightBold];
     [registerBtn addTarget:self action:@selector(registerTapped) forControlEvents:UIControlEventTouchUpInside];
 
-    SPScaleButton *qrLoginBtn = [self makeOutlinePillWithTitle:@"网易云 App 扫码登录"
+    SPScaleButton *qrLoginBtn = [self makeOutlinePillWithTitle:NSLocalizedString(@"网易云 App 扫码登录", nil)
                                                          symbol:@"qrcode"
                                                          action:@selector(qrLoginTapped)];
 
-    SPScaleButton *codeLoginBtn = [self makeOutlinePillWithTitle:@"验证码快速登录"
+    SPScaleButton *codeLoginBtn = [self makeOutlinePillWithTitle:NSLocalizedString(@"验证码快速登录", nil)
                                                            symbol:@"envelope.badge.shield.half.filled"
                                                            action:@selector(codeLoginTapped)];
 
     BOOL isCloudAuth = [[SPAuthService shared].provider isKindOfClass:SPCloudAuthProvider.class];
     codeLoginBtn.hidden = isCloudAuth;
 
-    _demoButton = [self makeOutlinePillWithTitle:(isCloudAuth ? @"云端演示账号一键体验" : @"演示账号一键体验")
+    _demoButton = [self makeOutlinePillWithTitle:(isCloudAuth ? NSLocalizedString(@"云端演示账号一键体验", nil) : NSLocalizedString(@"演示账号一键体验", nil))
                                           symbol:@"sparkles"
                                           action:@selector(demoLoginTapped)];
 #ifdef DEBUG
@@ -151,7 +151,7 @@
     [_demoButton addSubview:_demoSpinner];
 
     SPScaleButton *passwordLoginBtn = [SPScaleButton buttonWithType:UIButtonTypeSystem];
-    [passwordLoginBtn setTitle:@"登录" forState:UIControlStateNormal];
+    [passwordLoginBtn setTitle:NSLocalizedString(@"登录", nil) forState:UIControlStateNormal];
     [passwordLoginBtn setTitleColor:UIColor.whiteColor forState:UIControlStateNormal];
     passwordLoginBtn.titleLabel.font = [SPTheme fontOfSize:16 weight:UIFontWeightBold];
     [passwordLoginBtn addTarget:self action:@selector(passwordLoginTapped) forControlEvents:UIControlEventTouchUpInside];
@@ -159,7 +159,7 @@
     NSMutableArray<UIView *> *buttonViews = [@[registerBtn, qrLoginBtn, codeLoginBtn, _demoButton, passwordLoginBtn] mutableCopy];
     if (self.context == SPAuthPresentationContextGate) {
         SPScaleButton *guestBtn = [SPScaleButton buttonWithType:UIButtonTypeSystem];
-        [guestBtn setTitle:@"先以游客身份逛逛" forState:UIControlStateNormal];
+        [guestBtn setTitle:NSLocalizedString(@"先以游客身份逛逛", nil) forState:UIControlStateNormal];
         [guestBtn setTitleColor:[UIColor colorWithWhite:1.0 alpha:0.48] forState:UIControlStateNormal];
         guestBtn.titleLabel.font = [SPTheme fontOfSize:13 weight:UIFontWeightMedium];
         [guestBtn addTarget:self action:@selector(guestTapped) forControlEvents:UIControlEventTouchUpInside];
@@ -301,13 +301,13 @@
             strongSelf.demoButton.enabled = YES;
             [strongSelf.demoSpinner stopAnimating];
             if (!user || error) {
-                [SPToast showMessage:error.localizedDescription ?: @"演示账号登录失败"];
+                [SPToast showMessage:error.localizedDescription ?: NSLocalizedString(@"演示账号登录失败", nil)];
                 return;
             }
             if (adoptDirectly) {
                 [[SPAuthService shared] adoptAuthenticatedUser:user];
             }
-            [SPToast showMessage:[NSString stringWithFormat:@"欢迎，%@", user.nickname]];
+            [SPToast showMessage:[NSString stringWithFormat:NSLocalizedString(@"欢迎，%@", nil), user.nickname]];
             if (strongSelf.context == SPAuthPresentationContextGate) {
                 [[SceneDelegate shared] transitionToMainAppAnimated:YES];
             } else {
@@ -338,7 +338,7 @@
             [[SPAuthService shared] registerWithAccount:@"demo_spotify"
                                                password:@"Spotify123"
                                        verificationCode:@""
-                                               nickname:@"音乐体验官"
+                                               nickname:NSLocalizedString(@"音乐体验官", nil)
                                              completion:^(SPUser *regUser, NSError *regErr) {
                 if (regUser && !regErr) {
                     finish(regUser, nil, NO);

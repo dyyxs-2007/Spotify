@@ -59,7 +59,7 @@
     [_navBar addSubview:backBtn];
 
     UILabel *titleLabel = [UILabel new];
-    titleLabel.text = @"新歌速递";
+    titleLabel.text = NSLocalizedString(@"新歌速递", nil);
     titleLabel.font = SPTheme.title1Font;
     titleLabel.textColor = SPTheme.textPrimaryColor;
     [_navBar addSubview:titleLabel];
@@ -98,7 +98,7 @@
     UIImageView *emptyIcon = [[UIImageView alloc] initWithImage:[SPTheme symbol:@"sparkles" size:42 weight:UIImageSymbolWeightLight]];
     emptyIcon.tintColor = SPTheme.textTertiaryColor;
     UILabel *emptyLabel = [UILabel new];
-    emptyLabel.text = @"暂无最新动态\n下拉即可刷新最新发行歌单与专辑";
+    emptyLabel.text = NSLocalizedString(@"暂无最新动态\n下拉即可刷新最新发行歌单与专辑", nil);
     emptyLabel.font = [SPTheme fontOfSize:15 weight:UIFontWeightRegular];
     emptyLabel.textColor = SPTheme.textSecondaryColor;
     emptyLabel.textAlignment = NSTextAlignmentCenter;
@@ -163,7 +163,7 @@
         [weakSelf.refreshControl endRefreshing];
         if (error) {
             weakSelf.emptyStateView.hidden = (weakSelf.items.count > 0);
-            [SPToast showMessage:@"加载动态失败"];
+            [SPToast showMessage:NSLocalizedString(@"加载动态失败", nil)];
             return;
         }
         NSMutableArray<id<SPMediaItem>> *collected = [NSMutableArray array];
@@ -213,8 +213,8 @@
     [cell.rowView configureWithItem:item];
     NSString *sub = item.subtitle;
     cell.rowView.subtitleLabel.text = (sub.length > 0)
-        ? [NSString stringWithFormat:@"最新发布 · %@", sub]
-        : @"最新发布";
+        ? [NSString stringWithFormat:NSLocalizedString(@"最新发布 · %@", nil), sub]
+        : NSLocalizedString(@"最新发布", nil);
     cell.showsMoreButton = NO;
     return cell;
 }

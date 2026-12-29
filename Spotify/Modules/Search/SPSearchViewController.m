@@ -107,7 +107,7 @@ static NSString * const SPSearchHistoryDefaultsKey = @"sp_search_history_v1";
     [self.view addSubview:avatarButton];
 
     _titleLabel = [UILabel new];
-    _titleLabel.text = @"搜索";
+    _titleLabel.text = NSLocalizedString(@"搜索", nil);
     _titleLabel.font = SPTheme.largeTitleFont;
     _titleLabel.textColor = SPTheme.textPrimaryColor;
     [self.view addSubview:_titleLabel];
@@ -129,7 +129,7 @@ static NSString * const SPSearchHistoryDefaultsKey = @"sp_search_history_v1";
     _searchField.font = [SPTheme fontOfSize:15 weight:UIFontWeightMedium];
     _searchField.returnKeyType = UIReturnKeySearch;
     _searchField.delegate = self;
-    _searchField.attributedPlaceholder = [[NSAttributedString alloc] initWithString:@"你想听什么？"
+    _searchField.attributedPlaceholder = [[NSAttributedString alloc] initWithString:NSLocalizedString(@"你想听什么？", nil)
                                                                        attributes:@{
         NSForegroundColorAttributeName: SPTheme.mutedOnLightSurfaceColor,
         NSFontAttributeName: [SPTheme fontOfSize:15 weight:UIFontWeightMedium],
@@ -152,7 +152,7 @@ static NSString * const SPSearchHistoryDefaultsKey = @"sp_search_history_v1";
     [_searchContainer addSubview:_searchSpinner];
 
     _cancelButton = [SPScaleButton buttonWithType:UIButtonTypeSystem];
-    [_cancelButton setTitle:@"取消" forState:UIControlStateNormal];
+    [_cancelButton setTitle:NSLocalizedString(@"取消", nil) forState:UIControlStateNormal];
     _cancelButton.titleLabel.font = [SPTheme fontOfSize:15 weight:UIFontWeightMedium];
     _cancelButton.tintColor = SPTheme.textPrimaryColor;
     _cancelButton.alpha = 0;
@@ -219,7 +219,7 @@ static NSString * const SPSearchHistoryDefaultsKey = @"sp_search_history_v1";
     [self.view addSubview:_resultTableView];
 
     _emptyLabel = [UILabel new];
-    _emptyLabel.text = @"没有找到相关内容";
+    _emptyLabel.text = NSLocalizedString(@"没有找到相关内容", nil);
     _emptyLabel.font = [SPTheme fontOfSize:15 weight:UIFontWeightMedium];
     _emptyLabel.textColor = SPTheme.textSecondaryColor;
     _emptyLabel.textAlignment = NSTextAlignmentCenter;
@@ -379,7 +379,7 @@ static NSString * const SPSearchHistoryDefaultsKey = @"sp_search_history_v1";
         [weakSelf.searchSpinner stopAnimating];
         weakSelf.clearButton.hidden = (trimmed.length == 0);
         if (error) {
-            [SPToast showMessage:error.localizedDescription ?: @"搜索失败"];
+            [SPToast showMessage:error.localizedDescription ?: NSLocalizedString(@"搜索失败", nil)];
             return;
         }
         [weakSelf applySearchResult:result];
@@ -390,26 +390,26 @@ static NSString * const SPSearchHistoryDefaultsKey = @"sp_search_history_v1";
     NSMutableArray<SPSearchResultSection *> *sections = [NSMutableArray array];
     if (result.tracks.count > 0) {
         SPSearchResultSection *sec = [SPSearchResultSection new];
-        sec.title = @"歌曲";
+        sec.title = NSLocalizedString(@"歌曲", nil);
         sec.items = result.tracks;
         sec.isTrackSection = YES;
         [sections addObject:sec];
     }
     if (result.artists.count > 0) {
         SPSearchResultSection *sec = [SPSearchResultSection new];
-        sec.title = @"艺人";
+        sec.title = NSLocalizedString(@"艺人", nil);
         sec.items = result.artists;
         [sections addObject:sec];
     }
     if (result.albums.count > 0) {
         SPSearchResultSection *sec = [SPSearchResultSection new];
-        sec.title = @"专辑";
+        sec.title = NSLocalizedString(@"专辑", nil);
         sec.items = result.albums;
         [sections addObject:sec];
     }
     if (result.playlists.count > 0) {
         SPSearchResultSection *sec = [SPSearchResultSection new];
-        sec.title = @"歌单";
+        sec.title = NSLocalizedString(@"歌单", nil);
         sec.items = result.playlists;
         [sections addObject:sec];
     }
@@ -620,7 +620,7 @@ static NSString * const SPSearchHistoryDefaultsKey = @"sp_search_history_v1";
     SPScaleButton *clearBtn = nil;
     if (showClear) {
         clearBtn = [SPScaleButton buttonWithType:UIButtonTypeSystem];
-        [clearBtn setTitle:@"清空" forState:UIControlStateNormal];
+        [clearBtn setTitle:NSLocalizedString(@"清空", nil) forState:UIControlStateNormal];
         [clearBtn setTitleColor:SPTheme.textSecondaryColor forState:UIControlStateNormal];
         clearBtn.titleLabel.font = [SPTheme fontOfSize:13 weight:UIFontWeightMedium];
         [clearBtn addTarget:self action:@selector(clearSearchHistoryTapped) forControlEvents:UIControlEventTouchUpInside];
@@ -695,10 +695,10 @@ static NSString * const SPSearchHistoryDefaultsKey = @"sp_search_history_v1";
         [v removeFromSuperview];
     }
     if (self.recentKeywords.count > 0) {
-        [self.discoveryStack addArrangedSubview:[self buildChipSectionTitle:@"最近搜索" keywords:self.recentKeywords showClear:YES]];
+        [self.discoveryStack addArrangedSubview:[self buildChipSectionTitle:NSLocalizedString(@"最近搜索", nil) keywords:self.recentKeywords showClear:YES]];
     }
     if (self.hotKeywords.count > 0) {
-        [self.discoveryStack addArrangedSubview:[self buildChipSectionTitle:@"大家都在搜" keywords:self.hotKeywords showClear:NO]];
+        [self.discoveryStack addArrangedSubview:[self buildChipSectionTitle:NSLocalizedString(@"大家都在搜", nil) keywords:self.hotKeywords showClear:NO]];
     }
 }
 
@@ -730,7 +730,7 @@ static NSString * const SPSearchHistoryDefaultsKey = @"sp_search_history_v1";
                                                                          withReuseIdentifier:[SPHomeSectionHeaderView reuseId]
                                                                                 forIndexPath:indexPath];
     header.horizontalInset = SPMarginHorizontal;
-    header.titleLabel.text = @"浏览全部";
+    header.titleLabel.text = NSLocalizedString(@"浏览全部", nil);
     header.titleLabel.font = [SPTheme fontOfSize:16 weight:UIFontWeightBold];
     return header;
 }
@@ -812,17 +812,17 @@ referenceSizeForHeaderInSection:(NSInteger)section {
 
     SPBottomSheetOption *likeOpt = [SPBottomSheetOption optionWithIcon:(isLiked ? @"heart.fill" : @"heart")
                                                              iconColor:SPTheme.accentColor
-                                                                 title:(isLiked ? @"取消喜欢" : @"喜欢这首歌")
+                                                                 title:(isLiked ? NSLocalizedString(@"取消喜欢", nil) : NSLocalizedString(@"喜欢这首歌", nil))
                                                               subtitle:nil
                                                               selected:NO
                                                                 action:^{
         BOOL likedNow = [store toggleLikeTrack:track];
         [SPHaptics medium];
-        [SPToast showMessage:likedNow ? @"已添加到「已点赞的歌曲」" : @"已取消点赞"];
+        [SPToast showMessage:likedNow ? NSLocalizedString(@"已添加到「已点赞的歌曲」", nil) : NSLocalizedString(@"已取消点赞", nil)];
     }];
     SPBottomSheetOption *addOpt = [SPBottomSheetOption optionWithIcon:@"text.badge.plus"
                                                             iconColor:SPTheme.textPrimaryColor
-                                                                title:@"添加到歌单"
+                                                                title:NSLocalizedString(@"添加到歌单", nil)
                                                              subtitle:nil
                                                              selected:NO
                                                                action:^{
@@ -830,16 +830,16 @@ referenceSizeForHeaderInSection:(NSInteger)section {
     }];
     SPBottomSheetOption *nextOpt = [SPBottomSheetOption optionWithIcon:@"text.insert"
                                                              iconColor:SPTheme.textPrimaryColor
-                                                                 title:@"下一首播放"
+                                                                 title:NSLocalizedString(@"下一首播放", nil)
                                                               subtitle:nil
                                                               selected:NO
                                                                 action:^{
         [[SPPlayerService shared] insertNextTrack:track];
-        [SPToast showMessage:@"已添加到下一首播放"];
+        [SPToast showMessage:NSLocalizedString(@"已添加到下一首播放", nil)];
     }];
     SPBottomSheetOption *playOpt = [SPBottomSheetOption optionWithIcon:@"play.fill"
                                                              iconColor:SPTheme.accentColor
-                                                                 title:@"立即播放"
+                                                                 title:NSLocalizedString(@"立即播放", nil)
                                                               subtitle:nil
                                                               selected:NO
                                                                 action:^{
@@ -848,10 +848,10 @@ referenceSizeForHeaderInSection:(NSInteger)section {
             currentIdx = (NSUInteger)MIN(MAX(index, 0), (NSInteger)tracks.count - 1);
         }
         if (currentIdx < tracks.count) {
-            [[SPPlayerService shared] playTracks:tracks startIndex:currentIdx contextTitle:@"搜索结果"];
+            [[SPPlayerService shared] playTracks:tracks startIndex:currentIdx contextTitle:NSLocalizedString(@"搜索结果", nil)];
         }
     }];
-    SPBottomSheetController *sheet = [SPBottomSheetController optionsSheetWithTitle:track.name ?: @"歌曲操作"
+    SPBottomSheetController *sheet = [SPBottomSheetController optionsSheetWithTitle:track.name ?: NSLocalizedString(@"歌曲操作", nil)
                                                                            subtitle:[track artistNames]
                                                                          headerIcon:@"music.note"
                                                                     headerIconColor:SPTheme.accentColor
@@ -866,7 +866,7 @@ referenceSizeForHeaderInSection:(NSInteger)section {
     id<SPMediaItem> item = sec.items[indexPath.row];
     if (sec.isTrackSection) {
         NSArray<SPTrack *> *tracks = (NSArray<SPTrack *> *)sec.items;
-        [[SPPlayerService shared] playTracks:tracks startIndex:indexPath.row contextTitle:@"搜索结果"];
+        [[SPPlayerService shared] playTracks:tracks startIndex:indexPath.row contextTitle:NSLocalizedString(@"搜索结果", nil)];
     } else {
         SPDetailViewController *detail = [[SPDetailViewController alloc] initWithMediaItem:item];
         [self.navigationController pushViewController:detail animated:YES];

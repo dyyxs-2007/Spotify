@@ -312,7 +312,7 @@ typedef NS_ENUM(NSInteger, SPSettingsAccessoryType) {
             _accessoryButton.backgroundColor = [SPTheme.elevatedColor colorWithAlphaComponent:0.85];
             _accessoryButton.layer.cornerRadius = 18.0;
             _accessoryButton.layer.cornerCurve = kCACornerCurveContinuous;
-            _accessoryButton.accessibilityLabel = option.accessoryAccessibilityLabel ?: @"编辑";
+            _accessoryButton.accessibilityLabel = option.accessoryAccessibilityLabel ?: NSLocalizedString(@"编辑", nil);
             [_accessoryButton addTarget:self action:@selector(handleAccessoryTap) forControlEvents:UIControlEventTouchUpInside];
             [self addSubview:_accessoryButton];
         }
@@ -612,7 +612,7 @@ typedef NS_ENUM(NSInteger, SPSettingsSheetMode) {
         [contentStack addArrangedSubview:optStack];
         [contentStack setCustomSpacing:14 afterView:optStack];
 
-        SPScaleButton *cancelBtn = [self makePillButtonWithTitle:@"取消"
+        SPScaleButton *cancelBtn = [self makePillButtonWithTitle:NSLocalizedString(@"取消", nil)
                                                       background:SPTheme.highlightColor
                                                       titleColor:SPTheme.textPrimaryColor
                                                           height:46];
@@ -625,7 +625,7 @@ typedef NS_ENUM(NSInteger, SPSettingsSheetMode) {
             : [UIColor colorWithDynamicProvider:^UIColor *(UITraitCollection *tc) {
                 return (tc.userInterfaceStyle == UIUserInterfaceStyleLight) ? UIColor.whiteColor : UIColor.blackColor;
             }];
-        SPScaleButton *primaryBtn = [self makePillButtonWithTitle:(self.primaryTitle ?: @"确定")
+        SPScaleButton *primaryBtn = [self makePillButtonWithTitle:(self.primaryTitle ?: NSLocalizedString(@"确定", nil))
                                                        background:bg
                                                        titleColor:fg
                                                            height:48];
@@ -633,7 +633,7 @@ typedef NS_ENUM(NSInteger, SPSettingsSheetMode) {
         [contentStack addArrangedSubview:primaryBtn];
         [contentStack setCustomSpacing:10 afterView:primaryBtn];
 
-        SPScaleButton *cancelBtn = [self makePillButtonWithTitle:@"取消"
+        SPScaleButton *cancelBtn = [self makePillButtonWithTitle:NSLocalizedString(@"取消", nil)
                                                       background:SPTheme.highlightColor
                                                       titleColor:SPTheme.textPrimaryColor
                                                           height:46];
@@ -669,7 +669,7 @@ typedef NS_ENUM(NSInteger, SPSettingsSheetMode) {
 
         if (self.resetDefaultText.length > 0) {
             SPScaleButton *resetBtn = [SPScaleButton buttonWithType:UIButtonTypeSystem];
-            [resetBtn setTitle:@"恢复默认地址" forState:UIControlStateNormal];
+            [resetBtn setTitle:NSLocalizedString(@"恢复默认地址", nil) forState:UIControlStateNormal];
             [resetBtn setImage:[SPTheme symbol:@"arrow.counterclockwise" size:12 weight:UIImageSymbolWeightSemibold] forState:UIControlStateNormal];
             resetBtn.tintColor = SPTheme.accentColor;
             resetBtn.titleLabel.font = [SPTheme fontOfSize:12 weight:UIFontWeightSemibold];
@@ -688,13 +688,13 @@ typedef NS_ENUM(NSInteger, SPSettingsSheetMode) {
         UIColor *primaryTextColor = [UIColor colorWithDynamicProvider:^UIColor *(UITraitCollection *tc) {
             return (tc.userInterfaceStyle == UIUserInterfaceStyleLight) ? UIColor.whiteColor : UIColor.blackColor;
         }];
-        SPScaleButton *saveBtn = [self makePillButtonWithTitle:(self.primaryTitle ?: @"保存并切换")
+        SPScaleButton *saveBtn = [self makePillButtonWithTitle:(self.primaryTitle ?: NSLocalizedString(@"保存并切换", nil))
                                                     background:SPTheme.accentColor
                                                     titleColor:primaryTextColor
                                                         height:48];
         [saveBtn addTarget:self action:@selector(handleTextSubmit) forControlEvents:UIControlEventTouchUpInside];
 
-        SPScaleButton *cancelBtn = [self makePillButtonWithTitle:@"取消"
+        SPScaleButton *cancelBtn = [self makePillButtonWithTitle:NSLocalizedString(@"取消", nil)
                                                       background:SPTheme.highlightColor
                                                       titleColor:SPTheme.textPrimaryColor
                                                           height:48];
@@ -954,7 +954,7 @@ typedef NS_ENUM(NSInteger, SPSettingsSheetMode) {
     [_navBar addSubview:backBtn];
 
     UILabel *titleLabel = [UILabel new];
-    titleLabel.text = @"设置与隐私";
+    titleLabel.text = NSLocalizedString(@"设置与隐私", nil);
     titleLabel.font = SPTheme.title1Font;
     titleLabel.textColor = SPTheme.textPrimaryColor;
     [_navBar addSubview:titleLabel];
@@ -1009,7 +1009,7 @@ typedef NS_ENUM(NSInteger, SPSettingsSheetMode) {
     // 1. 体验（深色开关已保留在抽屉栏，避免重复；所有图标统一为 Spotify 单色线性）
     SPSettingsRow *hapticRow = [SPSettingsRow rowWithIcon:@"hand.tap"
                                                 iconColor:SPTheme.textPrimaryColor
-                                                    title:@"触感反馈"
+                                                    title:NSLocalizedString(@"触感反馈", nil)
                                                  subtitle:nil];
     hapticRow.accessoryType = SPSettingsAccessoryTypeSwitch;
     hapticRow.switchOn = SPHaptics.isEnabled;
@@ -1019,18 +1019,18 @@ typedef NS_ENUM(NSInteger, SPSettingsSheetMode) {
 
     SPSettingsRow *onboardingRow = [SPSettingsRow rowWithIcon:@"sparkles.rectangle.stack"
                                                     iconColor:SPTheme.textPrimaryColor
-                                                        title:@"重新查看新手引导"
+                                                        title:NSLocalizedString(@"重新查看新手引导", nil)
                                                      subtitle:nil];
     onboardingRow.accessoryType = SPSettingsAccessoryTypeDisclosure;
     onboardingRow.action = ^{ [weakSelf openOnboardingReplay]; };
 
     SPSettingsSection *secAppearance = [SPSettingsSection new];
-    secAppearance.title = @"体验";
+    secAppearance.title = NSLocalizedString(@"体验", nil);
     secAppearance.rows = @[hapticRow, onboardingRow];
 
     // 2. 账号与安全
     SPSettingsSection *secAuth = [SPSettingsSection new];
-    secAuth.title = @"账号与安全";
+    secAuth.title = NSLocalizedString(@"账号与安全", nil);
     if (auth.isLoggedIn) {
         SPUser *u = auth.currentUser;
         SPSocialUser *meProfile = [SPSocialManager shared].meProfile;
@@ -1046,7 +1046,7 @@ typedef NS_ENUM(NSInteger, SPSettingsSheetMode) {
 
         SPSettingsRow *logoutRow = [SPSettingsRow rowWithIcon:@"rectangle.portrait.and.arrow.right"
                                                     iconColor:SPTheme.dangerColor
-                                                        title:@"退出当前账号"
+                                                        title:NSLocalizedString(@"退出当前账号", nil)
                                                      subtitle:nil];
         logoutRow.titleColor = SPTheme.dangerColor;
         logoutRow.action = ^{ [weakSelf confirmLogout]; };
@@ -1055,23 +1055,23 @@ typedef NS_ENUM(NSInteger, SPSettingsSheetMode) {
             SPSocialUser *me = [SPSocialManager shared].meProfile;
             SPSettingsRow *secQRow = [SPSettingsRow rowWithIcon:@"shield"
                                                       iconColor:SPTheme.textPrimaryColor
-                                                          title:@"密保问题"
+                                                          title:NSLocalizedString(@"密保问题", nil)
                                                        subtitle:(me.hasSecurityQuestion && me.securityQuestion.length > 0
                                                                  ? me.securityQuestion
-                                                                 : @"未设置")];
+                                                                 : NSLocalizedString(@"未设置", nil))];
             secQRow.accessoryType = SPSettingsAccessoryTypeDisclosure;
             secQRow.action = ^{ [weakSelf promptConfigureSecurityQuestion]; };
 
             SPSettingsRow *chgPwdRow = [SPSettingsRow rowWithIcon:@"lock.rotation"
                                                         iconColor:SPTheme.textPrimaryColor
-                                                            title:@"修改登录密码"
+                                                            title:NSLocalizedString(@"修改登录密码", nil)
                                                          subtitle:nil];
             chgPwdRow.accessoryType = SPSettingsAccessoryTypeDisclosure;
             chgPwdRow.action = ^{ [weakSelf promptChangePassword]; };
 
             SPSettingsRow *recoveryRow = [SPSettingsRow rowWithIcon:@"key.viewfinder"
                                                           iconColor:SPTheme.textPrimaryColor
-                                                              title:@"备用恢复码"
+                                                              title:NSLocalizedString(@"备用恢复码", nil)
                                                            subtitle:nil];
             recoveryRow.accessoryType = SPSettingsAccessoryTypeDisclosure;
             recoveryRow.action = ^{ [weakSelf promptRegenerateRecoveryCode]; };
@@ -1083,8 +1083,8 @@ typedef NS_ENUM(NSInteger, SPSettingsSheetMode) {
     } else {
         SPSettingsRow *loginRow = [SPSettingsRow rowWithIcon:@"person.badge.plus"
                                                    iconColor:SPTheme.textPrimaryColor
-                                                       title:@"登录 / 注册"
-                                                    subtitle:@"游客模式"];
+                                                       title:NSLocalizedString(@"登录 / 注册", nil)
+                                                    subtitle:NSLocalizedString(@"游客模式", nil)];
         loginRow.titleColor = SPTheme.textPrimaryColor;
         loginRow.accessoryType = SPSettingsAccessoryTypeDisclosure;
         loginRow.action = ^{ [weakSelf openAuthPage]; };
@@ -1094,7 +1094,7 @@ typedef NS_ENUM(NSInteger, SPSettingsSheetMode) {
     // 3. 播放
     SPSettingsRow *preloadRow = [SPSettingsRow rowWithIcon:@"bolt"
                                                  iconColor:SPTheme.textPrimaryColor
-                                                     title:@"上下首预加载"
+                                                     title:NSLocalizedString(@"上下首预加载", nil)
                                                   subtitle:nil];
     preloadRow.accessoryType = SPSettingsAccessoryTypeSwitch;
     preloadRow.switchOn = player.isPreloadEnabled;
@@ -1104,12 +1104,12 @@ typedef NS_ENUM(NSInteger, SPSettingsSheetMode) {
 
     SPSettingsRow *bgRow = [SPSettingsRow rowWithIcon:@"hifispeaker.2"
                                             iconColor:SPTheme.textPrimaryColor
-                                                title:@"后台播放与灵动岛"
+                                                title:NSLocalizedString(@"后台播放与灵动岛", nil)
                                              subtitle:nil];
-    bgRow.trailingText = @"已启用";
+    bgRow.trailingText = NSLocalizedString(@"已启用", nil);
 
     SPSettingsSection *secPlayback = [SPSettingsSection new];
-    secPlayback.title = @"播放";
+    secPlayback.title = NSLocalizedString(@"播放", nil);
     secPlayback.rows = @[preloadRow, bgRow];
 
     // 4. 存储与缓存
@@ -1118,66 +1118,66 @@ typedef NS_ENUM(NSInteger, SPSettingsSheetMode) {
 
     SPSettingsRow *l1Row = [SPSettingsRow rowWithIcon:@"memorychip"
                                             iconColor:SPTheme.textPrimaryColor
-                                                title:@"内存缓存"
-                                             subtitle:[NSString stringWithFormat:@"%lu 首 · %lu 条地址",
+                                                title:NSLocalizedString(@"内存缓存", nil)
+                                             subtitle:[NSString stringWithFormat:NSLocalizedString(@"%lu 首 · %lu 条地址", nil),
                                                        (unsigned long)audioCache.memoryAssetCount,
                                                        (unsigned long)audioCache.resolvedURLCount]];
     SPSettingsRow *l2Row = [SPSettingsRow rowWithIcon:@"internaldrive"
                                             iconColor:SPTheme.textPrimaryColor
-                                                title:@"磁盘音频缓存"
-                                             subtitle:[NSString stringWithFormat:@"%lu 首 · 命中 %.0f%%",
+                                                title:NSLocalizedString(@"磁盘音频缓存", nil)
+                                             subtitle:[NSString stringWithFormat:NSLocalizedString(@"%lu 首 · 命中 %.0f%%", nil),
                                                        (unsigned long)audioCache.diskCachedTrackCount, hitRate]];
     l2Row.trailingText = [NSString stringWithFormat:@"%.1f MB", audioCache.diskCacheBytes / (1024.0 * 1024.0)];
 
     SPSettingsRow *l3Row = [SPSettingsRow rowWithIcon:@"square.stack.3d.up"
                                             iconColor:SPTheme.textPrimaryColor
-                                                title:@"元数据缓存"
-                                             subtitle:[NSString stringWithFormat:@"%lu 条 · 命中 %lu 次",
+                                                title:NSLocalizedString(@"元数据缓存", nil)
+                                             subtitle:[NSString stringWithFormat:NSLocalizedString(@"%lu 条 · 命中 %lu 次", nil),
                                                        (unsigned long)repo.cachedEntryCount,
                                                        (unsigned long)repo.cacheHitCount]];
 
     SPSettingsRow *clearRow = [SPSettingsRow rowWithIcon:@"trash"
                                                iconColor:SPTheme.dangerColor
-                                                   title:@"清空全部缓存"
+                                                   title:NSLocalizedString(@"清空全部缓存", nil)
                                                 subtitle:nil];
     clearRow.titleColor = SPTheme.dangerColor;
     clearRow.action = ^{ [weakSelf clearAllCaches]; };
 
     SPSettingsSection *secCache = [SPSettingsSection new];
-    secCache.title = @"缓存";
+    secCache.title = NSLocalizedString(@"缓存", nil);
     secCache.rows = @[l1Row, l2Row, l3Row, clearRow];
 
     // 5. 服务与数据源
     SPSettingsRow *srcRow = [SPSettingsRow rowWithIcon:@"antenna.radiowaves.left.and.right"
                                              iconColor:SPTheme.textPrimaryColor
-                                                 title:@"音乐数据源"
+                                                 title:NSLocalizedString(@"音乐数据源", nil)
                                               subtitle:repo.sourceName];
     srcRow.accessoryType = SPSettingsAccessoryTypeDisclosure;
     srcRow.action = ^{ [weakSelf chooseMusicSource]; };
 
     SPSettingsRow *latencyRow = [SPSettingsRow rowWithIcon:@"speedometer"
                                                  iconColor:SPTheme.textPrimaryColor
-                                                     title:@"测试当前 API 连接与延迟"
-                                                  subtitle:(self.lastAPILatencyText ?: @"点按探测音乐源实时响应速度")];
+                                                     title:NSLocalizedString(@"测试当前 API 连接与延迟", nil)
+                                                  subtitle:(self.lastAPILatencyText ?: NSLocalizedString(@"点按探测音乐源实时响应速度", nil))];
     latencyRow.accessoryType = SPSettingsAccessoryTypeDisclosure;
     latencyRow.action = ^{ [weakSelf testMusicAPILatency]; };
 
     SPSettingsRow *authSrcRow = [SPSettingsRow rowWithIcon:@"key"
                                                  iconColor:SPTheme.textPrimaryColor
-                                                     title:@"认证通道"
+                                                     title:NSLocalizedString(@"认证通道", nil)
                                                   subtitle:auth.provider.providerName];
     authSrcRow.accessoryType = SPSettingsAccessoryTypeDisclosure;
     authSrcRow.action = ^{ [weakSelf chooseAuthProvider]; };
 
     SPSettingsRow *socialServerRow = [SPSettingsRow rowWithIcon:@"server.rack"
                                                       iconColor:SPTheme.textPrimaryColor
-                                                          title:@"云端社交服务器"
+                                                          title:NSLocalizedString(@"云端社交服务器", nil)
                                                        subtitle:[SPSocialAPIClient baseURLString]];
     socialServerRow.accessoryType = SPSettingsAccessoryTypeDisclosure;
     socialServerRow.action = ^{ [weakSelf promptSocialBaseURL]; };
 
     SPSettingsSection *secSource = [SPSettingsSection new];
-    secSource.title = @"服务";
+    secSource.title = NSLocalizedString(@"服务", nil);
     secSource.rows = @[srcRow, latencyRow, authSrcRow, socialServerRow];
 
     self.sections = @[secAppearance, secAuth, secPlayback, secCache, secSource];
@@ -1222,11 +1222,11 @@ typedef NS_ENUM(NSInteger, SPSettingsSheetMode) {
 - (void)confirmLogout {
     [SPHaptics medium];
     SPSettingsSheetController *sheet = [SPSettingsSheetController
-        confirmSheetWithTitle:@"退出当前账号"
-                     subtitle:@"退出后将停止当前播放并返回登录欢迎页，你的本地歌单与收听统计会安全保留。"
+        confirmSheetWithTitle:NSLocalizedString(@"退出当前账号", nil)
+                     subtitle:NSLocalizedString(@"退出后将停止当前播放并返回登录欢迎页，你的本地歌单与收听统计会安全保留。", nil)
                    headerIcon:@"rectangle.portrait.and.arrow.right"
               headerIconColor:SPTheme.dangerColor
-                 primaryTitle:@"退出登录"
+                 primaryTitle:NSLocalizedString(@"退出登录", nil)
                   destructive:YES
                        action:^{
         [[SPAuthService shared] logout];
@@ -1247,7 +1247,7 @@ typedef NS_ENUM(NSInteger, SPSettingsSheetMode) {
         [weakSelf rebuildSections];
     }];
     [self rebuildSections];
-    [SPToast showMessage:@"全部缓存已清空"];
+    [SPToast showMessage:NSLocalizedString(@"全部缓存已清空", nil)];
 }
 
 - (void)chooseMusicSource {
@@ -1259,7 +1259,7 @@ typedef NS_ENUM(NSInteger, SPSettingsSheetMode) {
     SPSettingsSheetOption *neteaseOption = [SPSettingsSheetOption
         optionWithIcon:@"antenna.radiowaves.left.and.right"
              iconColor:SPTheme.accentColor
-                 title:@"默认网易云 API"
+                 title:NSLocalizedString(@"默认网易云 API", nil)
               subtitle:currentBaseURL
               selected:isNetease
                 action:^{
@@ -1268,10 +1268,10 @@ typedef NS_ENUM(NSInteger, SPSettingsSheetMode) {
         [[SPPlayerService shared] resetToEmptyState];
         [SPMusicRepository shared].source = [SPNeteaseMusicSource new];
         [weakSelf rebuildSections];
-        [SPToast showMessage:@"已切换至网易云音乐 API"];
+        [SPToast showMessage:NSLocalizedString(@"已切换至网易云音乐 API", nil)];
     }];
     neteaseOption.accessoryIconName = @"pencil";
-    neteaseOption.accessoryAccessibilityLabel = @"修改 API 地址";
+    neteaseOption.accessoryAccessibilityLabel = NSLocalizedString(@"修改 API 地址", nil);
     neteaseOption.accessoryAction = ^{
         [weakSelf promptCustomBaseURL];
     };
@@ -1279,20 +1279,20 @@ typedef NS_ENUM(NSInteger, SPSettingsSheetMode) {
     SPSettingsSheetOption *mockOption = [SPSettingsSheetOption
         optionWithIcon:@"music.note.list"
              iconColor:SPTheme.socialBlueColor
-                 title:@"本地 Mock 数据"
-              subtitle:@"内置离线示例歌单与音频，无网络时可用"
+                 title:NSLocalizedString(@"本地 Mock 数据", nil)
+              subtitle:NSLocalizedString(@"内置离线示例歌单与音频，无网络时可用", nil)
               selected:!isNetease
                 action:^{
         [[NSUserDefaults standardUserDefaults] setObject:@"mock" forKey:@"sp_music_source_type_v1"];
         [[SPPlayerService shared] resetToEmptyState];
         [SPMusicRepository shared].source = [SPMockMusicSource new];
         [weakSelf rebuildSections];
-        [SPToast showMessage:@"已切换至本地 Mock 数据"];
+        [SPToast showMessage:NSLocalizedString(@"已切换至本地 Mock 数据", nil)];
     }];
 
     SPSettingsSheetController *sheet = [SPSettingsSheetController
-        optionsSheetWithTitle:@"切换音乐数据源"
-                     subtitle:@"点击右侧编辑图标可自定义网易云 API 服务地址"
+        optionsSheetWithTitle:NSLocalizedString(@"切换音乐数据源", nil)
+                     subtitle:NSLocalizedString(@"点击右侧编辑图标可自定义网易云 API 服务地址", nil)
                    headerIcon:@"waveform.path"
               headerIconColor:SPTheme.socialBlueColor
                       options:@[neteaseOption, mockOption]];
@@ -1303,12 +1303,12 @@ typedef NS_ENUM(NSInteger, SPSettingsSheetMode) {
     NSString *base = [SPNeteaseSession baseURLString];
     NSURL *url = [NSURL URLWithString:[NSString stringWithFormat:@"%@/playlist/hot", base]];
     if (!url) {
-        [SPToast showMessage:@"音乐源地址格式无效"];
+        [SPToast showMessage:NSLocalizedString(@"音乐源地址格式无效", nil)];
         return;
     }
-    self.lastAPILatencyText = @"正在探测连接速度…";
+    self.lastAPILatencyText = NSLocalizedString(@"正在探测连接速度…", nil);
     [self rebuildSections];
-    [SPToast showMessage:@"正在测试音乐源连接…"];
+    [SPToast showMessage:NSLocalizedString(@"正在测试音乐源连接…", nil)];
     NSTimeInterval start = CFAbsoluteTimeGetCurrent();
     NSMutableURLRequest *req = [NSMutableURLRequest requestWithURL:url cachePolicy:NSURLRequestReloadIgnoringLocalCacheData timeoutInterval:8.0];
     __weak typeof(self) weakSelf = self;
@@ -1318,10 +1318,10 @@ typedef NS_ENUM(NSInteger, SPSettingsSheetMode) {
         dispatch_async(dispatch_get_main_queue(), ^{
             NSString *result;
             if (error || status < 200 || status >= 400) {
-                result = [NSString stringWithFormat:@"暂不可用（HTTP %ld）", (long)status];
-                [SPToast showMessage:[NSString stringWithFormat:@"音乐源%@", result]];
+                result = [NSString stringWithFormat:NSLocalizedString(@"暂不可用（HTTP %ld）", nil), (long)status];
+                [SPToast showMessage:[NSString stringWithFormat:NSLocalizedString(@"音乐源%@", nil), result]];
             } else {
-                result = [NSString stringWithFormat:@"连接正常 · 延迟 %ld ms", (long)ms];
+                result = [NSString stringWithFormat:NSLocalizedString(@"连接正常 · 延迟 %ld ms", nil), (long)ms];
                 [SPToast showMessage:result];
             }
             weakSelf.lastAPILatencyText = result;
@@ -1333,12 +1333,12 @@ typedef NS_ENUM(NSInteger, SPSettingsSheetMode) {
 - (void)promptCustomBaseURL {
     __weak typeof(self) weakSelf = self;
     SPSettingsSheetController *sheet = [SPSettingsSheetController
-        inputSheetWithTitle:@"修改网易云 API 地址"
-                   subtitle:@"输入 NeteaseCloudMusicApi 服务根地址"
+        inputSheetWithTitle:NSLocalizedString(@"修改网易云 API 地址", nil)
+                   subtitle:NSLocalizedString(@"输入 NeteaseCloudMusicApi 服务根地址", nil)
                 initialText:[SPNeteaseSession baseURLString]
                 placeholder:SPNeteaseDefaultBaseURL
            resetDefaultText:SPNeteaseDefaultBaseURL
-               primaryTitle:@"保存并切换"
+               primaryTitle:NSLocalizedString(@"保存并切换", nil)
                    onSubmit:^(NSString *input) {
         SPNeteaseSession.baseURLString = input;
         NSString *resolved = [SPNeteaseSession baseURLString];
@@ -1347,7 +1347,7 @@ typedef NS_ENUM(NSInteger, SPSettingsSheetMode) {
         [[SPPlayerService shared] resetToEmptyState];
         [SPMusicRepository shared].source = [[SPNeteaseMusicSource alloc] initWithBaseURLString:resolved];
         [weakSelf rebuildSections];
-        [SPToast showMessage:[NSString stringWithFormat:@"已切换 API：%@", resolved]];
+        [SPToast showMessage:[NSString stringWithFormat:NSLocalizedString(@"已切换 API：%@", nil), resolved]];
     }];
     [self presentSheet:sheet];
 }
@@ -1362,18 +1362,18 @@ typedef NS_ENUM(NSInteger, SPSettingsSheetMode) {
     SPSettingsSheetOption *cloudOption = [SPSettingsSheetOption
         optionWithIcon:@"icloud.and.arrow.up.fill"
              iconColor:SPTheme.accentColor
-                 title:@"云端社交账号（推荐）"
-              subtitle:[NSString stringWithFormat:@"支持好友、私聊、状态与一起听 · %@", [SPSocialAPIClient baseURLString]]
+                 title:NSLocalizedString(@"云端社交账号（推荐）", nil)
+              subtitle:[NSString stringWithFormat:NSLocalizedString(@"支持好友、私聊、状态与一起听 · %@", nil), [SPSocialAPIClient baseURLString]]
               selected:isCloudAuth
                 action:^{
         [[NSUserDefaults standardUserDefaults] setObject:@"cloud" forKey:@"sp_auth_provider_type_v1"];
         [SPAuthService shared].provider = [SPCloudAuthProvider new];
         [[SPSocialManager shared] syncWithCurrentAuthUser];
         [weakSelf rebuildSections];
-        [SPToast showMessage:@"已切换为云端社交账号"];
+        [SPToast showMessage:NSLocalizedString(@"已切换为云端社交账号", nil)];
     }];
     cloudOption.accessoryIconName = @"pencil";
-    cloudOption.accessoryAccessibilityLabel = @"修改社交服务器地址";
+    cloudOption.accessoryAccessibilityLabel = NSLocalizedString(@"修改社交服务器地址", nil);
     cloudOption.accessoryAction = ^{
         [weakSelf promptSocialBaseURL];
     };
@@ -1381,34 +1381,34 @@ typedef NS_ENUM(NSInteger, SPSettingsSheetMode) {
     SPSettingsSheetOption *localOption = [SPSettingsSheetOption
         optionWithIcon:@"checkmark.shield.fill"
              iconColor:SPTheme.socialBlueColor
-                 title:@"本地安全认证（离线）"
-              subtitle:@"仅本地 Keychain 校验，无需服务器"
+                 title:NSLocalizedString(@"本地安全认证（离线）", nil)
+              subtitle:NSLocalizedString(@"仅本地 Keychain 校验，无需服务器", nil)
               selected:isLocalAuth
                 action:^{
         [[NSUserDefaults standardUserDefaults] setObject:@"local" forKey:@"sp_auth_provider_type_v1"];
         [SPAuthService shared].provider = [SPLocalAuthProvider new];
         [[SPSocialManager shared] syncWithCurrentAuthUser];
         [weakSelf rebuildSections];
-        [SPToast showMessage:@"已切换为本地安全认证"];
+        [SPToast showMessage:NSLocalizedString(@"已切换为本地安全认证", nil)];
     }];
 
     SPSettingsSheetOption *neteaseAuthOption = [SPSettingsSheetOption
         optionWithIcon:@"qrcode.viewfinder"
              iconColor:SPTheme.socialAmberColor
-                 title:@"网易云账号认证"
-              subtitle:@"支持扫码登录并同步网易云个人歌单"
+                 title:NSLocalizedString(@"网易云账号认证", nil)
+              subtitle:NSLocalizedString(@"支持扫码登录并同步网易云个人歌单", nil)
               selected:(!isCloudAuth && !isLocalAuth)
                 action:^{
         [[NSUserDefaults standardUserDefaults] setObject:@"netease" forKey:@"sp_auth_provider_type_v1"];
         [SPAuthService shared].provider = [SPNeteaseAuthProvider new];
         [[SPSocialManager shared] syncWithCurrentAuthUser];
         [weakSelf rebuildSections];
-        [SPToast showMessage:@"已切换为网易云账号认证"];
+        [SPToast showMessage:NSLocalizedString(@"已切换为网易云账号认证", nil)];
     }];
 
     SPSettingsSheetController *sheet = [SPSettingsSheetController
-        optionsSheetWithTitle:@"切换认证通道"
-                     subtitle:@"点击右侧编辑图标可修改自建云端社交后端地址（如 Sealos 域名）"
+        optionsSheetWithTitle:NSLocalizedString(@"切换认证通道", nil)
+                     subtitle:NSLocalizedString(@"点击右侧编辑图标可修改自建云端社交后端地址（如 Sealos 域名）", nil)
                    headerIcon:@"key.fill"
               headerIconColor:SPTheme.socialBlueColor
                       options:@[cloudOption, localOption, neteaseAuthOption]];
@@ -1418,18 +1418,18 @@ typedef NS_ENUM(NSInteger, SPSettingsSheetMode) {
 - (void)promptSocialBaseURL {
     __weak typeof(self) weakSelf = self;
     SPSettingsSheetController *sheet = [SPSettingsSheetController
-        inputSheetWithTitle:@"云端社交服务器地址"
-                   subtitle:@"本地开发可用 Mac 局域网地址；部署至 Sealos 后填入 https://xxx.bja.sealos.run"
+        inputSheetWithTitle:NSLocalizedString(@"云端社交服务器地址", nil)
+                   subtitle:NSLocalizedString(@"本地开发可用 Mac 局域网地址；部署至 Sealos 后填入 https://xxx.bja.sealos.run", nil)
                 initialText:[SPSocialAPIClient baseURLString]
                 placeholder:SPSocialDefaultBaseURL
            resetDefaultText:SPSocialDefaultBaseURL
-               primaryTitle:@"保存地址"
+               primaryTitle:NSLocalizedString(@"保存地址", nil)
                    onSubmit:^(NSString *input) {
         SPSocialAPIClient.baseURLString = input;
         NSString *resolved = [SPSocialAPIClient baseURLString];
         [[SPSocialManager shared] syncWithCurrentAuthUser];
         [weakSelf rebuildSections];
-        [SPToast showMessage:[NSString stringWithFormat:@"社交服务地址已更新：%@", resolved]];
+        [SPToast showMessage:[NSString stringWithFormat:NSLocalizedString(@"社交服务地址已更新：%@", nil), resolved]];
     }];
     [self presentSheet:sheet];
 }
@@ -1437,10 +1437,10 @@ typedef NS_ENUM(NSInteger, SPSettingsSheetMode) {
 - (void)promptConfigureSecurityQuestion {
     [SPHaptics light];
     NSArray<NSString *> *presets = @[
-        @"我最喜欢的歌手或乐队是？",
-        @"我最喜欢的一首歌是？",
-        @"我最喜欢的城市是？",
-        @"我的第一只宠物叫什么？",
+        NSLocalizedString(@"我最喜欢的歌手或乐队是？", nil),
+        NSLocalizedString(@"我最喜欢的一首歌是？", nil),
+        NSLocalizedString(@"我最喜欢的城市是？", nil),
+        NSLocalizedString(@"我的第一只宠物叫什么？", nil),
     ];
     __weak typeof(self) weakSelf = self;
     NSString *currentQ = [SPSocialManager shared].meProfile.securityQuestion;
@@ -1455,8 +1455,8 @@ typedef NS_ENUM(NSInteger, SPSettingsSheetMode) {
             [weakSelf promptSecurityQuestionAnswerForQuestion:q];
         }]];
     }
-    SPBottomSheetController *picker = [SPBottomSheetController optionsSheetWithTitle:@"设置密保问题"
-                                                                            subtitle:@"选择一个你最容易记住的问题，忘记密码时无需恢复码即可重置"
+    SPBottomSheetController *picker = [SPBottomSheetController optionsSheetWithTitle:NSLocalizedString(@"设置密保问题", nil)
+                                                                            subtitle:NSLocalizedString(@"选择一个你最容易记住的问题，忘记密码时无需恢复码即可重置", nil)
                                                                           headerIcon:@"shield.lefthalf.filled"
                                                                      headerIconColor:SPTheme.socialBlueColor
                                                                              options:opts];
@@ -1464,33 +1464,33 @@ typedef NS_ENUM(NSInteger, SPSettingsSheetMode) {
 }
 
 - (void)promptSecurityQuestionAnswerForQuestion:(NSString *)question {
-    SPBottomSheetField *pwdF = [SPBottomSheetField fieldWithLabel:@"当前登录密码" initialText:nil placeholder:@"验证你的账号身份"];
+    SPBottomSheetField *pwdF = [SPBottomSheetField fieldWithLabel:NSLocalizedString(@"当前登录密码", nil) initialText:nil placeholder:NSLocalizedString(@"验证你的账号身份", nil)];
     pwdF.secureTextEntry = YES;
-    SPBottomSheetField *ansF = [SPBottomSheetField fieldWithLabel:@"密保答案" initialText:nil placeholder:@"输入密保答案（不区分大小写）"];
+    SPBottomSheetField *ansF = [SPBottomSheetField fieldWithLabel:NSLocalizedString(@"密保答案", nil) initialText:nil placeholder:NSLocalizedString(@"输入密保答案（不区分大小写）", nil)];
 
     __weak typeof(self) weakSelf = self;
-    SPBottomSheetController *sheet = [SPBottomSheetController formSheetWithTitle:@"填写密保答案"
-                                                                        subtitle:[NSString stringWithFormat:@"问题：%@", question]
+    SPBottomSheetController *sheet = [SPBottomSheetController formSheetWithTitle:NSLocalizedString(@"填写密保答案", nil)
+                                                                        subtitle:[NSString stringWithFormat:NSLocalizedString(@"问题：%@", nil), question]
                                                                       headerIcon:@"shield.lefthalf.filled"
                                                                  headerIconColor:SPTheme.socialBlueColor
                                                                           fields:@[pwdF, ansF]
-                                                                    primaryTitle:@"保存密保"
+                                                                    primaryTitle:NSLocalizedString(@"保存密保", nil)
                                                                         onSubmit:^(NSArray<NSString *> *values, NSInteger segIdx) {
         NSString *pwd = values[0] ?: @"";
         NSString *ans = [values[1] stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
         if (pwd.length == 0 || ans.length == 0) {
-            [SPToast showMessage:@"请填写当前密码与密保答案"];
+            [SPToast showMessage:NSLocalizedString(@"请填写当前密码与密保答案", nil)];
             return;
         }
         [[SPSocialAPIClient shared] setSecurityQuestion:question answer:ans currentPassword:pwd completion:^(SPSocialUser *updated, NSError *err) {
             if (err) {
-                [SPToast showMessage:err.localizedDescription ?: @"设置密保失败"];
+                [SPToast showMessage:err.localizedDescription ?: NSLocalizedString(@"设置密保失败", nil)];
                 return;
             }
             [[SPSocialManager shared] refreshProfileAndCounts:^(SPSocialUser *me) {
                 [weakSelf rebuildSections];
             }];
-            [SPToast showMessage:@"密保问题设置成功"];
+            [SPToast showMessage:NSLocalizedString(@"密保问题设置成功", nil)];
         }];
     }];
     [sheet presentFrom:self];
@@ -1498,33 +1498,33 @@ typedef NS_ENUM(NSInteger, SPSettingsSheetMode) {
 
 - (void)promptChangePassword {
     [SPHaptics light];
-    SPBottomSheetField *oldF = [SPBottomSheetField fieldWithLabel:@"当前密码" initialText:nil placeholder:@"输入当前登录密码"];
+    SPBottomSheetField *oldF = [SPBottomSheetField fieldWithLabel:NSLocalizedString(@"当前密码", nil) initialText:nil placeholder:NSLocalizedString(@"输入当前登录密码", nil)];
     oldF.secureTextEntry = YES;
-    SPBottomSheetField *newF = [SPBottomSheetField fieldWithLabel:@"新密码" initialText:nil placeholder:@"至少 6 位新密码"];
+    SPBottomSheetField *newF = [SPBottomSheetField fieldWithLabel:NSLocalizedString(@"新密码", nil) initialText:nil placeholder:NSLocalizedString(@"至少 6 位新密码", nil)];
     newF.secureTextEntry = YES;
-    SPBottomSheetField *cfmF = [SPBottomSheetField fieldWithLabel:@"确认新密码" initialText:nil placeholder:@"再次输入新密码"];
+    SPBottomSheetField *cfmF = [SPBottomSheetField fieldWithLabel:NSLocalizedString(@"确认新密码", nil) initialText:nil placeholder:NSLocalizedString(@"再次输入新密码", nil)];
     cfmF.secureTextEntry = YES;
 
-    SPBottomSheetController *sheet = [SPBottomSheetController formSheetWithTitle:@"修改登录密码"
-                                                                        subtitle:@"修改后请使用新密码登录云端社交账号"
+    SPBottomSheetController *sheet = [SPBottomSheetController formSheetWithTitle:NSLocalizedString(@"修改登录密码", nil)
+                                                                        subtitle:NSLocalizedString(@"修改后请使用新密码登录云端社交账号", nil)
                                                                       headerIcon:@"lock.rotation"
                                                                  headerIconColor:SPTheme.socialBlueColor
                                                                           fields:@[oldF, newF, cfmF]
-                                                                    primaryTitle:@"确认修改"
+                                                                    primaryTitle:NSLocalizedString(@"确认修改", nil)
                                                                         onSubmit:^(NSArray<NSString *> *values, NSInteger segIdx) {
         NSString *oldPwd = values[0] ?: @"";
         NSString *newPwd = values[1] ?: @"";
         NSString *cfmPwd = values[2] ?: @"";
         if (newPwd.length < 6) {
-            [SPToast showMessage:@"新密码至少需要 6 位"];
+            [SPToast showMessage:NSLocalizedString(@"新密码至少需要 6 位", nil)];
             return;
         }
         if (![newPwd isEqualToString:cfmPwd]) {
-            [SPToast showMessage:@"两次输入的新密码不一致"];
+            [SPToast showMessage:NSLocalizedString(@"两次输入的新密码不一致", nil)];
             return;
         }
         [[SPSocialAPIClient shared] changePasswordFromOldPassword:oldPwd newPassword:newPwd completion:^(BOOL ok, NSError *err) {
-            [SPToast showMessage:ok ? @"登录密码修改成功" : (err.localizedDescription ?: @"修改失败")];
+            [SPToast showMessage:ok ? NSLocalizedString(@"登录密码修改成功", nil) : (err.localizedDescription ?: NSLocalizedString(@"修改失败", nil))];
         }];
     }];
     [sheet presentFrom:self];
@@ -1533,25 +1533,25 @@ typedef NS_ENUM(NSInteger, SPSettingsSheetMode) {
 - (void)promptRegenerateRecoveryCode {
     [SPHaptics light];
     __weak typeof(self) weakSelf = self;
-    SPBottomSheetController *confirm = [SPBottomSheetController confirmSheetWithTitle:@"生成新的账户恢复码"
-                                                                             subtitle:@"生成后旧恢复码将立即失效。当你忘记密码时，可在登录页凭恢复码重置密码。"
+    SPBottomSheetController *confirm = [SPBottomSheetController confirmSheetWithTitle:NSLocalizedString(@"生成新的账户恢复码", nil)
+                                                                             subtitle:NSLocalizedString(@"生成后旧恢复码将立即失效。当你忘记密码时，可在登录页凭恢复码重置密码。", nil)
                                                                            headerIcon:@"key.viewfinder"
                                                                       headerIconColor:SPTheme.socialAmberColor
                                                                         highlightCode:nil
-                                                                         primaryTitle:@"立即生成"
+                                                                         primaryTitle:NSLocalizedString(@"立即生成", nil)
                                                                           destructive:NO
                                                                                action:^{
         [[SPSocialAPIClient shared] regenerateRecoveryCodeWithCompletion:^(NSString *code, NSError *err) {
             if (err || code.length == 0) {
-                [SPToast showMessage:err.localizedDescription ?: @"生成恢复码失败"];
+                [SPToast showMessage:err.localizedDescription ?: NSLocalizedString(@"生成恢复码失败", nil)];
                 return;
             }
-            SPBottomSheetController *showSheet = [SPBottomSheetController confirmSheetWithTitle:@"你的新账户恢复码"
-                                                                                       subtitle:@"仅展示这一次，请轻触下方复制或截图保存，忘记密码时使用。"
+            SPBottomSheetController *showSheet = [SPBottomSheetController confirmSheetWithTitle:NSLocalizedString(@"你的新账户恢复码", nil)
+                                                                                       subtitle:NSLocalizedString(@"仅展示这一次，请轻触下方复制或截图保存，忘记密码时使用。", nil)
                                                                                      headerIcon:@"key.fill"
                                                                                 headerIconColor:SPTheme.accentColor
                                                                                   highlightCode:code
-                                                                                   primaryTitle:@"我已妥善保存"
+                                                                                   primaryTitle:NSLocalizedString(@"我已妥善保存", nil)
                                                                                     destructive:NO
                                                                                          action:nil];
             [showSheet presentFrom:weakSelf];

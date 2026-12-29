@@ -169,7 +169,7 @@
     [self addSubview:headerBar];
 
     _headerLabel = [UILabel new];
-    _headerLabel.text = @"歌词";
+    _headerLabel.text = NSLocalizedString(@"歌词", nil);
     _headerLabel.font = [SPTheme fontOfSize:16 weight:UIFontWeightBold];
     _headerLabel.textColor = UIColor.whiteColor;
     [headerBar addSubview:_headerLabel];
@@ -183,7 +183,7 @@
     };
     _translationButton = [SPScaleButton buttonWithType:UIButtonTypeCustom];
     _translationButton.configuration = transConfig;
-    [_translationButton setTitle:@"译" forState:UIControlStateNormal];
+    [_translationButton setTitle:NSLocalizedString(@"译", nil) forState:UIControlStateNormal];
     _translationButton.layer.cornerRadius = 12;
     _translationButton.layer.cornerCurve = kCACornerCurveContinuous;
     _translationButton.hidden = YES;
@@ -311,7 +311,7 @@
 
     if (!document || document.lines.count == 0) {
         self.emptyLabel.hidden = NO;
-        self.emptyLabel.text = document.isInstrumental ? @"纯音乐，请尽情欣赏" : @"这首歌暂未收录歌词";
+        self.emptyLabel.text = document.isInstrumental ? NSLocalizedString(@"纯音乐，请尽情欣赏", nil) : NSLocalizedString(@"这首歌暂未收录歌词", nil);
     } else {
         self.emptyLabel.hidden = YES;
     }

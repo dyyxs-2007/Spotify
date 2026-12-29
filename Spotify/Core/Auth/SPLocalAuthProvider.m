@@ -141,8 +141,8 @@ static NSString * const SPLocalUsersKeychainKey = @"sp.auth.local.users.v1";
     SPLocalUserRecord *demo = [SPLocalUserRecord new];
     demo.userId = @"u_demo_001";
     demo.account = demoAccount;
-    demo.nickname = @"Spotify 体验官";
-    demo.planName = @"Premium 体验版";
+    demo.nickname = NSLocalizedString(@"Spotify 体验官", nil);
+    demo.planName = NSLocalizedString(@"Premium 体验版", nil);
     demo.salt = [self randomHexWithByteLength:16];
     demo.passwordHash = [self sha256WithSalt:demo.salt password:@"Spotify123"];
     demo.createdAt = NSDate.date.timeIntervalSince1970;
@@ -169,12 +169,12 @@ static NSString * const SPLocalUsersKeychainKey = @"sp.auth.local.users.v1";
 - (NSString *)defaultNicknameForAccount:(NSString *)account {
     if ([account containsString:@"@"]) {
         NSString *prefix = [account componentsSeparatedByString:@"@"].firstObject;
-        return prefix.length > 0 ? prefix : @"听友";
+        return prefix.length > 0 ? prefix : NSLocalizedString(@"听友", nil);
     }
     if (account.length >= 4) {
-        return [NSString stringWithFormat:@"听友%@", [account substringFromIndex:account.length - 4]];
+        return [NSString stringWithFormat:NSLocalizedString(@"听友%@", nil), [account substringFromIndex:account.length - 4]];
     }
-    return @"音乐爱好者";
+    return NSLocalizedString(@"音乐爱好者", nil);
 }
 
 #pragma mark - SPAuthProvider
@@ -184,18 +184,18 @@ static NSString * const SPLocalUsersKeychainKey = @"sp.auth.local.users.v1";
                            completion:(void (^)(BOOL, NSString * _Nullable, NSError * _Nullable))completion {
     NSString *normalized = [account stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet].lowercaseString;
     if (![SPLocalAuthProvider isValidAccount:normalized]) {
-        if (completion) completion(NO, nil, [self errorWithCode:400 userInfoMessage:@"请输入有效的手机号或邮箱"]);
+        if (completion) completion(NO, nil, [self errorWithCode:400 userInfoMessage:NSLocalizedString(@"请输入有效的手机号或邮箱", nil)]);
         return;
     }
 
     NSDictionary *records = [self loadAllRecords];
     BOOL exists = (records[normalized] != nil);
     if (purpose == SPAuthCodePurposeRegister && exists) {
-        if (completion) completion(NO, nil, [self errorWithCode:409 message:@"该账号已注册，请直接登录"]);
+        if (completion) completion(NO, nil, [self errorWithCode:409 message:NSLocalizedString(@"该账号已注册，请直接登录", nil)]);
         return;
     }
     if (purpose == SPAuthCodePurposeLogin && !exists) {
-        if (completion) completion(NO, nil, [self errorWithCode:404 message:@"该账号尚未注册，请先注册"]);
+        if (completion) completion(NO, nil, [self errorWithCode:404 message:NSLocalizedString(@"该账号尚未注册，请先注册", nil)]);
         return;
     }
 
@@ -204,7 +204,7 @@ static NSString * const SPLocalUsersKeychainKey = @"sp.auth.local.users.v1";
     SPPendingCode *existing = self.pendingCodes[codeKey];
     if (existing && (now - existing.sentAt) < 60.0) {
         NSInteger remain = (NSInteger)ceil(60.0 - (now - existing.sentAt));
-        if (completion) completion(NO, nil, [self errorWithCode:429 message:[NSString stringWithFormat:@"发送过于频繁，请 %ld 秒后再试", (long)remain]]);
+        if (completion) completion(NO, nil, [self errorWithCode:429 message:[NSString stringWithFormat:NSLocalizedString(@"发送过于频繁，请 %ld 秒后再试", nil), (long)remain]]);
         return;
     }
 
@@ -227,16 +227,16 @@ static NSString * const SPLocalUsersKeychainKey = @"sp.auth.local.users.v1";
     NSString *codeKey = [NSString stringWithFormat:@"%ld:%@", (long)purpose, normalized];
     SPPendingCode *pending = self.pendingCodes[codeKey];
     if (!pending) {
-        if (error) *error = [self errorWithCode:400 message:@"请先获取验证码"];
+        if (error) *error = [self errorWithCode:400 message:NSLocalizedString(@"请先获取验证码", nil)];
         return NO;
     }
     if (CFAbsoluteTimeGetCurrent() > pending.expiresAt) {
         [self.pendingCodes removeObjectForKey:codeKey];
-        if (error) *error = [self errorWithCode:410 message:@"验证码已过期，请重新获取"];
+        if (error) *error = [self errorWithCode:410 message:NSLocalizedString(@"验证码已过期，请重新获取", nil)];
         return NO;
     }
     if (![pending.code isEqualToString:[code stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet]]) {
-        if (error) *error = [self errorWithCode:401 message:@"验证码错误"];
+        if (error) *error = [self errorWithCode:401 message:NSLocalizedString(@"验证码错误", nil)];
         return NO;
     }
     [self.pendingCodes removeObjectForKey:codeKey];
@@ -250,11 +250,11 @@ static NSString * const SPLocalUsersKeychainKey = @"sp.auth.local.users.v1";
                  completion:(void (^)(SPUser * _Nullable, NSError * _Nullable))completion {
     NSString *normalized = [account stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet].lowercaseString;
     if (![SPLocalAuthProvider isValidAccount:normalized]) {
-        if (completion) completion(nil, [self errorWithCode:400 message:@"请输入有效的手机号或邮箱"]);
+        if (completion) completion(nil, [self errorWithCode:400 message:NSLocalizedString(@"请输入有效的手机号或邮箱", nil)]);
         return;
     }
     if (![SPLocalAuthProvider isValidPassword:password]) {
-        if (completion) completion(nil, [self errorWithCode:400 message:@"密码需至少 8 位且同时包含字母和数字"]);
+        if (completion) completion(nil, [self errorWithCode:400 message:NSLocalizedString(@"密码需至少 8 位且同时包含字母和数字", nil)]);
         return;
     }
 
@@ -266,7 +266,7 @@ static NSString * const SPLocalUsersKeychainKey = @"sp.auth.local.users.v1";
 
     NSMutableDictionary<NSString *, SPLocalUserRecord *> *records = [self loadAllRecords];
     if (records[normalized]) {
-        if (completion) completion(nil, [self errorWithCode:409 message:@"该账号已注册"]);
+        if (completion) completion(nil, [self errorWithCode:409 message:NSLocalizedString(@"该账号已注册", nil)]);
         return;
     }
 
@@ -275,7 +275,7 @@ static NSString * const SPLocalUsersKeychainKey = @"sp.auth.local.users.v1";
     record.account = normalized;
     NSString *trimmedNick = [nickname stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
     record.nickname = trimmedNick.length > 0 ? trimmedNick : [self defaultNicknameForAccount:normalized];
-    record.planName = @"Premium 体验版";
+    record.planName = NSLocalizedString(@"Premium 体验版", nil);
     record.salt = [self randomHexWithByteLength:16];
     record.passwordHash = [self sha256WithSalt:record.salt password:password];
     record.createdAt = NSDate.date.timeIntervalSince1970;
@@ -294,24 +294,24 @@ static NSString * const SPLocalUsersKeychainKey = @"sp.auth.local.users.v1";
               completion:(void (^)(SPUser * _Nullable, NSError * _Nullable))completion {
     NSString *normalized = [account stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet].lowercaseString;
     if (![SPLocalAuthProvider isValidAccount:normalized]) {
-        if (completion) completion(nil, [self errorWithCode:400 message:@"请输入有效的手机号或邮箱"]);
+        if (completion) completion(nil, [self errorWithCode:400 message:NSLocalizedString(@"请输入有效的手机号或邮箱", nil)]);
         return;
     }
     if (password.length == 0) {
-        if (completion) completion(nil, [self errorWithCode:400 message:@"请输入密码"]);
+        if (completion) completion(nil, [self errorWithCode:400 message:NSLocalizedString(@"请输入密码", nil)]);
         return;
     }
 
     NSDictionary<NSString *, SPLocalUserRecord *> *records = [self loadAllRecords];
     SPLocalUserRecord *record = records[normalized];
     if (!record) {
-        if (completion) completion(nil, [self errorWithCode:404 message:@"账号不存在，请先注册"]);
+        if (completion) completion(nil, [self errorWithCode:404 message:NSLocalizedString(@"账号不存在，请先注册", nil)]);
         return;
     }
 
     NSString *candidateHash = [self sha256WithSalt:record.salt password:password];
     if (![candidateHash isEqualToString:record.passwordHash]) {
-        if (completion) completion(nil, [self errorWithCode:401 message:@"账号或密码错误"]);
+        if (completion) completion(nil, [self errorWithCode:401 message:NSLocalizedString(@"账号或密码错误", nil)]);
         return;
     }
 
@@ -326,14 +326,14 @@ static NSString * const SPLocalUsersKeychainKey = @"sp.auth.local.users.v1";
               completion:(void (^)(SPUser * _Nullable, NSError * _Nullable))completion {
     NSString *normalized = [account stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet].lowercaseString;
     if (![SPLocalAuthProvider isValidAccount:normalized]) {
-        if (completion) completion(nil, [self errorWithCode:400 message:@"请输入有效的手机号或邮箱"]);
+        if (completion) completion(nil, [self errorWithCode:400 message:NSLocalizedString(@"请输入有效的手机号或邮箱", nil)]);
         return;
     }
 
     NSDictionary<NSString *, SPLocalUserRecord *> *records = [self loadAllRecords];
     SPLocalUserRecord *record = records[normalized];
     if (!record) {
-        if (completion) completion(nil, [self errorWithCode:404 message:@"账号不存在，请先注册"]);
+        if (completion) completion(nil, [self errorWithCode:404 message:NSLocalizedString(@"账号不存在，请先注册", nil)]);
         return;
     }
 

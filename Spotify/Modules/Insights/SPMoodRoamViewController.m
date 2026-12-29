@@ -342,20 +342,20 @@ static const CGFloat SPDialPixelsPerMHz = 36.0;
 
 - (NSArray<SPMoodStation *> *)buildCuratedStations {
     NSArray<NSDictionary *> *specs = @[
-        @{@"name": @"深夜独处", @"freq": @92.4, @"symbol": @"moon.stars.fill", @"hex": @0x6366F1, @"lightHex": @0x4338CA,
-          @"tag": @"静谧民谣与温柔人声，陪你潜入安静夜色",
+        @{@"name": NSLocalizedString(@"深夜独处", nil), @"freq": @92.4, @"symbol": @"moon.stars.fill", @"hex": @0x6366F1, @"lightHex": @0x4338CA,
+          @"tag": NSLocalizedString(@"静谧民谣与温柔人声，陪你潜入安静夜色", nil),
           @"kw": @[@"民谣 温柔", @"独立 抒情", @"安静 夜晚"]},
-        @{@"name": @"专注心流", @"freq": @96.8, @"symbol": @"sparkles", @"hex": @0x10B981, @"lightHex": @0x047857,
-          @"tag": @"纯净器乐与轻柔钢琴，过滤外界纷扰",
+        @{@"name": NSLocalizedString(@"专注心流", nil), @"freq": @96.8, @"symbol": @"sparkles", @"hex": @0x10B981, @"lightHex": @0x047857,
+          @"tag": NSLocalizedString(@"纯净器乐与轻柔钢琴，过滤外界纷扰", nil),
           @"kw": @[@"纯音乐 钢琴", @"轻音乐 治愈", @"古典 弦乐"]},
-        @{@"name": @"落日兜风", @"freq": @101.2, @"symbol": @"sun.haze.fill", @"hex": @0xF59B23, @"lightHex": @0xB45309,
-          @"tag": @"松弛律动与都市流行，迎着晚风出发",
+        @{@"name": NSLocalizedString(@"落日兜风", nil), @"freq": @101.2, @"symbol": @"sun.haze.fill", @"hex": @0xF59B23, @"lightHex": @0xB45309,
+          @"tag": NSLocalizedString(@"松弛律动与都市流行，迎着晚风出发", nil),
           @"kw": @[@"流行 律动", @"华语 精选", @"R&B 浪漫"]},
-        @{@"name": @"雨夜爵士", @"freq": @104.6, @"symbol": @"cloud.drizzle.fill", @"hex": @0xEC4899, @"lightHex": @0xBE185D,
-          @"tag": @"慵懒萨克斯与复古蓝调，微醺松弛时刻",
+        @{@"name": NSLocalizedString(@"雨夜爵士", nil), @"freq": @104.6, @"symbol": @"cloud.drizzle.fill", @"hex": @0xEC4899, @"lightHex": @0xBE185D,
+          @"tag": NSLocalizedString(@"慵懒萨克斯与复古蓝调，微醺松弛时刻", nil),
           @"kw": @[@"爵士 蓝调", @"复古 慵懒", @"灵魂乐 经典"]},
-        @{@"name": @"元气律动", @"freq": @108.0, @"symbol": @"bolt.heart.fill", @"hex": @0x1ED760, @"lightHex": @0x15803D,
-          @"tag": @"鲜活节拍与摇滚电音，瞬间唤醒多巴胺",
+        @{@"name": NSLocalizedString(@"元气律动", nil), @"freq": @108.0, @"symbol": @"bolt.heart.fill", @"hex": @0x1ED760, @"lightHex": @0x15803D,
+          @"tag": NSLocalizedString(@"鲜活节拍与摇滚电音，瞬间唤醒多巴胺", nil),
           @"kw": @[@"摇滚 乐队", @"电子 节奏", @"运动 活力"]},
     ];
     NSMutableArray<SPMoodStation *> *arr = [NSMutableArray arrayWithCapacity:specs.count];
@@ -395,7 +395,7 @@ static const CGFloat SPDialPixelsPerMHz = 36.0;
     [_navBar addSubview:backBtn];
 
     UILabel *titleLabel = [UILabel new];
-    titleLabel.text = @"漫游调频";
+    titleLabel.text = NSLocalizedString(@"漫游调频", nil);
     titleLabel.font = [SPTheme fontOfSize:16 weight:UIFontWeightBold];
     titleLabel.textColor = SPTheme.textPrimaryColor;
     [_navBar addSubview:titleLabel];
@@ -606,7 +606,7 @@ static const CGFloat SPDialPixelsPerMHz = 36.0;
     [_tunerCard addSubview:_roamPlayButton];
 
     UIButtonConfiguration *shufCfg = [UIButtonConfiguration plainButtonConfiguration];
-    shufCfg.title = @"换一批";
+    shufCfg.title = NSLocalizedString(@"换一批", nil);
     shufCfg.image = [SPTheme symbol:@"arrow.triangle.2.circlepath" size:13 weight:UIImageSymbolWeightSemibold];
     shufCfg.imagePadding = 5;
     shufCfg.baseForegroundColor = SPTheme.textPrimaryColor;
@@ -625,7 +625,7 @@ static const CGFloat SPDialPixelsPerMHz = 36.0;
     [_tunerCard addSubview:_shuffleBatchButton];
 
     UILabel *sectionHeader = [UILabel new];
-    sectionHeader.text = @"本频段漫游曲目";
+    sectionHeader.text = NSLocalizedString(@"本频段漫游曲目", nil);
     sectionHeader.font = [SPTheme fontOfSize:16 weight:UIFontWeightBold];
     sectionHeader.textColor = SPTheme.textPrimaryColor;
     [wrap addSubview:sectionHeader];
@@ -745,7 +745,7 @@ static const CGFloat SPDialPixelsPerMHz = 36.0;
 #pragma mark - Station Switching & Data
 
 - (NSString *)contextTitleForStation:(SPMoodStation *)station {
-    return [NSString stringWithFormat:@"漫游 · %@", station.name ?: @""];
+    return [NSString stringWithFormat:NSLocalizedString(@"漫游 · %@", nil), station.name ?: @""];
 }
 
 - (BOOL)isPlayingSelectedStation {
@@ -795,7 +795,7 @@ static const CGFloat SPDialPixelsPerMHz = 36.0;
     NSUInteger token = self.fetchToken;
     [self.loadingSpinner startAnimating];
     [self.showcaseCover sp_cancelCoverLoadAndReset];
-    self.showcaseTitleLabel.text = [NSString stringWithFormat:@"正在调谐 %.1f MHz...", station.frequencyMHz];
+    self.showcaseTitleLabel.text = [NSString stringWithFormat:NSLocalizedString(@"正在调谐 %.1f MHz...", nil), station.frequencyMHz];
     self.showcaseArtistLabel.text = station.name;
 
     __weak typeof(self) weakSelf = self;
@@ -872,7 +872,7 @@ static const CGFloat SPDialPixelsPerMHz = 36.0;
     [self refreshShowcaseAndPlayButton];
 
     if (tracks.count == 0 && notifyIfEmpty) {
-        [SPToast showMessage:@"暂未获取到该频段曲目，可轻触「换一批」重试"];
+        [SPToast showMessage:NSLocalizedString(@"暂未获取到该频段曲目，可轻触「换一批」重试", nil)];
     }
     if (autoPlay && tracks.count > 0) {
         SPMoodStation *st = self.stations[stationIdx];
@@ -933,7 +933,7 @@ static const CGFloat SPDialPixelsPerMHz = 36.0;
         self.showcaseArtistLabel.text = [heroTrack artistNames];
         [self.showcaseCover sp_setCoverWithItem:heroTrack];
     } else if (!self.loadingSpinner.isAnimating) {
-        self.showcaseTitleLabel.text = @"暂无曲目，可轻触「换一批」重试";
+        self.showcaseTitleLabel.text = NSLocalizedString(@"暂无曲目，可轻触「换一批」重试", nil);
         self.showcaseArtistLabel.text = st.tagline;
     }
 
@@ -945,7 +945,7 @@ static const CGFloat SPDialPixelsPerMHz = 36.0;
     CGFloat lum = 0.299 * r + 0.587 * g + 0.114 * b;
     UIColor *fg = (lum > 0.62) ? SPTheme.onLightSurfaceColor : UIColor.whiteColor;
     [self.roamPlayButton setTitleColor:fg forState:UIControlStateNormal];
-    [self.roamPlayButton setTitle:(playingNow ? @"暂停漫游" : @"立即漫游播放") forState:UIControlStateNormal];
+    [self.roamPlayButton setTitle:(playingNow ? NSLocalizedString(@"暂停漫游", nil) : NSLocalizedString(@"立即漫游播放", nil)) forState:UIControlStateNormal];
 }
 
 - (void)themeDidChange {
@@ -1022,17 +1022,17 @@ static const CGFloat SPDialPixelsPerMHz = 36.0;
     __weak typeof(self) weakSelf = self;
     SPBottomSheetOption *likeOpt = [SPBottomSheetOption optionWithIcon:(isLiked ? @"heart.fill" : @"heart")
                                                              iconColor:SPTheme.accentColor
-                                                                 title:(isLiked ? @"取消喜欢" : @"喜欢这首歌")
+                                                                 title:(isLiked ? NSLocalizedString(@"取消喜欢", nil) : NSLocalizedString(@"喜欢这首歌", nil))
                                                               subtitle:nil
                                                               selected:NO
                                                                 action:^{
         BOOL likedNow = [store toggleLikeTrack:track];
         [SPHaptics medium];
-        [SPToast showMessage:likedNow ? @"已添加到「已点赞的歌曲」" : @"已取消点赞"];
+        [SPToast showMessage:likedNow ? NSLocalizedString(@"已添加到「已点赞的歌曲」", nil) : NSLocalizedString(@"已取消点赞", nil)];
     }];
     SPBottomSheetOption *addOpt = [SPBottomSheetOption optionWithIcon:@"text.badge.plus"
                                                             iconColor:SPTheme.textPrimaryColor
-                                                                title:@"添加到歌单"
+                                                                title:NSLocalizedString(@"添加到歌单", nil)
                                                              subtitle:nil
                                                              selected:NO
                                                                action:^{
@@ -1040,14 +1040,14 @@ static const CGFloat SPDialPixelsPerMHz = 36.0;
     }];
     SPBottomSheetOption *nextOpt = [SPBottomSheetOption optionWithIcon:@"text.insert"
                                                              iconColor:SPTheme.textPrimaryColor
-                                                                 title:@"下一首播放"
+                                                                 title:NSLocalizedString(@"下一首播放", nil)
                                                               subtitle:nil
                                                               selected:NO
                                                                 action:^{
         [[SPPlayerService shared] insertNextTrack:track];
-        [SPToast showMessage:@"已添加到下一首播放"];
+        [SPToast showMessage:NSLocalizedString(@"已添加到下一首播放", nil)];
     }];
-    SPBottomSheetController *sheet = [SPBottomSheetController optionsSheetWithTitle:track.name ?: @"歌曲操作"
+    SPBottomSheetController *sheet = [SPBottomSheetController optionsSheetWithTitle:track.name ?: NSLocalizedString(@"歌曲操作", nil)
                                                                            subtitle:[track artistNames]
                                                                          headerIcon:@"music.note"
                                                                     headerIconColor:SPTheme.accentColor

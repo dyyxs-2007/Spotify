@@ -26,14 +26,14 @@ static NSString *SPPendingSecurityAnswer = nil;
 
 - (NSString *)providerName {
     NSURL *u = [NSURL URLWithString:[SPSocialAPIClient baseURLString]];
-    NSString *host = u.host.length > 0 ? (u.port ? [NSString stringWithFormat:@"%@:%@", u.host, u.port] : u.host) : @"云端服务";
-    return [NSString stringWithFormat:@"云端社交账号 (%@)", host];
+    NSString *host = u.host.length > 0 ? (u.port ? [NSString stringWithFormat:@"%@:%@", u.host, u.port] : u.host) : NSLocalizedString(@"云端服务", nil);
+    return [NSString stringWithFormat:NSLocalizedString(@"云端社交账号 (%@)", nil), host];
 }
 
 - (NSError *)errorWithMessage:(NSString *)message code:(NSInteger)code {
     return [NSError errorWithDomain:SPCloudAuthErrorDomain
                                code:code
-                           userInfo:@{NSLocalizedDescriptionKey: message ?: @"认证请求失败"}];
+                           userInfo:@{NSLocalizedDescriptionKey: message ?: NSLocalizedString(@"认证请求失败", nil)}];
 }
 
 - (SPUser *)userFromAuthJSON:(NSDictionary *)json {
@@ -64,11 +64,11 @@ static NSString *SPPendingSecurityAnswer = nil;
                  completion:(void (^)(SPUser * _Nullable, NSError * _Nullable))completion {
     NSString *trimmed = [account stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
     if (trimmed.length < 3) {
-        if (completion) completion(nil, [self errorWithMessage:@"用户名至少 3 个字符（字母/数字/下划线）" code:-201]);
+        if (completion) completion(nil, [self errorWithMessage:NSLocalizedString(@"用户名至少 3 个字符（字母/数字/下划线）", nil) code:-201]);
         return;
     }
     if (password.length < 6) {
-        if (completion) completion(nil, [self errorWithMessage:@"密码至少需要 6 位" code:-202]);
+        if (completion) completion(nil, [self errorWithMessage:NSLocalizedString(@"密码至少需要 6 位", nil) code:-202]);
         return;
     }
 
@@ -97,7 +97,7 @@ static NSString *SPPendingSecurityAnswer = nil;
                                       securityAnswer:secA
                                           completion:^(NSDictionary *json, NSError *error) {
         if (error || !json) {
-            if (completion) completion(nil, error ?: [weakSelf errorWithMessage:@"注册失败" code:-203]);
+            if (completion) completion(nil, error ?: [weakSelf errorWithMessage:NSLocalizedString(@"注册失败", nil) code:-203]);
             return;
         }
         if ([json[@"recoveryCode"] isKindOfClass:NSString.class]) {
@@ -113,13 +113,13 @@ static NSString *SPPendingSecurityAnswer = nil;
               completion:(void (^)(SPUser * _Nullable, NSError * _Nullable))completion {
     NSString *trimmed = [account stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
     if (trimmed.length == 0 || password.length == 0) {
-        if (completion) completion(nil, [self errorWithMessage:@"请输入用户名/邮箱与密码" code:-204]);
+        if (completion) completion(nil, [self errorWithMessage:NSLocalizedString(@"请输入用户名/邮箱与密码", nil) code:-204]);
         return;
     }
     __weak typeof(self) weakSelf = self;
     [[SPSocialAPIClient shared] loginWithAccount:trimmed password:password completion:^(NSDictionary *json, NSError *error) {
         if (error || !json) {
-            if (completion) completion(nil, error ?: [weakSelf errorWithMessage:@"登录失败" code:-205]);
+            if (completion) completion(nil, error ?: [weakSelf errorWithMessage:NSLocalizedString(@"登录失败", nil) code:-205]);
             return;
         }
         if ([json[@"recoveryCode"] isKindOfClass:NSString.class]) {
@@ -133,7 +133,7 @@ static NSString *SPPendingSecurityAnswer = nil;
 - (void)loginWithAccount:(NSString *)account
         verificationCode:(NSString *)code
               completion:(void (^)(SPUser * _Nullable, NSError * _Nullable))completion {
-    if (completion) completion(nil, [self errorWithMessage:@"云端账号请使用用户名与密码登录" code:-206]);
+    if (completion) completion(nil, [self errorWithMessage:NSLocalizedString(@"云端账号请使用用户名与密码登录", nil) code:-206]);
 }
 
 @end

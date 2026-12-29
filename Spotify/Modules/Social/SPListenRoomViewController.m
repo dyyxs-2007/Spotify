@@ -105,7 +105,7 @@ static UIImage *SPMakeSliderThumbImage(CGFloat diameter, UIColor *color) {
 }
 
 - (void)configureWithMessage:(SPSocialMessage *)msg isMe:(BOOL)isMe {
-    NSString *nick = msg.senderNickname.length > 0 ? msg.senderNickname : (msg.senderUsername ?: @"听友");
+    NSString *nick = msg.senderNickname.length > 0 ? msg.senderNickname : (msg.senderUsername ?: NSLocalizedString(@"听友", nil));
     self.avatarCircle.backgroundColor = [SPTheme avatarColorForSeed:(msg.senderId ?: nick)];
     NSRange firstRange = nick.length > 0 ? [nick rangeOfComposedCharacterSequenceAtIndex:0] : NSMakeRange(0, 0);
     self.avatarInitial.text = firstRange.length > 0 ? [[nick substringWithRange:firstRange] uppercaseString] : @"U";
@@ -317,11 +317,11 @@ static UIImage *SPMakeSliderThumbImage(CGFloat diameter, UIColor *color) {
     [self.coverView sp_setImageWithURLString:item.track.coverURL placeholderColor:SPTheme.highlightColor];
     self.titleLabel.text = item.track.name;
     self.titleLabel.textColor = SPTheme.textPrimaryColor;
-    self.metaLabel.text = [NSString stringWithFormat:@"%@ · %@ 点歌", [item.track artistNames], item.addedByNickname ?: @"成员"];
+    self.metaLabel.text = [NSString stringWithFormat:NSLocalizedString(@"%@ · %@ 点歌", nil), [item.track artistNames], item.addedByNickname ?: NSLocalizedString(@"成员", nil)];
     self.metaLabel.textColor = SPTheme.textSecondaryColor;
     [self.removeBtn sp_setSymbol:@"xmark" size:13 weight:UIImageSymbolWeightSemibold animated:NO];
     self.removeBtn.tintColor = SPTheme.textTertiaryColor;
-    self.removeBtn.accessibilityLabel = @"移出队列";
+    self.removeBtn.accessibilityLabel = NSLocalizedString(@"移出队列", nil);
     self.removeBtn.hidden = !canControl;
 }
 
@@ -342,15 +342,15 @@ static UIImage *SPMakeSliderThumbImage(CGFloat diameter, UIColor *color) {
     self.titleLabel.text = item.track.name;
     self.titleLabel.textColor = playingNow ? SPTheme.accentColor : SPTheme.textPrimaryColor;
     if (playingNow) {
-        self.metaLabel.text = [NSString stringWithFormat:@"%@ · 正在播放", [item.track artistNames]];
+        self.metaLabel.text = [NSString stringWithFormat:NSLocalizedString(@"%@ · 正在播放", nil), [item.track artistNames]];
         self.metaLabel.textColor = SPTheme.accentColor;
     } else {
-        self.metaLabel.text = [NSString stringWithFormat:@"%@ · %@ · 已听过", [item.track artistNames], item.playedByNickname ?: @"房间成员"];
+        self.metaLabel.text = [NSString stringWithFormat:NSLocalizedString(@"%@ · %@ · 已听过", nil), [item.track artistNames], item.playedByNickname ?: NSLocalizedString(@"房间成员", nil)];
         self.metaLabel.textColor = SPTheme.textSecondaryColor;
     }
     [self.removeBtn sp_setSymbol:@"plus.circle" size:16 weight:UIImageSymbolWeightMedium animated:NO];
     self.removeBtn.tintColor = SPTheme.socialBlueColor;
-    self.removeBtn.accessibilityLabel = @"重新加入待播队列";
+    self.removeBtn.accessibilityLabel = NSLocalizedString(@"重新加入待播队列", nil);
     self.removeBtn.hidden = NO;
 }
 
@@ -393,7 +393,7 @@ static UIImage *SPMakeSliderThumbImage(CGFloat diameter, UIColor *color) {
                roomAlreadyClosed:(BOOL)roomAlreadyClosed
                     saveOnlyMode:(BOOL)saveOnlyMode {
     if (self = [super initWithNibName:nil bundle:nil]) {
-        _roomName = [roomName copy] ?: @"一起听房间";
+        _roomName = [roomName copy] ?: NSLocalizedString(@"一起听房间", nil);
         _playedTracks = [playedTracks copy] ?: @[];
         _willCloseRoom = willCloseRoom;
         _isHost = isHost;
@@ -459,13 +459,13 @@ static UIImage *SPMakeSliderThumbImage(CGFloat diameter, UIColor *color) {
     titleLbl.font = SPTheme.title2Font;
     titleLbl.textColor = SPTheme.textPrimaryColor;
     if (self.saveOnlyMode) {
-        titleLbl.text = @"保存本次一起听歌单";
+        titleLbl.text = NSLocalizedString(@"保存本次一起听歌单", nil);
     } else if (self.roomAlreadyClosed) {
-        titleLbl.text = @"本次一起听已结束";
+        titleLbl.text = NSLocalizedString(@"本次一起听已结束", nil);
     } else if (self.willCloseRoom) {
-        titleLbl.text = @"结束本次一起听？";
+        titleLbl.text = NSLocalizedString(@"结束本次一起听？", nil);
     } else {
-        titleLbl.text = @"退出一起听房间？";
+        titleLbl.text = NSLocalizedString(@"退出一起听房间？", nil);
     }
 
     UILabel *subLbl = [UILabel new];
@@ -473,14 +473,14 @@ static UIImage *SPMakeSliderThumbImage(CGFloat diameter, UIColor *color) {
     subLbl.textColor = SPTheme.textSecondaryColor;
     subLbl.numberOfLines = 0;
     if (self.saveOnlyMode) {
-        subLbl.text = [NSString stringWithFormat:@"将「%@」中听过的 %lu 首歌收藏到你的音乐库", self.roomName, (unsigned long)self.playedTracks.count];
+        subLbl.text = [NSString stringWithFormat:NSLocalizedString(@"将「%@」中听过的 %lu 首歌收藏到你的音乐库", nil), self.roomName, (unsigned long)self.playedTracks.count];
     } else if (self.roomAlreadyClosed) {
-        subLbl.text = [NSString stringWithFormat:@"房间「%@」已关闭 · 本次共一起听了 %lu 首歌", self.roomName, (unsigned long)self.playedTracks.count];
+        subLbl.text = [NSString stringWithFormat:NSLocalizedString(@"房间「%@」已关闭 · 本次共一起听了 %lu 首歌", nil), self.roomName, (unsigned long)self.playedTracks.count];
     } else if (self.playedTracks.count > 0) {
-        NSString *roleNote = self.willCloseRoom ? @"离开后房间将结束" : (self.isHost ? @"房主将自动移交给下位成员" : @"离开后将停止同步");
-        subLbl.text = [NSString stringWithFormat:@"本次共一起听了 %lu 首歌 · %@", (unsigned long)self.playedTracks.count, roleNote];
+        NSString *roleNote = self.willCloseRoom ? NSLocalizedString(@"离开后房间将结束", nil) : (self.isHost ? NSLocalizedString(@"房主将自动移交给下位成员", nil) : NSLocalizedString(@"离开后将停止同步", nil));
+        subLbl.text = [NSString stringWithFormat:NSLocalizedString(@"本次共一起听了 %lu 首歌 · %@", nil), (unsigned long)self.playedTracks.count, roleNote];
     } else {
-        subLbl.text = self.willCloseRoom ? @"离开后当前房间将关闭" : (self.isHost ? @"离开后房主权限将移交给下一位成员" : @"离开后将退出房间实时同步");
+        subLbl.text = self.willCloseRoom ? NSLocalizedString(@"离开后当前房间将关闭", nil) : (self.isHost ? NSLocalizedString(@"离开后房主权限将移交给下一位成员", nil) : NSLocalizedString(@"离开后将退出房间实时同步", nil));
     }
 
     UIStackView *titleTextStack = [[UIStackView alloc] initWithArrangedSubviews:@[titleLbl, subLbl]];
@@ -529,9 +529,9 @@ static UIImage *SPMakeSliderThumbImage(CGFloat diameter, UIColor *color) {
         summaryLbl.textColor = SPTheme.textSecondaryColor;
         summaryLbl.numberOfLines = 2;
         if (self.playedTracks.count > 2) {
-            summaryLbl.text = [NSString stringWithFormat:@"包含 %@ 等 %lu 首一起听过的歌", [names componentsJoinedByString:@""], (unsigned long)self.playedTracks.count];
+            summaryLbl.text = [NSString stringWithFormat:NSLocalizedString(@"包含 %@ 等 %lu 首一起听过的歌", nil), [names componentsJoinedByString:@""], (unsigned long)self.playedTracks.count];
         } else {
-            summaryLbl.text = [NSString stringWithFormat:@"一起听过 %@", [names componentsJoinedByString:@"、"]];
+            summaryLbl.text = [NSString stringWithFormat:NSLocalizedString(@"一起听过 %@", nil), [names componentsJoinedByString:@"、"]];
         }
 
         UIView *previewRow = [UIView new];
@@ -550,7 +550,7 @@ static UIImage *SPMakeSliderThumbImage(CGFloat diameter, UIColor *color) {
         sep.backgroundColor = SPTheme.separatorColor;
 
         UILabel *saveTitle = [UILabel new];
-        saveTitle.text = @"将听过的歌保存为歌单";
+        saveTitle.text = NSLocalizedString(@"将听过的歌保存为歌单", nil);
         saveTitle.font = [SPTheme fontOfSize:14 weight:UIFontWeightSemibold];
         saveTitle.textColor = SPTheme.textPrimaryColor;
 
@@ -581,12 +581,12 @@ static UIImage *SPMakeSliderThumbImage(CGFloat diameter, UIColor *color) {
         _nameInputWrap.layer.borderColor = [SPTheme.separatorColor resolvedColorWithTraitCollection:tc].CGColor;
 
         NSDateFormatter *df = [NSDateFormatter new];
-        df.dateFormat = @"M月d日";
-        NSString *defaultName = [NSString stringWithFormat:@"一起听 · %@ (%@)", self.roomName, [df stringFromDate:NSDate.date]];
+        df.dateFormat = NSLocalizedString(@"M月d日", nil);
+        NSString *defaultName = [NSString stringWithFormat:NSLocalizedString(@"一起听 · %@ (%@)", nil), self.roomName, [df stringFromDate:NSDate.date]];
 
         _nameField = [UITextField new];
         _nameField.text = defaultName;
-        _nameField.placeholder = @"输入歌单名称";
+        _nameField.placeholder = NSLocalizedString(@"输入歌单名称", nil);
         _nameField.font = [SPTheme fontOfSize:14 weight:UIFontWeightMedium];
         _nameField.textColor = SPTheme.textPrimaryColor;
         _nameField.tintColor = SPTheme.accentColor;
@@ -622,7 +622,7 @@ static UIImage *SPMakeSliderThumbImage(CGFloat diameter, UIColor *color) {
     cancelBtn.backgroundColor = SPTheme.highlightColor;
     cancelBtn.layer.cornerRadius = 21.0;
     cancelBtn.layer.cornerCurve = kCACornerCurveContinuous;
-    NSString *cancelTitle = (self.saveOnlyMode || self.roomAlreadyClosed) ? @"暂不保存" : @"继续留在房间";
+    NSString *cancelTitle = (self.saveOnlyMode || self.roomAlreadyClosed) ? NSLocalizedString(@"暂不保存", nil) : NSLocalizedString(@"继续留在房间", nil);
     [cancelBtn setTitle:cancelTitle forState:UIControlStateNormal];
     [cancelBtn setTitleColor:SPTheme.textPrimaryColor forState:UIControlStateNormal];
     cancelBtn.titleLabel.font = [SPTheme fontOfSize:14 weight:UIFontWeightSemibold];
@@ -725,13 +725,13 @@ static UIImage *SPMakeSliderThumbImage(CGFloat diameter, UIColor *color) {
         self.primaryBtn.backgroundColor = SPTheme.accentColor;
         [self.primaryBtn setTitleColor:SPOnAccentColor() forState:UIControlStateNormal];
         NSString *title = (self.saveOnlyMode || self.roomAlreadyClosed)
-            ? @"保存为我的歌单"
-            : (self.willCloseRoom ? @"保存歌单并结束房间" : @"保存歌单并退出房间");
+            ? NSLocalizedString(@"保存为我的歌单", nil)
+            : (self.willCloseRoom ? NSLocalizedString(@"保存歌单并结束房间", nil) : NSLocalizedString(@"保存歌单并退出房间", nil));
         [self.primaryBtn setTitle:title forState:UIControlStateNormal];
     } else {
         self.primaryBtn.backgroundColor = SPTheme.dangerColor;
         [self.primaryBtn setTitleColor:UIColor.whiteColor forState:UIControlStateNormal];
-        NSString *title = self.willCloseRoom ? @"直接结束房间" : @"直接退出房间";
+        NSString *title = self.willCloseRoom ? NSLocalizedString(@"直接结束房间", nil) : NSLocalizedString(@"直接退出房间", nil);
         [self.primaryBtn setTitle:title forState:UIControlStateNormal];
     }
 }
@@ -974,7 +974,7 @@ static UIImage *SPMakeSliderThumbImage(CGFloat diameter, UIColor *color) {
     SPScaleButton *moreRoomBtn = [SPScaleButton buttonWithType:UIButtonTypeSystem];
     [moreRoomBtn sp_setSymbol:@"ellipsis" size:18 weight:UIImageSymbolWeightSemibold animated:NO];
     moreRoomBtn.tintColor = SPTheme.textPrimaryColor;
-    moreRoomBtn.accessibilityLabel = @"房间菜单";
+    moreRoomBtn.accessibilityLabel = NSLocalizedString(@"房间菜单", nil);
     [moreRoomBtn addTarget:self action:@selector(roomMoreMenuTapped) forControlEvents:UIControlEventTouchUpInside];
     [navBar addSubview:moreRoomBtn];
 
@@ -985,7 +985,7 @@ static UIImage *SPMakeSliderThumbImage(CGFloat diameter, UIColor *color) {
     _exitRoomBtn.layer.borderWidth = 1.0 / UIScreen.mainScreen.scale;
     UIButtonConfiguration *exitCfg = [UIButtonConfiguration plainButtonConfiguration];
     exitCfg.image = [SPTheme symbol:@"rectangle.portrait.and.arrow.right" size:11 weight:UIImageSymbolWeightSemibold];
-    exitCfg.title = @"退出";
+    exitCfg.title = NSLocalizedString(@"退出", nil);
     exitCfg.imagePadding = 4;
     exitCfg.contentInsets = NSDirectionalEdgeInsetsMake(0, 9, 0, 9);
     exitCfg.baseForegroundColor = SPTheme.dangerColor;
@@ -995,7 +995,7 @@ static UIImage *SPMakeSliderThumbImage(CGFloat diameter, UIColor *color) {
         return d;
     };
     _exitRoomBtn.configuration = exitCfg;
-    _exitRoomBtn.accessibilityLabel = @"退出一起听房间";
+    _exitRoomBtn.accessibilityLabel = NSLocalizedString(@"退出一起听房间", nil);
     [_exitRoomBtn addTarget:self action:@selector(leaveTapped) forControlEvents:UIControlEventTouchUpInside];
     [navBar addSubview:_exitRoomBtn];
 
@@ -1111,7 +1111,7 @@ static UIImage *SPMakeSliderThumbImage(CGFloat diameter, UIColor *color) {
     _stageReactBtn.backgroundColor = [SPTheme.highlightColor colorWithAlphaComponent:0.85];
     _stageReactBtn.layer.cornerRadius = 13.0;
     _stageReactBtn.layer.cornerCurve = kCACornerCurveCircular;
-    _stageReactBtn.accessibilityLabel = @"发送氛围表情弹幕";
+    _stageReactBtn.accessibilityLabel = NSLocalizedString(@"发送氛围表情弹幕", nil);
     [_stageReactBtn addTarget:self action:@selector(stageReactionTapped) forControlEvents:UIControlEventTouchUpInside];
     [_stageCard addSubview:_stageReactBtn];
 
@@ -1153,7 +1153,7 @@ static UIImage *SPMakeSliderThumbImage(CGFloat diameter, UIColor *color) {
     _prevTrackBtn = [SPScaleButton buttonWithType:UIButtonTypeSystem];
     [_prevTrackBtn sp_setSymbol:@"backward.end.fill" size:19 weight:UIImageSymbolWeightSemibold animated:NO];
     _prevTrackBtn.tintColor = SPTheme.textPrimaryColor;
-    _prevTrackBtn.accessibilityLabel = @"重播本曲";
+    _prevTrackBtn.accessibilityLabel = NSLocalizedString(@"重播本曲", nil);
     [_prevTrackBtn addTarget:self action:@selector(restartTrackTapped) forControlEvents:UIControlEventTouchUpInside];
 
     // Spotify 高对比居中圆形播放按钮
@@ -1172,7 +1172,7 @@ static UIImage *SPMakeSliderThumbImage(CGFloat diameter, UIColor *color) {
     _nextQueueBtn = [SPScaleButton buttonWithType:UIButtonTypeSystem];
     [_nextQueueBtn sp_setSymbol:@"forward.end.fill" size:19 weight:UIImageSymbolWeightSemibold animated:NO];
     _nextQueueBtn.tintColor = SPTheme.textPrimaryColor;
-    _nextQueueBtn.accessibilityLabel = @"下一首";
+    _nextQueueBtn.accessibilityLabel = NSLocalizedString(@"下一首", nil);
     [_nextQueueBtn addTarget:self action:@selector(playNextFromQueueTapped) forControlEvents:UIControlEventTouchUpInside];
 
     [_stageCard addSubview:_prevTrackBtn];
@@ -1198,14 +1198,14 @@ static UIImage *SPMakeSliderThumbImage(CGFloat diameter, UIColor *color) {
     _chatTabBtn = [SPScaleButton buttonWithType:UIButtonTypeCustom];
     _chatTabBtn.isStatic = YES;
     _chatTabBtn.titleLabel.font = [SPTheme fontOfSize:13 weight:UIFontWeightBold];
-    [_chatTabBtn setTitle:@"房间聊天" forState:UIControlStateNormal];
+    [_chatTabBtn setTitle:NSLocalizedString(@"房间聊天", nil) forState:UIControlStateNormal];
     [_chatTabBtn addTarget:self action:@selector(selectChatTab) forControlEvents:UIControlEventTouchUpInside];
     [_tabBarTrack addSubview:_chatTabBtn];
 
     _queueTabBtn = [SPScaleButton buttonWithType:UIButtonTypeCustom];
     _queueTabBtn.isStatic = YES;
     _queueTabBtn.titleLabel.font = [SPTheme fontOfSize:13 weight:UIFontWeightSemibold];
-    [_queueTabBtn setTitle:@"队列与记录" forState:UIControlStateNormal];
+    [_queueTabBtn setTitle:NSLocalizedString(@"队列与记录", nil) forState:UIControlStateNormal];
     [_queueTabBtn addTarget:self action:@selector(selectQueueTab) forControlEvents:UIControlEventTouchUpInside];
     [_tabBarTrack addSubview:_queueTabBtn];
 
@@ -1265,7 +1265,7 @@ static UIImage *SPMakeSliderThumbImage(CGFloat diameter, UIColor *color) {
     _quickReactionsStack.spacing = 10;
     [_emptyStateWrap addSubview:_quickReactionsStack];
 
-    _emptyQueuePickBtn = [SPScaleButton buttonWithStyle:SPButtonStyleSecondary title:@"点一首歌"];
+    _emptyQueuePickBtn = [SPScaleButton buttonWithStyle:SPButtonStyleSecondary title:NSLocalizedString(@"点一首歌", nil)];
     _emptyQueuePickBtn.titleLabel.font = [SPTheme fontOfSize:13 weight:UIFontWeightSemibold];
     _emptyQueuePickBtn.layer.cornerRadius = 18.0;
     _emptyQueuePickBtn.hidden = YES;
@@ -1292,7 +1292,7 @@ static UIImage *SPMakeSliderThumbImage(CGFloat diameter, UIColor *color) {
     _chatPickBtn.backgroundColor = SPTheme.highlightColor;
     _chatPickBtn.layer.cornerRadius = 18.0;
     _chatPickBtn.layer.cornerCurve = kCACornerCurveCircular;
-    _chatPickBtn.accessibilityLabel = @"点歌";
+    _chatPickBtn.accessibilityLabel = NSLocalizedString(@"点歌", nil);
     [_chatPickBtn addTarget:self action:@selector(pickSongTapped) forControlEvents:UIControlEventTouchUpInside];
     [_chatBar addSubview:_chatPickBtn];
 
@@ -1303,7 +1303,7 @@ static UIImage *SPMakeSliderThumbImage(CGFloat diameter, UIColor *color) {
     [_chatBar addSubview:fieldWrap];
 
     _chatField = [UITextField new];
-    _chatField.placeholder = @"在房间里聊一句...";
+    _chatField.placeholder = NSLocalizedString(@"在房间里聊一句...", nil);
     _chatField.font = [SPTheme fontOfSize:15 weight:UIFontWeightRegular];
     _chatField.textColor = SPTheme.textPrimaryColor;
     _chatField.tintColor = SPTheme.socialBlueColor;
@@ -1798,14 +1798,14 @@ static UIImage *SPMakeSliderThumbImage(CGFloat diameter, UIColor *color) {
         } completion:nil];
     }
     self.lastRenderedMemberCount = members.count;
-    self.memberSummaryLabel.text = [NSString stringWithFormat:@"%lu 人正在一起听", (unsigned long)MAX((NSUInteger)1, members.count)];
+    self.memberSummaryLabel.text = [NSString stringWithFormat:NSLocalizedString(@"%lu 人正在一起听", nil), (unsigned long)MAX((NSUInteger)1, members.count)];
 }
 
 - (void)renderRoom {
     SPSocialManager *mgr = [SPSocialManager shared];
     SPSocialRoom *room = mgr.activeRoom;
     if (!room) {
-        self.roomTitleLabel.text = @"房间已关闭";
+        self.roomTitleLabel.text = NSLocalizedString(@"房间已关闭", nil);
         [self updatePulseAnimationPlaying:NO];
         return;
     }
@@ -1832,12 +1832,12 @@ static UIImage *SPMakeSliderThumbImage(CGFloat diameter, UIColor *color) {
         self.artistLabel.text = [room.currentTrack artistNames];
         [self loadRoomLyricsIfNeededForTrack:room.currentTrack];
         if (mgr.roomLocallyDetached) {
-            self.syncBadgeLabel.text = @"已暂离同步 · 点此恢复";
+            self.syncBadgeLabel.text = NSLocalizedString(@"已暂离同步 · 点此恢复", nil);
             self.syncBadgeLabel.textColor = SPTheme.socialAmberColor;
             self.livePulseDot.backgroundColor = SPTheme.socialAmberColor;
             [self updatePulseAnimationPlaying:NO];
         } else {
-            self.syncBadgeLabel.text = room.isPlaying ? @"实时同步播放中" : @"房间已暂停";
+            self.syncBadgeLabel.text = room.isPlaying ? NSLocalizedString(@"实时同步播放中", nil) : NSLocalizedString(@"房间已暂停", nil);
             self.syncBadgeLabel.textColor = room.isPlaying ? SPTheme.accentColor : SPTheme.textSecondaryColor;
             self.livePulseDot.backgroundColor = room.isPlaying ? SPTheme.accentColor : SPTheme.socialBlueColor;
             [self updatePulseAnimationPlaying:room.isPlaying];
@@ -1848,9 +1848,9 @@ static UIImage *SPMakeSliderThumbImage(CGFloat diameter, UIColor *color) {
         self.backdropCoverView.image = nil;
         self.coverView.image = [SPTheme symbol:@"headphones" size:28 weight:UIImageSymbolWeightMedium];
         self.coverView.tintColor = SPTheme.socialBlueColor;
-        self.trackNameLabel.text = @"等待选歌";
-        self.artistLabel.text = @"点左下角 + 挑选第一首歌";
-        self.syncBadgeLabel.text = @"已就绪";
+        self.trackNameLabel.text = NSLocalizedString(@"等待选歌", nil);
+        self.artistLabel.text = NSLocalizedString(@"点左下角 + 挑选第一首歌", nil);
+        self.syncBadgeLabel.text = NSLocalizedString(@"已就绪", nil);
         self.syncBadgeLabel.textColor = SPTheme.socialBlueColor;
         self.livePulseDot.backgroundColor = SPTheme.socialBlueColor;
         self.roomLyricsDoc = nil;
@@ -1875,8 +1875,8 @@ static UIImage *SPMakeSliderThumbImage(CGFloat diameter, UIColor *color) {
     NSUInteger qCount = room.queue.count;
     NSUInteger hCount = mgr.activeRoomHistory.count;
     NSString *qTitle = (qCount > 0)
-        ? [NSString stringWithFormat:@"队列与记录 (%lu)", (unsigned long)qCount]
-        : (hCount > 0 ? [NSString stringWithFormat:@"队列与记录 · %lu", (unsigned long)hCount] : @"队列与记录");
+        ? [NSString stringWithFormat:NSLocalizedString(@"队列与记录 (%lu)", nil), (unsigned long)qCount]
+        : (hCount > 0 ? [NSString stringWithFormat:NSLocalizedString(@"队列与记录 · %lu", nil), (unsigned long)hCount] : NSLocalizedString(@"队列与记录", nil));
     [self.queueTabBtn setTitle:qTitle forState:UIControlStateNormal];
 
     [self updateProgressUI];
@@ -1894,12 +1894,12 @@ static UIImage *SPMakeSliderThumbImage(CGFloat diameter, UIColor *color) {
     self.emptyStateWrap.hidden = (count > 0);
     if (self.selectedTabIndex == 0) {
         self.emptyIconView.image = [SPTheme symbol:@"bubble.left.and.bubble.right" size:26 weight:UIImageSymbolWeightLight];
-        self.emptyTitleLabel.text = @"打个招呼吧";
+        self.emptyTitleLabel.text = NSLocalizedString(@"打个招呼吧", nil);
         self.quickReactionsStack.hidden = NO;
         self.emptyQueuePickBtn.hidden = YES;
     } else {
         self.emptyIconView.image = [SPTheme symbol:@"music.note.list" size:26 weight:UIImageSymbolWeightLight];
-        self.emptyTitleLabel.text = @"队列与听歌记录都还空着";
+        self.emptyTitleLabel.text = NSLocalizedString(@"队列与听歌记录都还空着", nil);
         self.quickReactionsStack.hidden = YES;
         self.emptyQueuePickBtn.hidden = NO;
     }
@@ -1938,7 +1938,7 @@ static UIImage *SPMakeSliderThumbImage(CGFloat diameter, UIColor *color) {
     if ([self.roomLyricsTrackId isEqualToString:track.identifier]) return;
     self.roomLyricsTrackId = track.identifier;
     self.roomLyricsDoc = nil;
-    self.stageLyricLabel.text = @"♪ 同步歌词加载中…";
+    self.stageLyricLabel.text = NSLocalizedString(@"♪ 同步歌词加载中…", nil);
     __weak typeof(self) weakSelf = self;
     NSString *tid = track.identifier;
     [[SPMusicRepository shared] fetchLyricsForTrack:track completion:^(SPLyricDocument *lyrics, NSError *error) {
@@ -2056,11 +2056,11 @@ static UIImage *SPMakeSliderThumbImage(CGFloat diameter, UIColor *color) {
 }
 
 - (void)roomDidClose:(NSNotification *)note {
-    NSString *rName = [note.userInfo[@"roomName"] isKindOfClass:NSString.class] ? note.userInfo[@"roomName"] : @"一起听房间";
+    NSString *rName = [note.userInfo[@"roomName"] isKindOfClass:NSString.class] ? note.userInfo[@"roomName"] : NSLocalizedString(@"一起听房间", nil);
     NSArray<SPTrack *> *tracks = [note.userInfo[@"tracks"] isKindOfClass:NSArray.class] ? note.userInfo[@"tracks"] : @[];
     __weak typeof(self) weakSelf = self;
     if (tracks.count == 0 || self.handlingRoomClosePrompt) {
-        [SPToast showMessage:@"一起听房间已结束"];
+        [SPToast showMessage:NSLocalizedString(@"一起听房间已结束", nil)];
         if (self.presentedViewController) {
             [self dismissViewControllerAnimated:NO completion:^{
                 [weakSelf.navigationController popViewControllerAnimated:YES];
@@ -2136,7 +2136,7 @@ static UIImage *SPMakeSliderThumbImage(CGFloat diameter, UIColor *color) {
     NSString *rid = [SPSocialManager shared].activeRoom.roomId;
     if (rid.length > 0 && ![rid isEqualToString:lastBgHintRoomId]) {
         lastBgHintRoomId = [rid copy];
-        [SPToast showMessage:@"已切回首页并保持后台同听，点底部耳机可返回"];
+        [SPToast showMessage:NSLocalizedString(@"已切回首页并保持后台同听，点底部耳机可返回", nil)];
     }
     [self.navigationController popViewControllerAnimated:YES];
 }
@@ -2147,7 +2147,7 @@ static UIImage *SPMakeSliderThumbImage(CGFloat diameter, UIColor *color) {
     if (mgr.roomLocallyDetached) {
         [SPHaptics medium];
         [mgr resyncWithActiveRoom];
-        [SPToast showMessage:@"已恢复与房间实时同步"];
+        [SPToast showMessage:NSLocalizedString(@"已恢复与房间实时同步", nil)];
     }
 }
 
@@ -2158,26 +2158,26 @@ static UIImage *SPMakeSliderThumbImage(CGFloat diameter, UIColor *color) {
     __weak typeof(self) weakSelf = self;
     SPBottomSheetOption *pickOpt = [SPBottomSheetOption optionWithIcon:@"plus.circle"
                                                              iconColor:SPTheme.textPrimaryColor
-                                                                 title:@"点歌 / 排进队列"
+                                                                 title:NSLocalizedString(@"点歌 / 排进队列", nil)
                                                               subtitle:nil
                                                               selected:NO
                                                                 action:^{ [weakSelf pickSongTapped]; }];
     SPBottomSheetOption *memOpt = [SPBottomSheetOption optionWithIcon:@"person.2"
                                                             iconColor:SPTheme.socialBlueColor
-                                                                title:[NSString stringWithFormat:@"房间成员 (%lu)", (unsigned long)room.members.count]
+                                                                title:[NSString stringWithFormat:NSLocalizedString(@"房间成员 (%lu)", nil), (unsigned long)room.members.count]
                                                              subtitle:nil
                                                              selected:NO
                                                                action:^{ [weakSelf membersTapped]; }];
     SPBottomSheetOption *invOpt = [SPBottomSheetOption optionWithIcon:@"person.badge.plus"
                                                             iconColor:SPTheme.socialBlueColor
-                                                                title:[NSString stringWithFormat:@"邀请好友 · %@", room.inviteCode ?: @""]
+                                                                title:[NSString stringWithFormat:NSLocalizedString(@"邀请好友 · %@", nil), room.inviteCode ?: @""]
                                                              subtitle:nil
                                                              selected:NO
                                                                action:^{ [weakSelf inviteTapped]; }];
     SPBottomSheetOption *voteOpt = [SPBottomSheetOption optionWithIcon:@"hand.thumbsup"
                                                              iconColor:SPTheme.socialAmberColor
-                                                                 title:@"投票切下一首"
-                                                              subtitle:@"过半数成员同意后自动切歌"
+                                                                 title:NSLocalizedString(@"投票切下一首", nil)
+                                                              subtitle:NSLocalizedString(@"过半数成员同意后自动切歌", nil)
                                                               selected:NO
                                                                 action:^{ [weakSelf voteSkipTapped]; }];
     NSMutableArray<SPBottomSheetOption *> *opts = [NSMutableArray arrayWithObjects:pickOpt, memOpt, invOpt, voteOpt, nil];
@@ -2185,21 +2185,21 @@ static UIImage *SPMakeSliderThumbImage(CGFloat diameter, UIColor *color) {
     if (played.count > 0) {
         SPBottomSheetOption *saveOpt = [SPBottomSheetOption optionWithIcon:@"text.badge.plus"
                                                                  iconColor:SPTheme.accentColor
-                                                                     title:[NSString stringWithFormat:@"保存听歌记录为歌单 (%lu 首)", (unsigned long)played.count]
-                                                                  subtitle:@"将本场一起听过的歌曲存到我的音乐库"
+                                                                     title:[NSString stringWithFormat:NSLocalizedString(@"保存听歌记录为歌单 (%lu 首)", nil), (unsigned long)played.count]
+                                                                  subtitle:NSLocalizedString(@"将本场一起听过的歌曲存到我的音乐库", nil)
                                                                   selected:NO
                                                                     action:^{ [weakSelf presentSavePlaylistOnlySheet]; }];
         [opts addObject:saveOpt];
     }
     SPBottomSheetOption *leaveOpt = [SPBottomSheetOption optionWithIcon:@"rectangle.portrait.and.arrow.right"
                                                               iconColor:SPTheme.dangerColor
-                                                                  title:@"退出房间"
+                                                                  title:NSLocalizedString(@"退出房间", nil)
                                                                subtitle:nil
                                                                selected:NO
                                                                  action:^{ [weakSelf leaveTapped]; }];
     leaveOpt.destructive = YES;
     [opts addObject:leaveOpt];
-    SPBottomSheetController *sheet = [SPBottomSheetController optionsSheetWithTitle:room.name ?: @"一起听房间"
+    SPBottomSheetController *sheet = [SPBottomSheetController optionsSheetWithTitle:room.name ?: NSLocalizedString(@"一起听房间", nil)
                                                                            subtitle:nil
                                                                          headerIcon:@"headphones"
                                                                     headerIconColor:SPTheme.socialBlueColor
@@ -2211,19 +2211,19 @@ static UIImage *SPMakeSliderThumbImage(CGFloat diameter, UIColor *color) {
     [SPHaptics medium];
     [[SPSocialManager shared] roomVoteSkipWithCompletion:^(NSInteger count, NSInteger required, BOOL passed, NSError *error) {
         if (error) {
-            [SPToast showMessage:error.localizedDescription ?: @"投票切歌失败"];
+            [SPToast showMessage:error.localizedDescription ?: NSLocalizedString(@"投票切歌失败", nil)];
             return;
         }
         [SPToast showMessage:passed
-            ? @"投票通过，正在切换下一首"
-            : [NSString stringWithFormat:@"已投票切歌（%ld/%ld）", (long)count, (long)required]];
+            ? NSLocalizedString(@"投票通过，正在切换下一首", nil)
+            : [NSString stringWithFormat:NSLocalizedString(@"已投票切歌（%ld/%ld）", nil), (long)count, (long)required]];
     }];
 }
 
 - (void)restartTrackTapped {
     SPSocialManager *mgr = [SPSocialManager shared];
     if (!mgr.canControlActiveRoom) {
-        [SPToast showMessage:@"仅房主可切歌"];
+        [SPToast showMessage:NSLocalizedString(@"仅房主可切歌", nil)];
         return;
     }
     [SPHaptics light];
@@ -2233,7 +2233,7 @@ static UIImage *SPMakeSliderThumbImage(CGFloat diameter, UIColor *color) {
         for (SPSocialRoomHistoryItem *h in mgr.activeRoomHistory) {
             if (h.track && h.track.identifier.length > 0 && ![h.track.identifier isEqualToString:curId]) {
                 [mgr roomSwitchToTrack:h.track completion:^(NSError *err) {
-                    if (err) [SPToast showMessage:err.localizedDescription ?: @"切回上一首失败"];
+                    if (err) [SPToast showMessage:err.localizedDescription ?: NSLocalizedString(@"切回上一首失败", nil)];
                 }];
                 return;
             }
@@ -2250,27 +2250,27 @@ static UIImage *SPMakeSliderThumbImage(CGFloat diameter, UIColor *color) {
     [[SPSocialManager shared] roomSendReactionEmoji:emoji];
     [self spawnFloatingReactionEmoji:emoji];
     [[SPSocialManager shared] roomSendChatText:emoji completion:^(NSError *err) {
-        if (err) [SPToast showMessage:err.localizedDescription ?: @"发送失败"];
+        if (err) [SPToast showMessage:err.localizedDescription ?: NSLocalizedString(@"发送失败", nil)];
     }];
 }
 
 - (void)saveTracksAsPlaylist:(NSArray<SPTrack *> *)tracks name:(NSString *)name roomName:(NSString *)roomName {
     if (tracks.count == 0) return;
-    NSString *finalName = name.length > 0 ? name : [NSString stringWithFormat:@"一起听 · %@", roomName ?: @"房间"];
-    NSString *desc = [NSString stringWithFormat:@"来自一起听房间「%@」· 共 %lu 首歌曲", roomName ?: @"一起听", (unsigned long)tracks.count];
+    NSString *finalName = name.length > 0 ? name : [NSString stringWithFormat:NSLocalizedString(@"一起听 · %@", nil), roomName ?: NSLocalizedString(@"房间", nil)];
+    NSString *desc = [NSString stringWithFormat:NSLocalizedString(@"来自一起听房间「%@」· 共 %lu 首歌曲", nil), roomName ?: NSLocalizedString(@"一起听", nil), (unsigned long)tracks.count];
     SPPlaylist *pl = [[SPLibraryStore shared] createPlaylistWithName:finalName desc:desc tracks:tracks];
-    [SPToast showMessage:[NSString stringWithFormat:@"已保存歌单「%@」（%lu 首）", pl.name, (unsigned long)pl.tracks.count]];
+    [SPToast showMessage:[NSString stringWithFormat:NSLocalizedString(@"已保存歌单「%@」（%lu 首）", nil), pl.name, (unsigned long)pl.tracks.count]];
 }
 
 - (void)presentSavePlaylistOnlySheet {
     SPSocialRoom *room = [SPSocialManager shared].activeRoom;
     NSArray<SPTrack *> *tracks = [SPSocialManager shared].activeRoomPlayedTracks;
     if (tracks.count == 0) {
-        [SPToast showMessage:@"还没有一起听过的歌曲"];
+        [SPToast showMessage:NSLocalizedString(@"还没有一起听过的歌曲", nil)];
         return;
     }
     [SPHaptics light];
-    NSString *rName = room.name ?: @"一起听房间";
+    NSString *rName = room.name ?: NSLocalizedString(@"一起听房间", nil);
     __weak typeof(self) weakSelf = self;
     SPRoomExitSummarySheet *sheet = [[SPRoomExitSummarySheet alloc] initWithRoomName:rName
                                                                         playedTracks:tracks
@@ -2296,7 +2296,7 @@ static UIImage *SPMakeSliderThumbImage(CGFloat diameter, UIColor *color) {
     }
     BOOL isHost = mgr.isActiveRoomHost;
     BOOL willClose = (room.members.count <= 1);
-    NSString *rName = room.name ?: @"一起听房间";
+    NSString *rName = room.name ?: NSLocalizedString(@"一起听房间", nil);
     NSArray<SPTrack *> *played = mgr.activeRoomPlayedTracks;
 
     __weak typeof(self) weakSelf = self;
@@ -2330,18 +2330,18 @@ static UIImage *SPMakeSliderThumbImage(CGFloat diameter, UIColor *color) {
     NSMutableArray<SPBottomSheetOption *> *opts = [NSMutableArray array];
     for (SPSocialRoomMember *m in room.members) {
         BOOL isHost = [m.role isEqualToString:@"host"];
-        NSString *syncStr = m.locallyDetached ? @"已暂离" : @"同步中";
+        NSString *syncStr = m.locallyDetached ? NSLocalizedString(@"已暂离", nil) : NSLocalizedString(@"同步中", nil);
         [opts addObject:[SPBottomSheetOption optionWithIcon:(isHost ? @"crown.fill" : @"person.fill")
                                                   iconColor:(isHost ? SPTheme.socialAmberColor : SPTheme.socialBlueColor)
                                                       title:m.nickname
-                                                   subtitle:[NSString stringWithFormat:@"@%@ · %@ · %@", m.username, isHost ? @"房主" : @"听友", syncStr]
+                                                   subtitle:[NSString stringWithFormat:@"@%@ · %@ · %@", m.username, isHost ? NSLocalizedString(@"房主", nil) : NSLocalizedString(@"听友", nil), syncStr]
                                                    selected:NO
                                                      action:^{
             [weakSelf presentQuickActionsForMember:m canTransferHost:(amHost && ![m.userId isEqualToString:meId])];
         }]];
     }
-    SPBottomSheetController *sheet = [SPBottomSheetController optionsSheetWithTitle:[NSString stringWithFormat:@"房间成员 (%lu)", (unsigned long)room.members.count]
-                                                                           subtitle:@"轻触任意成员查看主页、发起私聊或管理权限"
+    SPBottomSheetController *sheet = [SPBottomSheetController optionsSheetWithTitle:[NSString stringWithFormat:NSLocalizedString(@"房间成员 (%lu)", nil), (unsigned long)room.members.count]
+                                                                           subtitle:NSLocalizedString(@"轻触任意成员查看主页、发起私聊或管理权限", nil)
                                                                          headerIcon:@"person.2.fill"
                                                                     headerIconColor:SPTheme.socialBlueColor
                                                                             options:opts];
@@ -2353,7 +2353,7 @@ static UIImage *SPMakeSliderThumbImage(CGFloat diameter, UIColor *color) {
     NSMutableArray<SPBottomSheetOption *> *actions = [NSMutableArray array];
     [actions addObject:[SPBottomSheetOption optionWithIcon:@"person.crop.circle"
                                                  iconColor:SPTheme.textPrimaryColor
-                                                     title:@"查看个人主页"
+                                                     title:NSLocalizedString(@"查看个人主页", nil)
                                                   subtitle:nil
                                                   selected:NO
                                                     action:^{
@@ -2363,13 +2363,13 @@ static UIImage *SPMakeSliderThumbImage(CGFloat diameter, UIColor *color) {
     if (![m.userId isEqualToString:([SPAuthService shared].currentUser.userId ?: @"")]) {
         [actions addObject:[SPBottomSheetOption optionWithIcon:@"bubble.left.and.bubble.right"
                                                      iconColor:SPTheme.socialVioletColor
-                                                         title:@"发起私聊"
-                                                      subtitle:@"仅互关好友可私聊"
+                                                         title:NSLocalizedString(@"发起私聊", nil)
+                                                      subtitle:NSLocalizedString(@"仅互关好友可私聊", nil)
                                                       selected:NO
                                                         action:^{
             [[SPSocialAPIClient shared] openConversationWithPeerId:m.userId completion:^(SPSocialConversation *conv, NSError *err) {
                 if (err || !conv) {
-                    [SPToast showMessage:err.localizedDescription ?: @"互相关注后即可私聊"];
+                    [SPToast showMessage:err.localizedDescription ?: NSLocalizedString(@"互相关注后即可私聊", nil)];
                     return;
                 }
                 [weakSelf.navigationController pushViewController:[[SPChatViewController alloc] initWithConversation:conv] animated:YES];
@@ -2379,12 +2379,12 @@ static UIImage *SPMakeSliderThumbImage(CGFloat diameter, UIColor *color) {
     if (canTransfer) {
         [actions addObject:[SPBottomSheetOption optionWithIcon:@"crown"
                                                      iconColor:SPTheme.socialAmberColor
-                                                         title:@"转让房主给 TA"
-                                                      subtitle:@"对方将接管房间播控权限"
+                                                         title:NSLocalizedString(@"转让房主给 TA", nil)
+                                                      subtitle:NSLocalizedString(@"对方将接管房间播控权限", nil)
                                                       selected:NO
                                                         action:^{
             [[SPSocialManager shared] roomTransferHostToUserId:m.userId completion:^(NSError *err) {
-                [SPToast showMessage:err ? (err.localizedDescription ?: @"转让失败") : [NSString stringWithFormat:@"已将房主转让给 %@", m.nickname]];
+                [SPToast showMessage:err ? (err.localizedDescription ?: NSLocalizedString(@"转让失败", nil)) : [NSString stringWithFormat:NSLocalizedString(@"已将房主转让给 %@", nil), m.nickname]];
             }];
         }]];
     }
@@ -2419,8 +2419,8 @@ static UIImage *SPMakeSliderThumbImage(CGFloat diameter, UIColor *color) {
     __weak typeof(self) weakSelf = self;
     [opts addObject:[SPBottomSheetOption optionWithIcon:@"qrcode"
                                               iconColor:SPTheme.socialBlueColor
-                                                  title:@"展示房间二维码 / 分享链接"
-                                               subtitle:@"好友扫码或点链接直接加入本房间"
+                                                  title:NSLocalizedString(@"展示房间二维码 / 分享链接", nil)
+                                               subtitle:NSLocalizedString(@"好友扫码或点链接直接加入本房间", nil)
                                                selected:NO
                                                  action:^{
         [weakSelf presentRoomQRInviteSheet:room];
@@ -2428,17 +2428,17 @@ static UIImage *SPMakeSliderThumbImage(CGFloat diameter, UIColor *color) {
     for (SPSocialUser *f in friends) {
         [opts addObject:[SPBottomSheetOption optionWithIcon:@"paperplane.fill"
                                                   iconColor:SPTheme.socialBlueColor
-                                                      title:[NSString stringWithFormat:@"邀请 %@", f.nickname]
-                                                   subtitle:[NSString stringWithFormat:@"@%@ · 发送私聊房间卡片", f.username]
+                                                      title:[NSString stringWithFormat:NSLocalizedString(@"邀请 %@", nil), f.nickname]
+                                                   subtitle:[NSString stringWithFormat:NSLocalizedString(@"@%@ · 发送私聊房间卡片", nil), f.username]
                                                    selected:NO
                                                      action:^{
             [[SPSocialManager shared] inviteFriendId:f.userId toActiveRoom:^(BOOL ok, NSError *err) {
-                [SPToast showMessage:ok ? [NSString stringWithFormat:@"已邀请 %@", f.nickname] : (err.localizedDescription ?: @"邀请失败")];
+                [SPToast showMessage:ok ? [NSString stringWithFormat:NSLocalizedString(@"已邀请 %@", nil), f.nickname] : (err.localizedDescription ?: NSLocalizedString(@"邀请失败", nil))];
             }];
         }]];
     }
-    SPBottomSheetController *sheet = [SPBottomSheetController optionsSheetWithTitle:[NSString stringWithFormat:@"邀请码 %@ 已复制", room.inviteCode]
-                                                                           subtitle:@"扫码分享链接，或轻触互关好友发送私聊房间卡片"
+    SPBottomSheetController *sheet = [SPBottomSheetController optionsSheetWithTitle:[NSString stringWithFormat:NSLocalizedString(@"邀请码 %@ 已复制", nil), room.inviteCode]
+                                                                           subtitle:NSLocalizedString(@"扫码分享链接，或轻触互关好友发送私聊房间卡片", nil)
                                                                          headerIcon:@"headphones"
                                                                     headerIconColor:SPTheme.socialBlueColor
                                                                             options:opts];
@@ -2449,16 +2449,16 @@ static UIImage *SPMakeSliderThumbImage(CGFloat diameter, UIColor *color) {
     NSString *inviteURL = [SPSocialAPIClient inviteURLForRoomCode:room.inviteCode ?: @""];
     UIPasteboard.generalPasteboard.string = inviteURL;
     __weak typeof(self) weakSelf = self;
-    SPBottomSheetController *qrSheet = [SPBottomSheetController confirmSheetWithTitle:[NSString stringWithFormat:@"一起听 · %@", room.name ?: @"房间"]
-                                                                             subtitle:@"扫码或打开链接即可加入同步听歌"
+    SPBottomSheetController *qrSheet = [SPBottomSheetController confirmSheetWithTitle:[NSString stringWithFormat:NSLocalizedString(@"一起听 · %@", nil), room.name ?: NSLocalizedString(@"房间", nil)]
+                                                                             subtitle:NSLocalizedString(@"扫码或打开链接即可加入同步听歌", nil)
                                                                            headerIcon:@"qrcode"
                                                                       headerIconColor:SPTheme.socialBlueColor
                                                                         highlightCode:room.inviteCode
-                                                                         primaryTitle:@"系统分享链接"
+                                                                         primaryTitle:NSLocalizedString(@"系统分享链接", nil)
                                                                           destructive:NO
                                                                                action:^{
         UIActivityViewController *act = [[UIActivityViewController alloc] initWithActivityItems:@[
-            [NSString stringWithFormat:@"来和我一起听歌！房间「%@」邀请码 %@：%@", room.name ?: @"一起听", room.inviteCode ?: @"", inviteURL]
+            [NSString stringWithFormat:NSLocalizedString(@"来和我一起听歌！房间「%@」邀请码 %@：%@", nil), room.name ?: NSLocalizedString(@"一起听", nil), room.inviteCode ?: @"", inviteURL]
         ] applicationActivities:nil];
         [SPTheme configurePopoverForViewController:act sourceView:weakSelf.inviteCodePill presentingVC:weakSelf];
         [weakSelf presentViewController:act animated:YES completion:nil];
@@ -2469,7 +2469,7 @@ static UIImage *SPMakeSliderThumbImage(CGFloat diameter, UIColor *color) {
 
 - (void)playPauseTapped {
     if (![SPSocialManager shared].canControlActiveRoom) {
-        [SPToast showMessage:@"当前房间仅允许房主控播"];
+        [SPToast showMessage:NSLocalizedString(@"当前房间仅允许房主控播", nil)];
         return;
     }
     [SPHaptics light];
@@ -2485,7 +2485,7 @@ static UIImage *SPMakeSliderThumbImage(CGFloat diameter, UIColor *color) {
     }
     SPSocialRoom *room = [SPSocialManager shared].activeRoom;
     if (room.queue.count == 0) {
-        [SPToast showMessage:@"共享队列为空，点右上角「+ 点歌」吧"];
+        [SPToast showMessage:NSLocalizedString(@"共享队列为空，点右上角「+ 点歌」吧", nil)];
         return;
     }
     [SPHaptics medium];
@@ -2550,7 +2550,7 @@ static UIImage *SPMakeSliderThumbImage(CGFloat diameter, UIColor *color) {
         [strongSelf clearScrub];
         [strongSelf updateProgressUI];
         if (error && stillSame) {
-            [SPToast showMessage:error.localizedDescription ?: @"调整进度失败"];
+            [SPToast showMessage:error.localizedDescription ?: NSLocalizedString(@"调整进度失败", nil)];
         }
     }];
 }
@@ -2623,18 +2623,18 @@ static UIImage *SPMakeSliderThumbImage(CGFloat diameter, UIColor *color) {
     lbl.font = [SPTheme fontOfSize:12 weight:UIFontWeightSemibold];
     lbl.textColor = SPTheme.textSecondaryColor;
     lbl.text = (section == 0)
-        ? [NSString stringWithFormat:@"待播队列 · %ld 首", (long)qCnt]
-        : [NSString stringWithFormat:@"已听记录 · %ld 首", (long)hCnt];
+        ? [NSString stringWithFormat:NSLocalizedString(@"待播队列 · %ld 首", nil), (long)qCnt]
+        : [NSString stringWithFormat:NSLocalizedString(@"已听记录 · %ld 首", nil), (long)hCnt];
     [hdr addSubview:lbl];
 
     SPScaleButton *rightBtn = [SPScaleButton buttonWithType:UIButtonTypeSystem];
     rightBtn.titleLabel.font = [SPTheme fontOfSize:12 weight:UIFontWeightSemibold];
     if (section == 0) {
-        [rightBtn setTitle:@"+ 点歌" forState:UIControlStateNormal];
+        [rightBtn setTitle:NSLocalizedString(@"+ 点歌", nil) forState:UIControlStateNormal];
         [rightBtn setTitleColor:SPTheme.socialBlueColor forState:UIControlStateNormal];
         [rightBtn addTarget:self action:@selector(pickSongTapped) forControlEvents:UIControlEventTouchUpInside];
     } else {
-        [rightBtn setTitle:@"存为歌单" forState:UIControlStateNormal];
+        [rightBtn setTitle:NSLocalizedString(@"存为歌单", nil) forState:UIControlStateNormal];
         [rightBtn setTitleColor:SPTheme.accentColor forState:UIControlStateNormal];
         [rightBtn addTarget:self action:@selector(presentSavePlaylistOnlySheet) forControlEvents:UIControlEventTouchUpInside];
     }
@@ -2669,7 +2669,7 @@ static UIImage *SPMakeSliderThumbImage(CGFloat diameter, UIColor *color) {
         cell.onRemoveTap = ^{
             [SPHaptics light];
             [[SPSocialAPIClient shared] removeQueueItem:q.itemId fromRoom:room.roomId completion:^(NSArray *nq, NSError *e) {
-                if (!e) [SPToast showMessage:@"已从待播队列移除"];
+                if (!e) [SPToast showMessage:NSLocalizedString(@"已从待播队列移除", nil)];
             }];
         };
     } else {
@@ -2679,7 +2679,7 @@ static UIImage *SPMakeSliderThumbImage(CGFloat diameter, UIColor *color) {
         cell.onRemoveTap = ^{
             [SPHaptics light];
             [[SPSocialManager shared] roomAddTrackToQueue:h.track completion:^(NSError *e) {
-                [SPToast showMessage:e ? (e.localizedDescription ?: @"加入队列失败") : [NSString stringWithFormat:@"已重新加入队列：%@", h.track.name ?: @""]];
+                [SPToast showMessage:e ? (e.localizedDescription ?: NSLocalizedString(@"加入队列失败", nil)) : [NSString stringWithFormat:NSLocalizedString(@"已重新加入队列：%@", nil), h.track.name ?: @""]];
             }];
         };
     }
@@ -2693,7 +2693,7 @@ static UIImage *SPMakeSliderThumbImage(CGFloat diameter, UIColor *color) {
     BOOL canCtrl = [SPSocialManager shared].canControlActiveRoom;
     if (indexPath.section == 0) {
         if (!canCtrl) {
-            [SPToast showMessage:@"仅房主可立即切歌"];
+            [SPToast showMessage:NSLocalizedString(@"仅房主可立即切歌", nil)];
             return;
         }
         SPSocialRoomQueueItem *q = room.queue[indexPath.row];
@@ -2710,14 +2710,14 @@ static UIImage *SPMakeSliderThumbImage(CGFloat diameter, UIColor *color) {
         if (canCtrl) {
             [[SPSocialManager shared] roomSwitchToTrack:h.track completion:^(NSError *err) {
                 if (err) {
-                    [SPToast showMessage:err.localizedDescription ?: @"重播失败"];
+                    [SPToast showMessage:err.localizedDescription ?: NSLocalizedString(@"重播失败", nil)];
                 } else {
-                    [SPToast showMessage:[NSString stringWithFormat:@"正在重播：%@", h.track.name ?: @""]];
+                    [SPToast showMessage:[NSString stringWithFormat:NSLocalizedString(@"正在重播：%@", nil), h.track.name ?: @""]];
                 }
             }];
         } else {
             [[SPSocialManager shared] roomAddTrackToQueue:h.track completion:^(NSError *err) {
-                [SPToast showMessage:err ? (err.localizedDescription ?: @"点歌失败") : [NSString stringWithFormat:@"已重新点歌：%@", h.track.name ?: @""]];
+                [SPToast showMessage:err ? (err.localizedDescription ?: NSLocalizedString(@"点歌失败", nil)) : [NSString stringWithFormat:NSLocalizedString(@"已重新点歌：%@", nil), h.track.name ?: @""]];
             }];
         }
     }

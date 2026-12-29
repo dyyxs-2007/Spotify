@@ -178,7 +178,7 @@
     _statusEntryButton.layer.cornerCurve = kCACornerCurveCircular;
     _statusEntryButton.layer.borderWidth = 1.0 / UIScreen.mainScreen.scale;
     _statusEntryButton.layer.borderColor = [SPTheme.separatorColor resolvedColorWithTraitCollection:[SPTheme resolvedTraitCollectionForView:self.view]].CGColor;
-    _statusEntryButton.accessibilityLabel = @"设置个人状态";
+    _statusEntryButton.accessibilityLabel = NSLocalizedString(@"设置个人状态", nil);
     [_statusEntryButton addTarget:self action:@selector(statusPillTapped) forControlEvents:UIControlEventTouchUpInside];
     [profileCard addSubview:_statusEntryButton];
 
@@ -192,15 +192,15 @@
     [self.view addSubview:_statsCard];
 
     UILabel *likedVal = nil;
-    UIView *likedItem = [self statColumnWithTitle:@"好友" valueLabel:&likedVal action:@selector(friendsTapped)];
+    UIView *likedItem = [self statColumnWithTitle:NSLocalizedString(@"好友", nil) valueLabel:&likedVal action:@selector(friendsTapped)];
     _likedCountLabel = likedVal;
 
     UILabel *plVal = nil;
-    UIView *plItem = [self statColumnWithTitle:@"关注" valueLabel:&plVal action:@selector(friendsTapped)];
+    UIView *plItem = [self statColumnWithTitle:NSLocalizedString(@"关注", nil) valueLabel:&plVal action:@selector(friendsTapped)];
     _playlistCountLabel = plVal;
 
     UILabel *followVal = nil;
-    UIView *followItem = [self statColumnWithTitle:@"粉丝" valueLabel:&followVal action:@selector(friendsTapped)];
+    UIView *followItem = [self statColumnWithTitle:NSLocalizedString(@"粉丝", nil) valueLabel:&followVal action:@selector(friendsTapped)];
     _followedCountLabel = followVal;
 
     UIStackView *statsStack = [[UIStackView alloc] initWithArrangedSubviews:@[likedItem, plItem, followItem]];
@@ -216,14 +216,14 @@
 
     // 社交模块菜单（模仿 Spotify 左侧边栏）
     UIView *rowMyProfile = [self menuRowWithIcon:@"person.crop.circle"
-                                           title:@"我的主页"
+                                           title:NSLocalizedString(@"我的主页", nil)
                                    subtitleLabel:nil
                                     trailingView:nil
                                           action:@selector(myProfileTapped)];
 
     UILabel *friendsSub = nil;
     UIView *rowFriends = [self menuRowWithIcon:@"person.2"
-                                         title:@"好友与动态"
+                                         title:NSLocalizedString(@"好友与动态", nil)
                                  subtitleLabel:&friendsSub
                                   trailingView:nil
                                         action:@selector(friendsTapped)];
@@ -245,7 +245,7 @@
 
     UILabel *dmSub = nil;
     UIView *rowMessages = [self menuRowWithIcon:@"bubble.left.and.bubble.right"
-                                          title:@"私聊消息"
+                                          title:NSLocalizedString(@"私聊消息", nil)
                                   subtitleLabel:&dmSub
                                    trailingView:_dmUnreadBadgeLabel
                                          action:@selector(messagesTapped)];
@@ -256,7 +256,7 @@
     _roomLiveBadgeLabel.textColor = SPTheme.socialBlueColor;
     _roomLiveBadgeLabel.backgroundColor = [SPTheme.socialBlueColor colorWithAlphaComponent:0.15];
     _roomLiveBadgeLabel.textAlignment = NSTextAlignmentCenter;
-    _roomLiveBadgeLabel.text = @"  同听中  ";
+    _roomLiveBadgeLabel.text = NSLocalizedString(@"  同听中  ", nil);
     _roomLiveBadgeLabel.layer.cornerRadius = 9.5;
     _roomLiveBadgeLabel.layer.cornerCurve = kCACornerCurveContinuous;
     _roomLiveBadgeLabel.layer.borderWidth = 1.0 / UIScreen.mainScreen.scale;
@@ -269,7 +269,7 @@
 
     UILabel *roomsSub = nil;
     UIView *rowRooms = [self menuRowWithIcon:@"headphones"
-                                       title:@"一起听房间"
+                                       title:NSLocalizedString(@"一起听房间", nil)
                                subtitleLabel:&roomsSub
                                 trailingView:_roomLiveBadgeLabel
                                       action:@selector(roomsTapped)];
@@ -290,13 +290,13 @@
     }];
 
     UIView *rowActivity = [self menuRowWithIcon:@"sparkles"
-                                        title:@"新歌速递"
+                                        title:NSLocalizedString(@"新歌速递", nil)
                                 subtitleLabel:nil
                                  trailingView:nil
                                        action:@selector(activityTapped)];
     UILabel *histSub = nil;
     UIView *rowHistory = [self menuRowWithIcon:@"clock.arrow.circlepath"
-                                       title:@"收听历史"
+                                       title:NSLocalizedString(@"收听历史", nil)
                                subtitleLabel:&histSub
                                 trailingView:nil
                                       action:@selector(historyTapped)];
@@ -304,7 +304,7 @@
 
     UILabel *sleepSub = nil;
     UIView *rowSleep = [self menuRowWithIcon:@"moon.zzz"
-                                     title:@"睡眠定时"
+                                     title:NSLocalizedString(@"睡眠定时", nil)
                              subtitleLabel:&sleepSub
                               trailingView:nil
                                     action:@selector(sleepTimerTapped)];
@@ -313,13 +313,13 @@
     _themeSwitch = [SPToggleSwitch new];
     [_themeSwitch addTarget:self action:@selector(themeSwitchChanged:) forControlEvents:UIControlEventValueChanged];
     UIView *rowTheme = [self menuRowWithIcon:@"circle.lefthalf.filled"
-                                     title:@"深色外观"
+                                     title:NSLocalizedString(@"深色外观", nil)
                              subtitleLabel:nil
                               trailingView:_themeSwitch
                                     action:nil];
 
     UIView *rowSettings = [self menuRowWithIcon:@"gearshape"
-                                        title:@"设置与隐私"
+                                        title:NSLocalizedString(@"设置与隐私", nil)
                                 subtitleLabel:nil
                                  trailingView:nil
                                        action:@selector(settingsTapped)];
@@ -338,7 +338,7 @@
     footerLine.backgroundColor = SPTheme.separatorColor;
     [_footerLoggedInRow addSubview:footerLine];
 
-    _switchAccountButton = [SPScaleButton buttonWithStyle:SPButtonStyleText title:@"切换账号"];
+    _switchAccountButton = [SPScaleButton buttonWithStyle:SPButtonStyleText title:NSLocalizedString(@"切换账号", nil)];
     _switchAccountButton.titleLabel.font = [SPTheme fontOfSize:13 weight:UIFontWeightMedium];
     [_switchAccountButton setTitleColor:SPTheme.textSecondaryColor forState:UIControlStateNormal];
     [_switchAccountButton addTarget:self action:@selector(switchAccountTapped) forControlEvents:UIControlEventTouchUpInside];
@@ -348,7 +348,7 @@
     dotSep.font = SPTheme.subheadFont;
     dotSep.textColor = SPTheme.textTertiaryColor;
 
-    _logoutInlineButton = [SPScaleButton buttonWithStyle:SPButtonStyleText title:@"退出登录"];
+    _logoutInlineButton = [SPScaleButton buttonWithStyle:SPButtonStyleText title:NSLocalizedString(@"退出登录", nil)];
     _logoutInlineButton.titleLabel.font = [SPTheme fontOfSize:13 weight:UIFontWeightMedium];
     [_logoutInlineButton setTitleColor:SPTheme.dangerColor forState:UIControlStateNormal];
     [_logoutInlineButton addTarget:self action:@selector(authActionTapped) forControlEvents:UIControlEventTouchUpInside];
@@ -370,7 +370,7 @@
         make.height.mas_equalTo(36);
     }];
 
-    _authActionButton = [SPScaleButton buttonWithStyle:SPButtonStyleSecondary title:@"登录 / 注册"];
+    _authActionButton = [SPScaleButton buttonWithStyle:SPButtonStyleSecondary title:NSLocalizedString(@"登录 / 注册", nil)];
     _authActionButton.layer.cornerRadius = SPRadiusLG;
     _authActionButton.titleLabel.font = [SPTheme fontOfSize:15 weight:UIFontWeightBold];
     [_authActionButton addTarget:self action:@selector(authActionTapped) forControlEvents:UIControlEventTouchUpInside];
@@ -561,8 +561,8 @@
         self.footerLoggedInRow.hidden = NO;
         self.authActionButton.hidden = YES;
     } else {
-        self.nameLabel.text = @"未登录";
-        self.subLabel.text = @"登录以同步收藏与好友";
+        self.nameLabel.text = NSLocalizedString(@"未登录", nil);
+        self.subLabel.text = NSLocalizedString(@"登录以同步收藏与好友", nil);
         self.planBadgeLabel.hidden = YES;
         self.footerLoggedInRow.hidden = YES;
         self.authActionButton.hidden = NO;
@@ -587,7 +587,7 @@
     NSUInteger histCount = [SPHistoryStore shared].recentTracks.count;
     self.historySubtitleLabel.hidden = (histCount == 0);
     self.historySubtitleLabel.text = histCount > 0
-        ? [NSString stringWithFormat:@"最近播放 %lu 首", (unsigned long)histCount]
+        ? [NSString stringWithFormat:NSLocalizedString(@"最近播放 %lu 首", nil), (unsigned long)histCount]
         : nil;
 }
 
@@ -624,10 +624,10 @@
     }
     if (active && listeningCount > 0) {
         self.friendsSubtitleLabel.hidden = NO;
-        self.friendsSubtitleLabel.text = [NSString stringWithFormat:@"%lu 人正在听歌", (unsigned long)listeningCount];
+        self.friendsSubtitleLabel.text = [NSString stringWithFormat:NSLocalizedString(@"%lu 人正在听歌", nil), (unsigned long)listeningCount];
     } else if (active && friendCount > 0) {
         self.friendsSubtitleLabel.hidden = NO;
-        self.friendsSubtitleLabel.text = [NSString stringWithFormat:@"%lu 位好友", (unsigned long)friendCount];
+        self.friendsSubtitleLabel.text = [NSString stringWithFormat:NSLocalizedString(@"%lu 位好友", nil), (unsigned long)friendCount];
     } else {
         self.friendsSubtitleLabel.hidden = YES;
         self.friendsSubtitleLabel.text = nil;
@@ -639,7 +639,7 @@
         NSString *badge = unread > 99 ? @" 99+ " : [NSString stringWithFormat:@" %ld ", (long)unread];
         self.dmUnreadBadgeLabel.text = badge;
         self.dmSubtitleLabel.hidden = NO;
-        self.dmSubtitleLabel.text = [NSString stringWithFormat:@"%ld 条未读", (long)unread];
+        self.dmSubtitleLabel.text = [NSString stringWithFormat:NSLocalizedString(@"%ld 条未读", nil), (long)unread];
         self.dmSubtitleLabel.textColor = SPTheme.socialVioletColor;
     } else {
         self.dmSubtitleLabel.hidden = YES;
@@ -650,7 +650,7 @@
     self.roomLiveBadgeLabel.hidden = (room == nil);
     if (room) {
         self.roomsSubtitleLabel.hidden = NO;
-        self.roomsSubtitleLabel.text = [NSString stringWithFormat:@"%@ · %lu 人", room.name, (unsigned long)room.members.count];
+        self.roomsSubtitleLabel.text = [NSString stringWithFormat:NSLocalizedString(@"%@ · %lu 人", nil), room.name, (unsigned long)room.members.count];
         self.roomsSubtitleLabel.textColor = SPTheme.socialBlueColor;
     } else {
         self.roomsSubtitleLabel.hidden = YES;
@@ -669,7 +669,7 @@
     NSInteger m = sec / 60;
     NSInteger s = sec % 60;
     self.sleepSubtitleLabel.hidden = NO;
-    self.sleepSubtitleLabel.text = [NSString stringWithFormat:@"剩余 %02ld:%02ld", (long)m, (long)s];
+    self.sleepSubtitleLabel.text = [NSString stringWithFormat:NSLocalizedString(@"剩余 %02ld:%02ld", nil), (long)m, (long)s];
     self.sleepSubtitleLabel.textColor = SPTheme.socialAmberColor;
 }
 
@@ -783,28 +783,28 @@
         NSInteger m = mins.integerValue;
         [opts addObject:[SPBottomSheetOption optionWithIcon:@"moon.zzz.fill"
                                                   iconColor:SPTheme.socialAmberColor
-                                                      title:[NSString stringWithFormat:@"%ld 分钟后暂停", (long)m]
+                                                      title:[NSString stringWithFormat:NSLocalizedString(@"%ld 分钟后暂停", nil), (long)m]
                                                    subtitle:nil
                                                    selected:NO
                                                      action:^{
             [[SPPlayerService shared] setSleepTimerMinutes:m];
-            [SPToast showMessage:[NSString stringWithFormat:@"已开启睡眠定时：%ld 分钟后暂停", (long)m]];
+            [SPToast showMessage:[NSString stringWithFormat:NSLocalizedString(@"已开启睡眠定时：%ld 分钟后暂停", nil), (long)m]];
         }]];
     }
     if ([SPPlayerService shared].isSleepTimerActive) {
         SPBottomSheetOption *stop = [SPBottomSheetOption optionWithIcon:@"xmark.circle.fill"
                                                               iconColor:SPTheme.dangerColor
-                                                                  title:@"关闭当前定时"
+                                                                  title:NSLocalizedString(@"关闭当前定时", nil)
                                                                subtitle:nil
                                                                selected:NO
                                                                  action:^{
             [[SPPlayerService shared] setSleepTimerMinutes:0];
-            [SPToast showMessage:@"已取消睡眠定时"];
+            [SPToast showMessage:NSLocalizedString(@"已取消睡眠定时", nil)];
         }];
         stop.destructive = YES;
         [opts addObject:stop];
     }
-    SPBottomSheetController *sheet = [SPBottomSheetController optionsSheetWithTitle:@"睡眠定时"
+    SPBottomSheetController *sheet = [SPBottomSheetController optionsSheetWithTitle:NSLocalizedString(@"睡眠定时", nil)
                                                                            subtitle:nil
                                                                          headerIcon:@"moon.zzz.fill"
                                                                     headerIconColor:SPTheme.socialAmberColor
@@ -815,12 +815,12 @@
 - (void)authActionTapped {
     [SPHaptics medium];
     if ([SPAuthService shared].isLoggedIn) {
-        SPBottomSheetController *sheet = [SPBottomSheetController confirmSheetWithTitle:@"退出登录"
-                                                                               subtitle:@"退出后将返回登录页"
+        SPBottomSheetController *sheet = [SPBottomSheetController confirmSheetWithTitle:NSLocalizedString(@"退出登录", nil)
+                                                                               subtitle:NSLocalizedString(@"退出后将返回登录页", nil)
                                                                              headerIcon:@"rectangle.portrait.and.arrow.right"
                                                                         headerIconColor:SPTheme.dangerColor
                                                                           highlightCode:nil
-                                                                           primaryTitle:@"退出登录"
+                                                                           primaryTitle:NSLocalizedString(@"退出登录", nil)
                                                                             destructive:YES
                                                                                  action:^{
             [[SPAuthService shared] logout];

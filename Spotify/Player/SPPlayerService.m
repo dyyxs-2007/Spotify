@@ -352,7 +352,7 @@ static NSString * const SPPlayerPreloadEnabledDefaultsKey = @"sp_preload_enabled
             strongSelf.sleepTimerDeadline = nil;
             [strongSelf pause];
             [strongSelf postSleepTimerNotification];
-            [SPToast showMessage:@"睡眠定时已到，已为你暂停播放"];
+            [SPToast showMessage:NSLocalizedString(@"睡眠定时已到，已为你暂停播放", nil)];
         } else {
             [strongSelf postSleepTimerNotification];
         }
@@ -432,7 +432,7 @@ static NSString * const SPPlayerPreloadEnabledDefaultsKey = @"sp_preload_enabled
                                                     completion:^(AVURLAsset *asset, BOOL isCacheHit, NSError *error) {
         if (ticket != weakSelf.loadTicket) return;
         if (!asset || error) {
-            [weakSelf handlePlaybackFailureWithMessage:error.localizedDescription ?: @"暂无播放地址"];
+            [weakSelf handlePlaybackFailureWithMessage:error.localizedDescription ?: NSLocalizedString(@"暂无播放地址", nil)];
             return;
         }
         weakSelf.currentTrackLoadedInEngine = YES;
@@ -488,7 +488,7 @@ static NSString * const SPPlayerPreloadEnabledDefaultsKey = @"sp_preload_enabled
     self.consecutiveFailures += 1;
     if (self.consecutiveFailures < self.queue.playOrderTracks.count && [self.queue advanceToNextByAutoPlay:NO]) {
         if (shouldToast) {
-            [SPToast showMessage:[NSString stringWithFormat:@"%@，已自动跳过", message]];
+            [SPToast showMessage:[NSString stringWithFormat:NSLocalizedString(@"%@，已自动跳过", nil), message]];
         }
         self.pendingSeekTime = -1;
         [self startCurrentTrackWithAutoPlay:YES];
@@ -584,7 +584,7 @@ didUpdateCurrentTime:(NSTimeInterval)currentTime
 - (void)audioEngine:(id<SPAudioEngine>)engine didFailWithError:(NSError *)error {
     if (!self.currentTrackLoadedInEngine) return;
     [[SPAudioCacheManager shared] invalidateCacheForTrack:self.currentTrack];
-    [self handlePlaybackFailureWithMessage:error.localizedDescription ?: @"音频播放失败"];
+    [self handlePlaybackFailureWithMessage:error.localizedDescription ?: NSLocalizedString(@"音频播放失败", nil)];
 }
 
 @end

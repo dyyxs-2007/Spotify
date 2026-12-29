@@ -121,7 +121,7 @@ static NSString * const SPGuestModeEnteredDefaultsKey = @"sp_guest_mode_entered_
 
     if (roomCode.length == 0 && username.length == 0) return;
     if (![SPSocialManager shared].isCloudSessionActive) {
-        [SPToast showMessage:@"请先登录云端社交账号以打开邀请链接"];
+        [SPToast showMessage:NSLocalizedString(@"请先登录云端社交账号以打开邀请链接", nil)];
         return;
     }
 
@@ -147,7 +147,7 @@ static NSString * const SPGuestModeEnteredDefaultsKey = @"sp_guest_mode_entered_
     if (roomCode.length > 0) {
         [[SPSocialManager shared] joinRoomWithId:nil inviteCode:roomCode.uppercaseString completion:^(SPSocialRoom *room, NSError *error) {
             if (error || !room) {
-                [SPToast showMessage:error.localizedDescription ?: @"加入邀请房间失败"];
+                [SPToast showMessage:error.localizedDescription ?: NSLocalizedString(@"加入邀请房间失败", nil)];
                 return;
             }
             performPush([SPListenRoomViewController new]);
@@ -160,7 +160,7 @@ static NSString * const SPGuestModeEnteredDefaultsKey = @"sp_guest_mode_entered_
             }
             if (!match) match = users.firstObject;
             if (!match) {
-                [SPToast showMessage:@"未找到该好友主页"];
+                [SPToast showMessage:NSLocalizedString(@"未找到该好友主页", nil)];
                 return;
             }
             SPUserProfileViewController *vc = [[SPUserProfileViewController alloc] initWithUser:match];

@@ -137,7 +137,7 @@
     [_topChromeBar addSubview:badgePill];
 
     UILabel *badgeLabel = [UILabel new];
-    badgeLabel.text = @"高清封面预览";
+    badgeLabel.text = NSLocalizedString(@"高清封面预览", nil);
     badgeLabel.font = [SPTheme fontOfSize:12 weight:UIFontWeightSemibold];
     badgeLabel.textColor = [UIColor colorWithWhite:1.0 alpha:0.88];
     [badgePill addSubview:badgeLabel];
@@ -164,7 +164,7 @@
     [self.view addSubview:_bottomBar];
 
     _titleLabel = [UILabel new];
-    _titleLabel.text = self.track.name ?: @"未知曲目";
+    _titleLabel.text = self.track.name ?: NSLocalizedString(@"未知曲目", nil);
     _titleLabel.font = [SPTheme fontOfSize:18 weight:UIFontWeightBold];
     _titleLabel.textColor = UIColor.whiteColor;
     _titleLabel.textAlignment = NSTextAlignmentCenter;
@@ -187,11 +187,11 @@
     [self updateResolutionBadgeWithImage:self.placeholderImage];
     [_bottomBar addSubview:_resolutionBadgeLabel];
 
-    _saveButton = [self pillActionButtonWithTitle:@"保存封面"
+    _saveButton = [self pillActionButtonWithTitle:NSLocalizedString(@"保存封面", nil)
                                             symbol:@"square.and.arrow.down"
                                         isPrimary:YES
                                             action:@selector(saveTapped)];
-    _shareButton = [self pillActionButtonWithTitle:@"分享"
+    _shareButton = [self pillActionButtonWithTitle:NSLocalizedString(@"分享", nil)
                                              symbol:@"square.and.arrow.up"
                                          isPrimary:NO
                                              action:@selector(shareTapped)];
@@ -396,12 +396,12 @@
 
 - (void)updateResolutionBadgeWithImage:(nullable UIImage *)image {
     if (!image) {
-        self.resolutionBadgeLabel.text = @"双指缩放 · 长按或点击下方保存原图";
+        self.resolutionBadgeLabel.text = NSLocalizedString(@"双指缩放 · 长按或点击下方保存原图", nil);
         return;
     }
     NSInteger pxW = (NSInteger)llround(image.size.width * image.scale);
     NSInteger pxH = (NSInteger)llround(image.size.height * image.scale);
-    self.resolutionBadgeLabel.text = [NSString stringWithFormat:@"HD · %ld × %ld · 双击放大 / 下滑关闭", (long)pxW, (long)pxH];
+    self.resolutionBadgeLabel.text = [NSString stringWithFormat:NSLocalizedString(@"HD · %ld × %ld · 双击放大 / 下滑关闭", nil), (long)pxW, (long)pxH];
 }
 
 #pragma mark - Gestures & UIScrollViewDelegate
@@ -531,18 +531,18 @@
     __weak typeof(self) weakSelf = self;
     SPBottomSheetOption *saveOpt = [SPBottomSheetOption optionWithIcon:@"square.and.arrow.down"
                                                              iconColor:SPTheme.accentColor
-                                                                 title:@"保存高清封面到相册"
+                                                                 title:NSLocalizedString(@"保存高清封面到相册", nil)
                                                               subtitle:nil
                                                               selected:NO
                                                                 action:^{ [weakSelf saveTapped]; }];
     SPBottomSheetOption *shareOpt = [SPBottomSheetOption optionWithIcon:@"square.and.arrow.up"
                                                               iconColor:SPTheme.socialBlueColor
-                                                                  title:@"分享歌曲封面"
+                                                                  title:NSLocalizedString(@"分享歌曲封面", nil)
                                                                subtitle:nil
                                                                selected:NO
                                                                  action:^{ [weakSelf shareTapped]; }];
-    SPBottomSheetController *sheet = [SPBottomSheetController optionsSheetWithTitle:self.track.name ?: @"高清封面"
-                                                                           subtitle:@"专辑高清封面选项"
+    SPBottomSheetController *sheet = [SPBottomSheetController optionsSheetWithTitle:self.track.name ?: NSLocalizedString(@"高清封面", nil)
+                                                                           subtitle:NSLocalizedString(@"专辑高清封面选项", nil)
                                                                          headerIcon:@"photo"
                                                                     headerIconColor:SPTheme.textPrimaryColor
                                                                             options:@[saveOpt, shareOpt]];
@@ -554,7 +554,7 @@
     [SPHaptics medium];
     UIImage *imageToSave = self.coverImageView.image ?: self.placeholderImage;
     if (!imageToSave) {
-        [SPToast showMessage:@"封面仍在加载中，请稍候"];
+        [SPToast showMessage:NSLocalizedString(@"封面仍在加载中，请稍候", nil)];
         return;
     }
 
@@ -565,9 +565,9 @@
         } completionHandler:^(BOOL success, NSError *error) {
             dispatch_async(dispatch_get_main_queue(), ^{
                 if (success) {
-                    [SPToast showMessage:@"高清封面已保存到系统相册"];
+                    [SPToast showMessage:NSLocalizedString(@"高清封面已保存到系统相册", nil)];
                 } else {
-                    [SPToast showMessage:@"保存失败，请检查相册写入权限"];
+                    [SPToast showMessage:NSLocalizedString(@"保存失败，请检查相册写入权限", nil)];
                 }
                 (void)weakSelf;
             });
@@ -583,19 +583,19 @@
                 if (newStatus == PHAuthorizationStatusAuthorized || newStatus == PHAuthorizationStatusLimited) {
                     performSave();
                 } else {
-                    [SPToast showMessage:@"未获得相册写入权限，请在系统设置中开启"];
+                    [SPToast showMessage:NSLocalizedString(@"未获得相册写入权限，请在系统设置中开启", nil)];
                 }
             });
         }];
     } else {
-        [SPToast showMessage:@"未获得相册写入权限，请在系统设置中开启"];
+        [SPToast showMessage:NSLocalizedString(@"未获得相册写入权限，请在系统设置中开启", nil)];
     }
 }
 
 - (void)shareTapped {
     [SPHaptics light];
     NSMutableArray *items = [NSMutableArray array];
-    NSString *text = [NSString stringWithFormat:@"正在听：%@ - %@", self.track.name ?: @"", [self.track artistNames]];
+    NSString *text = [NSString stringWithFormat:NSLocalizedString(@"正在听：%@ - %@", nil), self.track.name ?: @"", [self.track artistNames]];
     [items addObject:text];
     if (self.coverImageView.image) [items addObject:self.coverImageView.image];
 

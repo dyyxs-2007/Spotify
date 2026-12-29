@@ -158,9 +158,9 @@ static NSString * const SPDefaultUserPlaylistId = @"user_pl_default";
     // 每个新账号首次初始化时拥有独立、干净的初始自建歌单与空的点赞列表
     SPPlaylist *starter = [SPPlaylist new];
     starter.identifier = [NSString stringWithFormat:@"%@_%@", SPDefaultUserPlaylistId, self.activeScopeKey.length ? self.activeScopeKey : @"guest"];
-    starter.name = @"我的收藏歌单";
-    starter.desc = @"点击任意歌曲右侧「···」即可收藏到这里";
-    starter.creatorName = [SPAuthService shared].currentUser.nickname ?: @"你";
+    starter.name = NSLocalizedString(@"我的收藏歌单", nil);
+    starter.desc = NSLocalizedString(@"点击任意歌曲右侧「···」即可收藏到这里", nil);
+    starter.creatorName = [SPAuthService shared].currentUser.nickname ?: NSLocalizedString(@"你", nil);
     starter.colorHex = @"#1E3A5F";
     starter.tracks = @[];
     [self.playlistsStorage addObject:starter];
@@ -365,9 +365,9 @@ static NSString * const SPDefaultUserPlaylistId = @"user_pl_default";
         [self ensureScopeMatchesCurrentUserLocked];
         SPPlaylist *pl = [SPPlaylist new];
         pl.identifier = SPLikedSongsPlaylistId;
-        pl.name = @"已点赞的歌曲";
-        pl.desc = @"你点赞收藏的每一首心动曲目";
-        pl.creatorName = [SPAuthService shared].currentUser.nickname ?: @"你";
+        pl.name = NSLocalizedString(@"已点赞的歌曲", nil);
+        pl.desc = NSLocalizedString(@"你点赞收藏的每一首心动曲目", nil);
+        pl.creatorName = [SPAuthService shared].currentUser.nickname ?: NSLocalizedString(@"你", nil);
         pl.colorHex = @"#1B5E43";
         pl.tracks = [self.likedStorage copy];
         return pl;
@@ -421,14 +421,14 @@ static NSString * const SPDefaultUserPlaylistId = @"user_pl_default";
 
 - (SPPlaylist *)createPlaylistWithName:(NSString *)name desc:(nullable NSString *)desc {
     NSString *trimmed = [name stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
-    if (trimmed.length == 0) trimmed = @"新建歌单";
+    if (trimmed.length == 0) trimmed = NSLocalizedString(@"新建歌单", nil);
 
     SPPlaylist *pl = [SPPlaylist new];
     long long ts = (long long)(NSDate.date.timeIntervalSince1970 * 1000.0);
     pl.identifier = [NSString stringWithFormat:@"user_pl_%lld_%u", ts, arc4random_uniform(1000)];
     pl.name = trimmed;
-    pl.desc = desc.length > 0 ? desc : @"由你创建的个人歌单";
-    pl.creatorName = [SPAuthService shared].currentUser.nickname ?: @"你";
+    pl.desc = desc.length > 0 ? desc : NSLocalizedString(@"由你创建的个人歌单", nil);
+    pl.creatorName = [SPAuthService shared].currentUser.nickname ?: NSLocalizedString(@"你", nil);
     pl.tracks = @[];
 
     @synchronized (self) {
@@ -445,7 +445,7 @@ static NSString * const SPDefaultUserPlaylistId = @"user_pl_default";
                                   desc:(nullable NSString *)desc
                                 tracks:(NSArray<SPTrack *> *)tracks {
     NSString *trimmed = [name stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
-    if (trimmed.length == 0) trimmed = @"一起听歌单";
+    if (trimmed.length == 0) trimmed = NSLocalizedString(@"一起听歌单", nil);
 
     NSMutableArray<SPTrack *> *unique = [NSMutableArray array];
     NSMutableSet<NSString *> *seen = [NSMutableSet set];
@@ -459,8 +459,8 @@ static NSString * const SPDefaultUserPlaylistId = @"user_pl_default";
     long long ts = (long long)(NSDate.date.timeIntervalSince1970 * 1000.0);
     pl.identifier = [NSString stringWithFormat:@"user_pl_%lld_%u", ts, arc4random_uniform(1000)];
     pl.name = trimmed;
-    pl.desc = desc.length > 0 ? desc : @"由一起听房间保存的歌单";
-    pl.creatorName = [SPAuthService shared].currentUser.nickname ?: @"你";
+    pl.desc = desc.length > 0 ? desc : NSLocalizedString(@"由一起听房间保存的歌单", nil);
+    pl.creatorName = [SPAuthService shared].currentUser.nickname ?: NSLocalizedString(@"你", nil);
     pl.tracks = unique;
     for (SPTrack *t in unique) {
         if (t.coverURL.length > 0) {

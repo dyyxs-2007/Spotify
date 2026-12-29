@@ -62,7 +62,7 @@
 
     _emojis = @[@"🎧", @"💻", @"☕", @"🌙", @"✨", @"☁️"];
     _clearKeys = @[@"never", @"30m", @"1h", @"4h", @"today", @"week"];
-    _clearTitles = @[@"不自动清除", @"30 分钟后清除", @"1 小时后清除", @"4 小时后清除", @"今日结束清除", @"本周后清除"];
+    _clearTitles = @[NSLocalizedString(@"不自动清除", nil), NSLocalizedString(@"30 分钟后清除", nil), NSLocalizedString(@"1 小时后清除", nil), NSLocalizedString(@"4 小时后清除", nil), NSLocalizedString(@"今日结束清除", nil), NSLocalizedString(@"本周后清除", nil)];
     _selectedEmoji = self.initialStatus.emoji.length > 0 ? self.initialStatus.emoji : @"🎧";
     _isBusySelected = self.initialStatus.isBusy;
     _clearIndex = 0;
@@ -95,18 +95,18 @@
     // 1. 极简顶部导航行（取消 / 个人状态 / 保存），告别底部臃肿双按钮
     UIView *headerRow = [UIView new];
     SPScaleButton *cancelBtn = [SPScaleButton buttonWithType:UIButtonTypeSystem];
-    [cancelBtn setTitle:@"取消" forState:UIControlStateNormal];
+    [cancelBtn setTitle:NSLocalizedString(@"取消", nil) forState:UIControlStateNormal];
     [cancelBtn setTitleColor:SPTheme.textSecondaryColor forState:UIControlStateNormal];
     cancelBtn.titleLabel.font = [SPTheme fontOfSize:15 weight:UIFontWeightMedium];
     [cancelBtn addTarget:self action:@selector(dismissSheet) forControlEvents:UIControlEventTouchUpInside];
 
     UILabel *titleLabel = [UILabel new];
-    titleLabel.text = @"个人状态";
+    titleLabel.text = NSLocalizedString(@"个人状态", nil);
     titleLabel.font = [SPTheme fontOfSize:16 weight:UIFontWeightBold];
     titleLabel.textColor = SPTheme.textPrimaryColor;
 
     SPScaleButton *saveBtn = [SPScaleButton buttonWithType:UIButtonTypeSystem];
-    [saveBtn setTitle:@"保存" forState:UIControlStateNormal];
+    [saveBtn setTitle:NSLocalizedString(@"保存", nil) forState:UIControlStateNormal];
     [saveBtn setTitleColor:SPTheme.socialBlueColor forState:UIControlStateNormal];
     saveBtn.titleLabel.font = [SPTheme fontOfSize:15 weight:UIFontWeightBold];
     [saveBtn addTarget:self action:@selector(saveTapped) forControlEvents:UIControlEventTouchUpInside];
@@ -142,7 +142,7 @@
 
     _statusField = [UITextField new];
     _statusField.text = self.initialStatus.text;
-    _statusField.placeholder = @"写一句此刻的状态...";
+    _statusField.placeholder = NSLocalizedString(@"写一句此刻的状态...", nil);
     _statusField.font = [SPTheme fontOfSize:15 weight:UIFontWeightMedium];
     _statusField.textColor = SPTheme.textPrimaryColor;
     _statusField.tintColor = SPTheme.socialBlueColor;
@@ -227,7 +227,7 @@
     BOOL hadStatus = (self.initialStatus && (self.initialStatus.emoji.length > 0 || self.initialStatus.text.length > 0 || self.initialStatus.isBusy));
     if (hadStatus) {
         SPScaleButton *clearLink = [SPScaleButton buttonWithType:UIButtonTypeSystem];
-        [clearLink setTitle:@"清除当前状态" forState:UIControlStateNormal];
+        [clearLink setTitle:NSLocalizedString(@"清除当前状态", nil) forState:UIControlStateNormal];
         [clearLink setTitleColor:SPTheme.dangerColor forState:UIControlStateNormal];
         clearLink.titleLabel.font = [SPTheme fontOfSize:13 weight:UIFontWeightMedium];
         [clearLink addTarget:self action:@selector(clearTapped) forControlEvents:UIControlEventTouchUpInside];
@@ -297,11 +297,11 @@
     }
 
     if (self.isBusySelected) {
-        [self.busyChip setTitle:@"● 忙碌中" forState:UIControlStateNormal];
+        [self.busyChip setTitle:NSLocalizedString(@"● 忙碌中", nil) forState:UIControlStateNormal];
         [self.busyChip setTitleColor:SPTheme.socialAmberColor forState:UIControlStateNormal];
         self.busyChip.backgroundColor = [SPTheme.socialAmberColor colorWithAlphaComponent:0.16];
     } else {
-        [self.busyChip setTitle:@"○ 忙碌" forState:UIControlStateNormal];
+        [self.busyChip setTitle:NSLocalizedString(@"○ 忙碌", nil) forState:UIControlStateNormal];
         [self.busyChip setTitleColor:SPTheme.textSecondaryColor forState:UIControlStateNormal];
         self.busyChip.backgroundColor = SPTheme.highlightColor;
     }
@@ -357,11 +357,11 @@
                                        clearAfter:clearAfter
                                        completion:^(SPSocialStatus *status, NSError *error) {
         if (error) {
-            [SPToast showMessage:error.localizedDescription ?: @"保存状态失败"];
+            [SPToast showMessage:error.localizedDescription ?: NSLocalizedString(@"保存状态失败", nil)];
             return;
         }
         [[SPSocialManager shared] refreshProfileAndCounts:nil];
-        [SPToast showMessage:@"个人状态已更新"];
+        [SPToast showMessage:NSLocalizedString(@"个人状态已更新", nil)];
         void (^cb)(SPSocialStatus *) = weakSelf.onStatusSaved;
         [weakSelf dismissWithCompletion:^{
             if (cb) cb(status);
@@ -374,11 +374,11 @@
     __weak typeof(self) weakSelf = self;
     [[SPSocialAPIClient shared] clearStatusWithCompletion:^(BOOL success, NSError *error) {
         if (error) {
-            [SPToast showMessage:error.localizedDescription ?: @"清除状态失败"];
+            [SPToast showMessage:error.localizedDescription ?: NSLocalizedString(@"清除状态失败", nil)];
             return;
         }
         [[SPSocialManager shared] refreshProfileAndCounts:nil];
-        [SPToast showMessage:@"已清除个人状态"];
+        [SPToast showMessage:NSLocalizedString(@"已清除个人状态", nil)];
         void (^cb)(SPSocialStatus *) = weakSelf.onStatusSaved;
         [weakSelf dismissWithCompletion:^{
             if (cb) cb(nil);

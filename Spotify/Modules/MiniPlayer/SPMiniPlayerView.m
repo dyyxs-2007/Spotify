@@ -324,13 +324,13 @@
     // 一起听房间快捷入口热区（≥ 52x56pt 覆盖左侧封面+耳机徽标，点击直达房间；点其他区域始终打开播放页）
     _roomHotspotButton = [SPScaleButton buttonWithType:UIButtonTypeCustom];
     _roomHotspotButton.backgroundColor = UIColor.clearColor;
-    _roomHotspotButton.accessibilityLabel = @"进入一起听房间";
+    _roomHotspotButton.accessibilityLabel = NSLocalizedString(@"进入一起听房间", nil);
     _roomHotspotButton.hidden = YES;
     [_roomHotspotButton addTarget:self action:@selector(roomHotspotTapped) forControlEvents:UIControlEventTouchUpInside];
     [_backgroundView addSubview:_roomHotspotButton];
 
     _likeButton = [self iconButton:@"heart" size:18 action:@selector(likeTapped)];
-    _likeButton.accessibilityLabel = @"喜欢";
+    _likeButton.accessibilityLabel = NSLocalizedString(@"喜欢", nil);
     _playButton = [self iconButton:@"play.fill" size:22 action:@selector(playTapped)];
     _loadingIndicator = [[UIActivityIndicatorView alloc] initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleMedium];
     _loadingIndicator.color = UIColor.whiteColor;
@@ -456,8 +456,8 @@
     if (!track) {
         [UIView performWithoutAnimation:^{
             if (slotType == 1) {
-                slot.titleLabel.text = @"未在播放";
-                slot.artistLabel.text = @"选一首歌开始播放";
+                slot.titleLabel.text = NSLocalizedString(@"未在播放", nil);
+                slot.artistLabel.text = NSLocalizedString(@"选一首歌开始播放", nil);
                 [slot.coverView sd_cancelCurrentImageLoad];
                 slot.coverView.image = [SPMiniPlayerView emptyPlaceholderCoverImage];
                 self.centerDominantColor = nil;
@@ -627,13 +627,13 @@
     if (inRoom) {
         NSUInteger count = MAX((NSUInteger)1, room.members.count);
         if (!track) {
-            self.centerSlot.titleLabel.text = room.name ?: @"一起听房间";
+            self.centerSlot.titleLabel.text = room.name ?: NSLocalizedString(@"一起听房间", nil);
         }
         if (detached) {
-            self.centerSlot.artistLabel.text = [NSString stringWithFormat:@"已暂离同步 · %@ · 点封面返回", room.name ?: @"一起听"];
+            self.centerSlot.artistLabel.text = [NSString stringWithFormat:NSLocalizedString(@"已暂离同步 · %@ · 点封面返回", nil), room.name ?: NSLocalizedString(@"一起听", nil)];
             self.centerSlot.artistLabel.textColor = [SPTheme.socialAmberColor resolvedColorWithTraitCollection:tc];
         } else {
-            self.centerSlot.artistLabel.text = [NSString stringWithFormat:@"一起听 · %@ · %lu 人", room.name ?: @"房间", (unsigned long)count];
+            self.centerSlot.artistLabel.text = [NSString stringWithFormat:NSLocalizedString(@"一起听 · %@ · %lu 人", nil), room.name ?: NSLocalizedString(@"房间", nil), (unsigned long)count];
             self.centerSlot.artistLabel.textColor = [SPTheme.socialBlueColor resolvedColorWithTraitCollection:tc];
         }
         self.centerSlot.artistLabel.font = [SPTheme fontOfSize:12 weight:UIFontWeightMedium];
@@ -643,8 +643,8 @@
         if (track) {
             self.centerSlot.artistLabel.text = track.artistNames;
         } else {
-            self.centerSlot.titleLabel.text = @"未在播放";
-            self.centerSlot.artistLabel.text = @"选一首歌开始播放";
+            self.centerSlot.titleLabel.text = NSLocalizedString(@"未在播放", nil);
+            self.centerSlot.artistLabel.text = NSLocalizedString(@"选一首歌开始播放", nil);
         }
     }
 }
@@ -871,7 +871,7 @@
     self.likeButton.tintColor = liked
         ? SPTheme.accentColor
         : (isLight ? [SPTheme.onLightSurfaceColor colorWithAlphaComponent:0.72] : [UIColor colorWithWhite:1 alpha:0.84]);
-    self.likeButton.accessibilityLabel = liked ? @"已喜欢" : @"喜欢";
+    self.likeButton.accessibilityLabel = liked ? NSLocalizedString(@"已喜欢", nil) : NSLocalizedString(@"喜欢", nil);
 }
 
 - (void)likeTapped {
@@ -880,7 +880,7 @@
     [SPHaptics light];
     BOOL nowLiked = [[SPLibraryStore shared] toggleLikeTrack:track];
     [self reloadLikeAppearance];
-    [SPToast showMessage:nowLiked ? @"已添加到「已点赞的歌曲」" : @"已取消喜欢"];
+    [SPToast showMessage:nowLiked ? NSLocalizedString(@"已添加到「已点赞的歌曲」", nil) : NSLocalizedString(@"已取消喜欢", nil)];
 }
 
 @end

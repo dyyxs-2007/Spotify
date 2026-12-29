@@ -127,9 +127,9 @@ static UIColor *SPLobbyInversePrimaryColor(void) {
     } else {
         self.coverView.image = [SPTheme symbol:@"headphones" size:24 weight:UIImageSymbolWeightMedium];
         self.coverView.tintColor = SPTheme.socialBlueColor;
-        self.subLabel.text = [NSString stringWithFormat:@"等待点歌 · 邀请码 %@", room.inviteCode];
+        self.subLabel.text = [NSString stringWithFormat:NSLocalizedString(@"等待点歌 · 邀请码 %@", nil), room.inviteCode];
     }
-    self.badgeLabel.text = [NSString stringWithFormat:@" %lu 人 ", (unsigned long)room.members.count];
+    self.badgeLabel.text = [NSString stringWithFormat:NSLocalizedString(@" %lu 人 ", nil), (unsigned long)room.members.count];
 }
 
 @end
@@ -216,7 +216,7 @@ static UIColor *SPLobbyInversePrimaryColor(void) {
     [navBar addSubview:backBtn];
 
     UILabel *titleLabel = [UILabel new];
-    titleLabel.text = @"一起听房间";
+    titleLabel.text = NSLocalizedString(@"一起听房间", nil);
     titleLabel.font = SPTheme.title1Font;
     titleLabel.textColor = SPTheme.textPrimaryColor;
     [navBar addSubview:titleLabel];
@@ -230,7 +230,7 @@ static UIColor *SPLobbyInversePrimaryColor(void) {
     createBtn.layer.shadowOffset = CGSizeMake(0, 6);
     createBtn.layer.shadowRadius = 16.0;
     UIButtonConfiguration *createCfg = [UIButtonConfiguration plainButtonConfiguration];
-    createCfg.title = @"创建一起听房间";
+    createCfg.title = NSLocalizedString(@"创建一起听房间", nil);
     createCfg.image = [SPTheme symbol:@"plus.circle.fill" size:16 weight:UIImageSymbolWeightBold];
     createCfg.imagePadding = 8.0;
     createCfg.baseForegroundColor = SPLobbyInversePrimaryColor();
@@ -257,7 +257,7 @@ static UIColor *SPLobbyInversePrimaryColor(void) {
     [_inviteBar addSubview:keyIcon];
 
     _inviteField = [UITextField new];
-    _inviteField.placeholder = @"输入 6 位好友邀请码加入...";
+    _inviteField.placeholder = NSLocalizedString(@"输入 6 位好友邀请码加入...", nil);
     _inviteField.font = [UIFont monospacedSystemFontOfSize:14 weight:UIFontWeightMedium];
     _inviteField.textColor = SPTheme.textPrimaryColor;
     _inviteField.tintColor = SPTheme.socialBlueColor;
@@ -273,7 +273,7 @@ static UIColor *SPLobbyInversePrimaryColor(void) {
     _joinCodeBtn.backgroundColor = SPTheme.highlightColor;
     _joinCodeBtn.layer.cornerRadius = 15.0;
     _joinCodeBtn.layer.cornerCurve = kCACornerCurveContinuous;
-    [_joinCodeBtn setTitle:@"加入" forState:UIControlStateNormal];
+    [_joinCodeBtn setTitle:NSLocalizedString(@"加入", nil) forState:UIControlStateNormal];
     [_joinCodeBtn setTitleColor:SPTheme.textSecondaryColor forState:UIControlStateNormal];
     _joinCodeBtn.titleLabel.font = [SPTheme fontOfSize:13 weight:UIFontWeightBold];
     [_joinCodeBtn addTarget:self action:@selector(joinByCodeTapped) forControlEvents:UIControlEventTouchUpInside];
@@ -431,7 +431,7 @@ static UIColor *SPLobbyInversePrimaryColor(void) {
     SPSocialRoom *r = [SPSocialManager shared].activeRoom;
     self.activeBanner.hidden = (r == nil);
     if (r) {
-        self.activeBannerLabel.text = [NSString stringWithFormat:@"🎧 正在房间「%@」中（%lu 人）· 点击返回 →",
+        self.activeBannerLabel.text = [NSString stringWithFormat:NSLocalizedString(@"🎧 正在房间「%@」中（%lu 人）· 点击返回 →", nil),
                                        r.name, (unsigned long)r.members.count];
     }
     [self.activeBanner mas_remakeConstraints:^(MASConstraintMaker *make) {
@@ -446,7 +446,7 @@ static UIColor *SPLobbyInversePrimaryColor(void) {
     if (![SPSocialManager shared].isCloudSessionActive) {
         [self.tableView.refreshControl endRefreshing];
         self.emptyLabel.hidden = NO;
-        self.emptyLabel.text = @"请先登录云端社交账号使用一起听房间";
+        self.emptyLabel.text = NSLocalizedString(@"请先登录云端社交账号使用一起听房间", nil);
         return;
     }
     __weak typeof(self) weakSelf = self;
@@ -455,7 +455,7 @@ static UIColor *SPLobbyInversePrimaryColor(void) {
         if (!error && rooms) {
             weakSelf.rooms = rooms;
             weakSelf.emptyLabel.hidden = (rooms.count > 0);
-            weakSelf.emptyLabel.text = @"当前还没有活跃房间\n点击上方「创建一起听房间」，邀请好友同步听歌聊天吧";
+            weakSelf.emptyLabel.text = NSLocalizedString(@"当前还没有活跃房间\n点击上方「创建一起听房间」，邀请好友同步听歌聊天吧", nil);
             [weakSelf.tableView reloadData];
         }
     }];
@@ -494,32 +494,32 @@ static UIColor *SPLobbyInversePrimaryColor(void) {
 - (void)createRoomTapped {
     [SPHaptics light];
     [self.view endEditing:YES];
-    SPBottomSheetField *nameField = [SPBottomSheetField fieldWithLabel:@"房间名称"
-                                                           initialText:@"深夜一起听"
-                                                           placeholder:@"例如：深夜写代码电台"];
+    SPBottomSheetField *nameField = [SPBottomSheetField fieldWithLabel:NSLocalizedString(@"房间名称", nil)
+                                                           initialText:NSLocalizedString(@"深夜一起听", nil)
+                                                           placeholder:NSLocalizedString(@"例如：深夜写代码电台", nil)];
     __weak typeof(self) weakSelf = self;
-    SPBottomSheetController *sheet = [SPBottomSheetController formSheetWithTitle:@"创建一起听房间"
-                                                                        subtitle:@"与好友实时同步播放进度、共享点歌队列与聊天"
+    SPBottomSheetController *sheet = [SPBottomSheetController formSheetWithTitle:NSLocalizedString(@"创建一起听房间", nil)
+                                                                        subtitle:NSLocalizedString(@"与好友实时同步播放进度、共享点歌队列与聊天", nil)
                                                                       headerIcon:@"headphones"
                                                                  headerIconColor:SPTheme.socialBlueColor
                                                                           fields:@[nameField]
-                                                                    primaryTitle:@"立即创建"
+                                                                    primaryTitle:NSLocalizedString(@"立即创建", nil)
                                                                         onSubmit:^(NSArray<NSString *> *values, NSInteger segIdx) {
         NSString *raw = values.firstObject ?: @"";
         NSString *name = [raw stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
-        if (name.length == 0) name = @"深夜一起听";
+        if (name.length == 0) name = NSLocalizedString(@"深夜一起听", nil);
         NSString *mode = (segIdx == 1) ? @"host_only" : @"everyone";
         [[SPSocialManager shared] createAndJoinRoomNamed:name
                                                  privacy:@"friends"
                                              controlMode:mode
                                             initialTrack:[SPPlayerService shared].currentTrack
                                               completion:^(SPSocialRoom *room, NSError *err) {
-            if (err || !room) { [SPToast showMessage:err.localizedDescription ?: @"创建失败"]; return; }
+            if (err || !room) { [SPToast showMessage:err.localizedDescription ?: NSLocalizedString(@"创建失败", nil)]; return; }
             [weakSelf.navigationController pushViewController:[SPListenRoomViewController new] animated:YES];
         }];
     }];
-    sheet.segmentTitle = @"切歌与控播权限";
-    sheet.segmentItems = @[@"所有人均可切歌", @"仅房主控播"];
+    sheet.segmentTitle = NSLocalizedString(@"切歌与控播权限", nil);
+    sheet.segmentItems = @[NSLocalizedString(@"所有人均可切歌", nil), NSLocalizedString(@"仅房主控播", nil)];
     sheet.initialSegmentIndex = 0;
     [sheet presentFrom:self];
 }
@@ -529,13 +529,13 @@ static UIColor *SPLobbyInversePrimaryColor(void) {
     [self.view endEditing:YES];
     NSString *code = [[self.inviteField.text stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet] uppercaseString];
     if (code.length < 4) {
-        [SPToast showMessage:@"请输入好友分享的 6 位房间邀请码"];
+        [SPToast showMessage:NSLocalizedString(@"请输入好友分享的 6 位房间邀请码", nil)];
         [self.inviteField becomeFirstResponder];
         return;
     }
     __weak typeof(self) weakSelf = self;
     [[SPSocialManager shared] joinRoomWithId:nil inviteCode:code completion:^(SPSocialRoom *room, NSError *err) {
-        if (err || !room) { [SPToast showMessage:err.localizedDescription ?: @"邀请码无效或房间已关闭"]; return; }
+        if (err || !room) { [SPToast showMessage:err.localizedDescription ?: NSLocalizedString(@"邀请码无效或房间已关闭", nil)]; return; }
         weakSelf.inviteField.text = @"";
         [weakSelf inviteCodeChanged];
         [weakSelf.navigationController pushViewController:[SPListenRoomViewController new] animated:YES];
@@ -559,7 +559,7 @@ static UIColor *SPLobbyInversePrimaryColor(void) {
     [SPHaptics medium];
     __weak typeof(self) weakSelf = self;
     [[SPSocialManager shared] joinRoomWithId:room.roomId inviteCode:nil completion:^(SPSocialRoom *joined, NSError *err) {
-        if (err || !joined) { [SPToast showMessage:err.localizedDescription ?: @"加入失败"]; return; }
+        if (err || !joined) { [SPToast showMessage:err.localizedDescription ?: NSLocalizedString(@"加入失败", nil)]; return; }
         [weakSelf.navigationController pushViewController:[SPListenRoomViewController new] animated:YES];
     }];
 }
