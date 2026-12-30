@@ -279,7 +279,7 @@ static const NSTimeInterval SPAudioURLCacheTTL = 15 * 60.0;        // 15 分钟 
     if (!track || track.identifier.length == 0) {
         completion(nil, NO, [NSError errorWithDomain:SPMusicErrorDomain
                                                 code:SPMusicErrorNotFound
-                                            userInfo:@{NSLocalizedDescriptionKey: @"无效曲目"}]);
+                                            userInfo:@{NSLocalizedDescriptionKey: SPText(@"无效曲目")}]);
         return;
     }
 

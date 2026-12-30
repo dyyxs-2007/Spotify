@@ -90,7 +90,7 @@
     [navBar addSubview:backBtn];
 
     UILabel *navTitle = [UILabel new];
-    navTitle.text = @"网易云扫码登录";
+    navTitle.text = SPText(@"网易云扫码登录");
     navTitle.font = [SPTheme fontOfSize:16 weight:UIFontWeightBold];
     navTitle.textColor = UIColor.whiteColor;
     [navBar addSubview:navTitle];
@@ -125,7 +125,7 @@
     [_qrCardView addSubview:_expiredOverlay];
 
     UILabel *expiredLabel = [UILabel new];
-    expiredLabel.text = @"二维码已过期\n轻触重新生成";
+    expiredLabel.text = SPText(@"二维码已过期\n轻触重新生成");
     expiredLabel.font = [SPTheme fontOfSize:15 weight:UIFontWeightSemibold];
     expiredLabel.textColor = UIColor.whiteColor;
     expiredLabel.textAlignment = NSTextAlignmentCenter;
@@ -133,14 +133,14 @@
     [_expiredOverlay addSubview:expiredLabel];
 
     _statusTitleLabel = [UILabel new];
-    _statusTitleLabel.text = @"正在生成安全二维码...";
+    _statusTitleLabel.text = SPText(@"正在生成安全二维码...");
     _statusTitleLabel.font = [SPTheme fontOfSize:18 weight:UIFontWeightBold];
     _statusTitleLabel.textColor = UIColor.whiteColor;
     _statusTitleLabel.textAlignment = NSTextAlignmentCenter;
     [self.view addSubview:_statusTitleLabel];
 
     _statusDescLabel = [UILabel new];
-    _statusDescLabel.text = @"打开手机网易云音乐 App，在侧边栏右上角扫一扫授权登录，登录态将自动同步到你的音乐库";
+    _statusDescLabel.text = SPText(@"打开手机网易云音乐 App，在侧边栏右上角扫一扫授权登录，登录态将自动同步到你的音乐库");
     _statusDescLabel.font = [SPTheme fontOfSize:13 weight:UIFontWeightRegular];
     _statusDescLabel.textColor = [UIColor colorWithWhite:1.0 alpha:0.60];
     _statusDescLabel.textAlignment = NSTextAlignmentCenter;
@@ -154,7 +154,7 @@
     _refreshButton.layer.cornerCurve = kCACornerCurveContinuous;
     _refreshButton.layer.borderWidth = 1.0;
     _refreshButton.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.18].CGColor;
-    [_refreshButton setTitle:@"刷新二维码" forState:UIControlStateNormal];
+    [_refreshButton setTitle:SPText(@"刷新二维码") forState:UIControlStateNormal];
     [_refreshButton setTitleColor:UIColor.whiteColor forState:UIControlStateNormal];
     _refreshButton.titleLabel.font = [SPTheme fontOfSize:15 weight:UIFontWeightSemibold];
     [_refreshButton addTarget:self action:@selector(refreshTapped) forControlEvents:UIControlEventTouchUpInside];
@@ -220,20 +220,20 @@
     self.expiredOverlay.hidden = YES;
     self.qrImageView.image = nil;
     [self.loadingSpinner startAnimating];
-    self.statusTitleLabel.text = @"正在生成安全二维码...";
+    self.statusTitleLabel.text = SPText(@"正在生成安全二维码...");
     self.statusTitleLabel.textColor = UIColor.whiteColor;
 
     __weak typeof(self) weakSelf = self;
     [self.provider createQRCodeWithCompletion:^(NSString *unikey, NSString *qrURL, NSError *error) {
         [weakSelf.loadingSpinner stopAnimating];
         if (error || unikey.length == 0 || qrURL.length == 0) {
-            weakSelf.statusTitleLabel.text = @"二维码获取失败";
-            [SPToast showMessage:error.localizedDescription ?: @"无法连接到网易云登录服务"];
+            weakSelf.statusTitleLabel.text = SPText(@"二维码获取失败");
+            [SPToast showMessage:error.localizedDescription ?: SPText(@"无法连接到网易云登录服务")];
             return;
         }
         weakSelf.unikey = unikey;
         weakSelf.qrImageView.image = [weakSelf qrImageFromString:qrURL size:384];
-        weakSelf.statusTitleLabel.text = @"请打开网易云音乐 App 扫一扫";
+        weakSelf.statusTitleLabel.text = SPText(@"请打开网易云音乐 App 扫一扫");
         [weakSelf startPolling];
     }];
 }
@@ -288,10 +288,10 @@
         if (statusCode == 800) {
             [strongSelf stopPolling];
             strongSelf.expiredOverlay.hidden = NO;
-            strongSelf.statusTitleLabel.text = @"二维码已过期";
+            strongSelf.statusTitleLabel.text = SPText(@"二维码已过期");
             strongSelf.statusTitleLabel.textColor = SPTheme.socialAmberColor;
         } else if (statusCode == 802) {
-            strongSelf.statusTitleLabel.text = @"已扫码，请在手机上确认登录";
+            strongSelf.statusTitleLabel.text = SPText(@"已扫码，请在手机上确认登录");
             strongSelf.statusTitleLabel.textColor = SPTheme.brandGreenColor;
         } else if (statusCode == 803 && cookie.length > 0) {
             [strongSelf stopPolling];
@@ -302,7 +302,7 @@
 
 - (void)completeQRLoginWithCookie:(NSString *)cookie {
     self.fetchingProfile = YES;
-    self.statusTitleLabel.text = @"授权成功，正在同步账号...";
+    self.statusTitleLabel.text = SPText(@"授权成功，正在同步账号...");
     self.statusTitleLabel.textColor = SPTheme.brandGreenColor;
     [SPHaptics medium];
 
@@ -312,14 +312,14 @@
         if (!strongSelf) return;
         strongSelf.fetchingProfile = NO;
         if (error || !user) {
-            [SPToast showMessage:error.localizedDescription ?: @"同步账号资料失败"];
-            strongSelf.statusTitleLabel.text = @"同步账号失败，请轻触重试";
+            [SPToast showMessage:error.localizedDescription ?: SPText(@"同步账号资料失败")];
+            strongSelf.statusTitleLabel.text = SPText(@"同步账号失败，请轻触重试");
             strongSelf.statusTitleLabel.textColor = SPTheme.socialAmberColor;
             strongSelf.expiredOverlay.hidden = NO;
             return;
         }
         [[SPAuthService shared] adoptAuthenticatedUser:user];
-        [SPToast showMessage:[NSString stringWithFormat:@"欢迎回来，%@", user.nickname]];
+        [SPToast showMessage:[NSString stringWithFormat:SPText(@"欢迎回来，%@"), user.nickname]];
 
         if (strongSelf.context == SPAuthPresentationContextGate) {
             [[SceneDelegate shared] transitionToMainAppAnimated:YES];

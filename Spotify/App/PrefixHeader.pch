@@ -15,6 +15,7 @@
     #import <SDWebImage/SDWebImage.h>
 
     #import "SPTheme.h"
+    #import "SPLanguage.h"
     #import "UIColor+SPHex.h"
     #import "UIImageView+SPCover.h"
 #endif

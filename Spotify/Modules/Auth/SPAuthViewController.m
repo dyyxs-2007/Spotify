@@ -140,23 +140,23 @@
 
     // 1. 账号组
     BOOL isCloudAuth = [[SPAuthService shared].provider isKindOfClass:SPCloudAuthProvider.class];
-    _accountField = [self makeTextFieldWithPlaceholder:(isCloudAuth ? @"如 alice_music 或 name@domain.com" : @"如 name@domain.com 或 13800138000")
+    _accountField = [self makeTextFieldWithPlaceholder:(isCloudAuth ? SPText(@"如 alice_music 或 name@domain.com") : SPText(@"如 name@domain.com 或 13800138000"))
                                           keyboardType:UIKeyboardTypeEmailAddress
                                                 secure:NO];
     _accountField.returnKeyType = UIReturnKeyNext;
     _accountBox = [self wrapField:_accountField trailingView:nil];
-    UIView *accountGroup = [self fieldGroupWithTitle:(isCloudAuth ? @"用户名或邮箱" : @"邮箱或手机号")
+    UIView *accountGroup = [self fieldGroupWithTitle:(isCloudAuth ? SPText(@"用户名或邮箱") : SPText(@"邮箱或手机号"))
                                              caption:(self.mode == SPAuthModeRegister
-                                                      ? (isCloudAuth ? @"全局唯一用户名（@handle），好友可通过它搜索并关注你" : @"我们将通过短信/邮件验证码校验账号安全性")
+                                                      ? (isCloudAuth ? SPText(@"全局唯一用户名（@handle），好友可通过它搜索并关注你") : SPText(@"我们将通过短信/邮件验证码校验账号安全性"))
                                                       : nil)
                                                  box:_accountBox];
 
     // 2. 验证码组
-    _codeField = [self makeTextFieldWithPlaceholder:@"输入 6 位数字验证码"
+    _codeField = [self makeTextFieldWithPlaceholder:SPText(@"输入 6 位数字验证码")
                                        keyboardType:UIKeyboardTypeNumberPad
                                              secure:NO];
     _sendCodeButton = [SPScaleButton buttonWithType:UIButtonTypeSystem];
-    [_sendCodeButton setTitle:@"获取验证码" forState:UIControlStateNormal];
+    [_sendCodeButton setTitle:SPText(@"获取验证码") forState:UIControlStateNormal];
     _sendCodeButton.titleLabel.font = [SPTheme monospacedDigitFontOfSize:13 weight:UIFontWeightSemibold];
     _sendCodeButton.tintColor = SPTheme.brandGreenColor;
     _sendCodeButton.contentHorizontalAlignment = UIControlContentHorizontalAlignmentRight;
@@ -168,7 +168,7 @@
         make.height.mas_equalTo(36);
     }];
     _codeBox = [self wrapField:_codeField trailingView:_sendCodeButton];
-    _codeGroup = [self fieldGroupWithTitle:@"验证码" caption:nil box:_codeBox];
+    _codeGroup = [self fieldGroupWithTitle:SPText(@"验证码") caption:nil box:_codeBox];
 
     _codeHintButton = [SPScaleButton buttonWithType:UIButtonTypeSystem];
     _codeHintButton.contentHorizontalAlignment = UIControlContentHorizontalAlignmentLeft;
@@ -186,7 +186,7 @@
     }];
 
     // 3. 密码组 + 强度条
-    _passwordField = [self makeTextFieldWithPlaceholder:@"至少 8 位，包含字母与数字"
+    _passwordField = [self makeTextFieldWithPlaceholder:SPText(@"至少 8 位，包含字母与数字")
                                             keyboardType:UIKeyboardTypeDefault
                                                   secure:YES];
     _passwordField.returnKeyType = (self.mode == SPAuthModeRegister) ? UIReturnKeyNext : UIReturnKeyDone;
@@ -219,7 +219,7 @@
     _strengthLabel = [UILabel new];
     _strengthLabel.font = [SPTheme fontOfSize:12 weight:UIFontWeightMedium];
     _strengthLabel.textColor = [UIColor colorWithWhite:1.0 alpha:0.55];
-    _strengthLabel.text = @"密码至少 8 位且包含字母与数字";
+    _strengthLabel.text = SPText(@"密码至少 8 位且包含字母与数字");
     [_strengthContainer addSubview:_strengthLabel];
 
     [barStack mas_makeConstraints:^(MASConstraintMaker *make) {
@@ -231,12 +231,12 @@
         make.left.right.bottom.equalTo(self.strengthContainer);
     }];
 
-    _passwordGroup = [self fieldGroupWithTitle:@"密码" caption:nil box:_passwordBox];
+    _passwordGroup = [self fieldGroupWithTitle:SPText(@"密码") caption:nil box:_passwordBox];
 
     // 忘记密码入口（仅云端账号登录模式展示）
     _forgotRow = [UIView new];
     SPScaleButton *forgotBtn = [SPScaleButton buttonWithType:UIButtonTypeSystem];
-    [forgotBtn setTitle:@"忘记密码？" forState:UIControlStateNormal];
+    [forgotBtn setTitle:SPText(@"忘记密码？") forState:UIControlStateNormal];
     [forgotBtn setTitleColor:SPTheme.socialBlueColor forState:UIControlStateNormal];
     forgotBtn.titleLabel.font = [SPTheme fontOfSize:13 weight:UIFontWeightSemibold];
     [forgotBtn addTarget:self action:@selector(forgotPasswordTapped) forControlEvents:UIControlEventTouchUpInside];
@@ -247,17 +247,17 @@
     }];
 
     // 4. 昵称组
-    _nicknameField = [self makeTextFieldWithPlaceholder:@"将展示在你的个人主页"
+    _nicknameField = [self makeTextFieldWithPlaceholder:SPText(@"将展示在你的个人主页")
                                             keyboardType:UIKeyboardTypeDefault
                                                   secure:NO];
     _nicknameField.returnKeyType = UIReturnKeyDone;
     UIView *nicknameBox = [self wrapField:_nicknameField trailingView:nil];
-    _nicknameGroup = [self fieldGroupWithTitle:@"如何称呼你？（选填）" caption:nil box:nicknameBox];
+    _nicknameGroup = [self fieldGroupWithTitle:SPText(@"如何称呼你？（选填）") caption:nil box:nicknameBox];
 
     // 5. 密保问题组（仅云端注册模式可选展开，彻底替代难记的随机防忘码）
     _securityGroup = [UIView new];
     UILabel *secTitle = [UILabel new];
-    secTitle.text = @"密保问题（找回密码用，选填）";
+    secTitle.text = SPText(@"密保问题（找回密码用，选填）");
     secTitle.font = [SPTheme fontOfSize:18 weight:UIFontWeightBold];
     secTitle.textColor = UIColor.whiteColor;
     [_securityGroup addSubview:secTitle];
@@ -272,7 +272,7 @@
     [_securityGroup addSubview:_securityQuestionBtn];
 
     _securityQuestionLabel = [UILabel new];
-    _securityQuestionLabel.text = @"轻触选择一个密保问题（忘记密码时秒级找回）";
+    _securityQuestionLabel.text = SPText(@"轻触选择一个密保问题（忘记密码时秒级找回）");
     _securityQuestionLabel.font = [SPTheme fontOfSize:15 weight:UIFontWeightRegular];
     _securityQuestionLabel.textColor = [UIColor colorWithWhite:1.0 alpha:0.45];
     _securityQuestionLabel.userInteractionEnabled = NO;
@@ -283,7 +283,7 @@
     secChev.userInteractionEnabled = NO;
     [_securityQuestionBtn addSubview:secChev];
 
-    _securityAnswerField = [self makeTextFieldWithPlaceholder:@"输入你的密保答案（不区分大小写）"
+    _securityAnswerField = [self makeTextFieldWithPlaceholder:SPText(@"输入你的密保答案（不区分大小写）")
                                                  keyboardType:UIKeyboardTypeDefault
                                                        secure:NO];
     _securityAnswerField.returnKeyType = UIReturnKeyDone;
@@ -507,17 +507,17 @@
     self.securityGroup.hidden = !(isCloudAuth && isRegister);
 
     if (self.mode == SPAuthModePasswordLogin || (isCloudAuth && self.mode == SPAuthModeCodeLogin)) {
-        self.navTitleLabel.text = isCloudAuth ? @"云端账号登录" : @"登录";
-        [self.submitButton setTitle:@"登录" forState:UIControlStateNormal];
-        [self.switchModeButton setTitle:(isCloudAuth ? @"还没有账号？去注册" : @"改用验证码登录") forState:UIControlStateNormal];
+        self.navTitleLabel.text = isCloudAuth ? SPText(@"云端账号登录") : SPText(@"登录");
+        [self.submitButton setTitle:SPText(@"登录") forState:UIControlStateNormal];
+        [self.switchModeButton setTitle:(isCloudAuth ? SPText(@"还没有账号？去注册") : SPText(@"改用验证码登录")) forState:UIControlStateNormal];
     } else if (self.mode == SPAuthModeCodeLogin) {
-        self.navTitleLabel.text = @"验证码登录";
-        [self.submitButton setTitle:@"登录" forState:UIControlStateNormal];
-        [self.switchModeButton setTitle:@"改用密码登录" forState:UIControlStateNormal];
+        self.navTitleLabel.text = SPText(@"验证码登录");
+        [self.submitButton setTitle:SPText(@"登录") forState:UIControlStateNormal];
+        [self.switchModeButton setTitle:SPText(@"改用密码登录") forState:UIControlStateNormal];
     } else {
-        self.navTitleLabel.text = isCloudAuth ? @"创建云端社交账号" : @"创建账号";
-        [self.submitButton setTitle:@"创建账号" forState:UIControlStateNormal];
-        [self.switchModeButton setTitle:@"已有账号？去登录" forState:UIControlStateNormal];
+        self.navTitleLabel.text = isCloudAuth ? SPText(@"创建云端社交账号") : SPText(@"创建账号");
+        [self.submitButton setTitle:SPText(@"创建账号") forState:UIControlStateNormal];
+        [self.switchModeButton setTitle:SPText(@"已有账号？去登录") forState:UIControlStateNormal];
     }
 }
 
@@ -654,19 +654,19 @@
     NSString *pwd = self.passwordField.text ?: @"";
     NSInteger level = [SPLocalAuthProvider passwordStrengthFor:pwd];
     UIColor *activeColor = [UIColor colorWithWhite:1.0 alpha:0.12];
-    NSString *tip = @"密码至少 8 位且包含字母和数字";
+    NSString *tip = SPText(@"密码至少 8 位且包含字母和数字");
     if (pwd.length > 0 && level == 0) {
         activeColor = SPTheme.dangerSoftColor;
-        tip = @"强度不足：需满 8 位并包含字母与数字";
+        tip = SPText(@"强度不足：需满 8 位并包含字母与数字");
     } else if (level == 1) {
         activeColor = SPTheme.socialAmberColor;
-        tip = @"密码强度：一般";
+        tip = SPText(@"密码强度：一般");
     } else if (level == 2) {
         activeColor = SPTheme.brandGreenColor;
-        tip = @"密码强度：良好";
+        tip = SPText(@"密码强度：良好");
     } else if (level >= 3) {
         activeColor = SPTheme.brandGreenColor;
-        tip = @"密码强度：极强";
+        tip = SPText(@"密码强度：极强");
     }
 
     for (NSInteger i = 0; i < (NSInteger)self.strengthBars.count; i++) {
@@ -688,7 +688,7 @@
                                                   purpose:purpose
                                                completion:^(BOOL success, NSString *debugCode, NSError *error) {
         if (!success || error) {
-            [weakSelf showError:error.localizedDescription ?: @"验证码发送失败"];
+            [weakSelf showError:error.localizedDescription ?: SPText(@"验证码发送失败")];
             return;
         }
         [weakSelf startCountdown];
@@ -699,16 +699,16 @@
 #endif
         if (debugCode.length > 0 && allowDebugCodeToast) {
             weakSelf.lastDebugCode = debugCode;
-            NSString *hintTitle = [NSString stringWithFormat:@"  验证码已发送：%@  ·  点击此处一键填入  ", debugCode];
+            NSString *hintTitle = [NSString stringWithFormat:SPText(@"  验证码已发送：%@  ·  点击此处一键填入  "), debugCode];
             [weakSelf.codeHintButton setTitle:hintTitle forState:UIControlStateNormal];
             weakSelf.codeHintButton.hidden = NO;
-            [SPToast showMessage:[NSString stringWithFormat:@"验证码已发送：%@", debugCode]
+            [SPToast showMessage:[NSString stringWithFormat:SPText(@"验证码已发送：%@"), debugCode]
                         duration:4.0
                         position:SPToastPositionTop];
         } else {
             weakSelf.lastDebugCode = debugCode;
             weakSelf.codeHintButton.hidden = YES;
-            [SPToast showMessage:@"验证码已发送，请注意查收"
+            [SPToast showMessage:SPText(@"验证码已发送，请注意查收")
                         duration:3.5
                         position:SPToastPositionTop];
         }
@@ -728,7 +728,7 @@
     self.countdownSeconds = 60;
     self.sendCodeButton.enabled = NO;
     self.sendCodeButton.alpha = 0.55;
-    [self.sendCodeButton setTitle:@"60s 后重发" forState:UIControlStateNormal];
+    [self.sendCodeButton setTitle:SPText(@"60s 后重发") forState:UIControlStateNormal];
 
     __weak typeof(self) weakSelf = self;
     NSTimer *timer = [NSTimer timerWithTimeInterval:1.0 repeats:YES block:^(NSTimer *t) {
@@ -745,9 +745,9 @@
             strongSelf.countdownEndDate = nil;
             strongSelf.sendCodeButton.enabled = YES;
             strongSelf.sendCodeButton.alpha = 1.0;
-            [strongSelf.sendCodeButton setTitle:@"获取验证码" forState:UIControlStateNormal];
+            [strongSelf.sendCodeButton setTitle:SPText(@"获取验证码") forState:UIControlStateNormal];
         } else {
-            [strongSelf.sendCodeButton setTitle:[NSString stringWithFormat:@"%lds 后重发", (long)strongSelf.countdownSeconds]
+            [strongSelf.sendCodeButton setTitle:[NSString stringWithFormat:SPText(@"%lds 后重发"), (long)strongSelf.countdownSeconds]
                                      forState:UIControlStateNormal];
         }
     }];
@@ -766,7 +766,7 @@
         [self.submitSpinner startAnimating];
     } else {
         [self.submitSpinner stopAnimating];
-        [self.submitButton setTitle:(self.mode == SPAuthModeRegister) ? @"创建账号" : @"登录" forState:UIControlStateNormal];
+        [self.submitButton setTitle:(self.mode == SPAuthModeRegister) ? SPText(@"创建账号") : SPText(@"登录") forState:UIControlStateNormal];
     }
 }
 
@@ -788,10 +788,10 @@
         if (!strongSelf) return;
         strongSelf.submitting = NO;
         if (error || !user) {
-            [strongSelf showError:error.localizedDescription ?: @"操作失败"];
+            [strongSelf showError:error.localizedDescription ?: SPText(@"操作失败")];
             return;
         }
-        [SPToast showMessage:[NSString stringWithFormat:@"欢迎回来，%@", user.nickname]];
+        [SPToast showMessage:[NSString stringWithFormat:SPText(@"欢迎回来，%@"), user.nickname]];
         [SPCloudAuthProvider consumeLastIssuedRecoveryCode];
         if (strongSelf.context == SPAuthPresentationContextGate) {
             [[SceneDelegate shared] transitionToMainAppAnimated:YES];
@@ -811,7 +811,7 @@
             NSString *ans = [self.securityAnswerField.text stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
             if (ans.length == 0) {
                 self.submitting = NO;
-                [self showError:@"你已选择密保问题，请填写密保答案（或取消选择密保问题）"];
+                [self showError:SPText(@"你已选择密保问题，请填写密保答案（或取消选择密保问题）")];
                 return;
             }
             [SPCloudAuthProvider setPendingSecurityQuestion:self.selectedSecurityQuestion answer:ans];
@@ -830,10 +830,10 @@
     [SPHaptics light];
     [self dismissKeyboard];
     NSArray<NSString *> *presets = @[
-        @"我最喜欢的歌手或乐队是？",
-        @"我最喜欢的一首歌是？",
-        @"我最喜欢的城市是？",
-        @"我的第一只宠物叫什么？",
+        SPText(@"我最喜欢的歌手或乐队是？"),
+        SPText(@"我最喜欢的一首歌是？"),
+        SPText(@"我最喜欢的城市是？"),
+        SPText(@"我的第一只宠物叫什么？"),
     ];
     __weak typeof(self) weakSelf = self;
     NSMutableArray<SPBottomSheetOption *> *opts = [NSMutableArray array];
@@ -854,20 +854,20 @@
     if (self.selectedSecurityQuestion.length > 0) {
         SPBottomSheetOption *clearOpt = [SPBottomSheetOption optionWithIcon:@"xmark.circle"
                                                                   iconColor:SPTheme.textSecondaryColor
-                                                                      title:@"暂不设置密保问题"
-                                                                   subtitle:@"注册后可随时在「设置与隐私」补充"
+                                                                      title:SPText(@"暂不设置密保问题")
+                                                                   subtitle:SPText(@"注册后可随时在「设置与隐私」补充")
                                                                    selected:NO
                                                                      action:^{
             weakSelf.selectedSecurityQuestion = nil;
             weakSelf.securityAnswerField.text = @"";
             weakSelf.securityAnswerBox.hidden = YES;
-            weakSelf.securityQuestionLabel.text = @"轻触选择一个密保问题（忘记密码时秒级找回）";
+            weakSelf.securityQuestionLabel.text = SPText(@"轻触选择一个密保问题（忘记密码时秒级找回）");
             weakSelf.securityQuestionLabel.textColor = [UIColor colorWithWhite:1.0 alpha:0.45];
         }];
         [opts addObject:clearOpt];
     }
-    SPBottomSheetController *sheet = [SPBottomSheetController optionsSheetWithTitle:@"选择密保问题"
-                                                                           subtitle:@"忘记密码时只需回答该问题即可直接重设密码，无需记住复杂恢复码"
+    SPBottomSheetController *sheet = [SPBottomSheetController optionsSheetWithTitle:SPText(@"选择密保问题")
+                                                                           subtitle:SPText(@"忘记密码时只需回答该问题即可直接重设密码，无需记住复杂恢复码")
                                                                          headerIcon:@"shield.lefthalf.filled"
                                                                     headerIconColor:SPTheme.socialBlueColor
                                                                             options:opts];
@@ -884,20 +884,20 @@
         return;
     }
 
-    SPBottomSheetField *accField = [SPBottomSheetField fieldWithLabel:@"用户名或邮箱"
+    SPBottomSheetField *accField = [SPBottomSheetField fieldWithLabel:SPText(@"用户名或邮箱")
                                                           initialText:nil
-                                                          placeholder:@"输入你注册时的用户名或邮箱"];
+                                                          placeholder:SPText(@"输入你注册时的用户名或邮箱")];
     __weak typeof(self) weakSelf = self;
-    SPBottomSheetController *step1 = [SPBottomSheetController formSheetWithTitle:@"找回密码"
-                                                                        subtitle:@"输入你的账号，系统将自动加载对应的密保问题"
+    SPBottomSheetController *step1 = [SPBottomSheetController formSheetWithTitle:SPText(@"找回密码")
+                                                                        subtitle:SPText(@"输入你的账号，系统将自动加载对应的密保问题")
                                                                       headerIcon:@"person.badge.key.fill"
                                                                  headerIconColor:SPTheme.socialBlueColor
                                                                           fields:@[accField]
-                                                                    primaryTitle:@"下一步"
+                                                                    primaryTitle:SPText(@"下一步")
                                                                         onSubmit:^(NSArray<NSString *> *values, NSInteger segIdx) {
         NSString *acc = [(values.firstObject ?: @"") stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
         if (acc.length == 0) {
-            [SPToast showMessage:@"请输入用户名或邮箱"];
+            [SPToast showMessage:SPText(@"请输入用户名或邮箱")];
             return;
         }
         [weakSelf lookupRecoveryOptionsForAccount:acc];
@@ -909,7 +909,7 @@
     __weak typeof(self) weakSelf = self;
     [[SPSocialAPIClient shared] fetchRecoveryOptionsForAccount:account completion:^(BOOL hasQ, NSString *question, BOOL hasCode, NSError *err) {
         if (err) {
-            [SPToast showMessage:err.localizedDescription ?: @"未找到该账号"];
+            [SPToast showMessage:err.localizedDescription ?: SPText(@"未找到该账号")];
             return;
         }
         if (hasQ && question.length > 0) {
@@ -921,26 +921,26 @@
 }
 
 - (void)presentSecurityQuestionResetForAccount:(NSString *)account question:(NSString *)question {
-    SPBottomSheetField *ansField = [SPBottomSheetField fieldWithLabel:@"密保答案"
+    SPBottomSheetField *ansField = [SPBottomSheetField fieldWithLabel:SPText(@"密保答案")
                                                           initialText:nil
-                                                          placeholder:@"输入你设置的密保答案"];
-    SPBottomSheetField *pwdField = [SPBottomSheetField fieldWithLabel:@"设置新密码"
+                                                          placeholder:SPText(@"输入你设置的密保答案")];
+    SPBottomSheetField *pwdField = [SPBottomSheetField fieldWithLabel:SPText(@"设置新密码")
                                                           initialText:nil
-                                                          placeholder:@"至少 6 位新密码"];
+                                                          placeholder:SPText(@"至少 6 位新密码")];
     pwdField.secureTextEntry = YES;
 
     __weak typeof(self) weakSelf = self;
-    SPBottomSheetController *sheet = [SPBottomSheetController formSheetWithTitle:@"回答密保问题重置密码"
-                                                                        subtitle:[NSString stringWithFormat:@"密保问题：%@", question]
+    SPBottomSheetController *sheet = [SPBottomSheetController formSheetWithTitle:SPText(@"回答密保问题重置密码")
+                                                                        subtitle:[NSString stringWithFormat:SPText(@"密保问题：%@"), question]
                                                                       headerIcon:@"shield.lefthalf.filled"
                                                                  headerIconColor:SPTheme.socialBlueColor
                                                                           fields:@[ansField, pwdField]
-                                                                    primaryTitle:@"确认重置密码"
+                                                                    primaryTitle:SPText(@"确认重置密码")
                                                                         onSubmit:^(NSArray<NSString *> *values, NSInteger segIdx) {
         NSString *ans = [values[0] stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
         NSString *npwd = values[1] ?: @"";
         if (ans.length == 0 || npwd.length < 6) {
-            [SPToast showMessage:@"请填写密保答案及至少 6 位新密码"];
+            [SPToast showMessage:SPText(@"请填写密保答案及至少 6 位新密码")];
             return;
         }
         [[SPSocialAPIClient shared] resetPasswordWithAccount:account
@@ -949,41 +949,41 @@
                                                  newPassword:npwd
                                                   completion:^(NSString *newCode, NSString *msg, NSError *err) {
             if (err) {
-                [SPToast showMessage:err.localizedDescription ?: @"密保答案不正确"];
+                [SPToast showMessage:err.localizedDescription ?: SPText(@"密保答案不正确")];
                 return;
             }
             weakSelf.accountField.text = account;
             weakSelf.passwordField.text = npwd;
-            [SPToast showMessage:@"密码重置成功，可直接点击登录"];
+            [SPToast showMessage:SPText(@"密码重置成功，可直接点击登录")];
         }];
     }];
     [sheet presentFrom:self];
 }
 
 - (void)presentRecoveryCodeResetForAccount:(NSString *)account {
-    SPBottomSheetField *codeField = [SPBottomSheetField fieldWithLabel:@"备用 12 位账户恢复码"
+    SPBottomSheetField *codeField = [SPBottomSheetField fieldWithLabel:SPText(@"备用 12 位账户恢复码")
                                                            initialText:nil
-                                                           placeholder:@"如：SPFY-8K4M-9X2P"];
+                                                           placeholder:SPText(@"如：SPFY-8K4M-9X2P")];
     codeField.monospaced = YES;
     codeField.autocapitalizationType = UITextAutocapitalizationTypeAllCharacters;
 
-    SPBottomSheetField *pwdField = [SPBottomSheetField fieldWithLabel:@"设置新密码"
+    SPBottomSheetField *pwdField = [SPBottomSheetField fieldWithLabel:SPText(@"设置新密码")
                                                           initialText:nil
-                                                          placeholder:@"至少 6 位新密码"];
+                                                          placeholder:SPText(@"至少 6 位新密码")];
     pwdField.secureTextEntry = YES;
 
     __weak typeof(self) weakSelf = self;
-    SPBottomSheetController *sheet = [SPBottomSheetController formSheetWithTitle:@"使用备用恢复码重置"
-                                                                        subtitle:[NSString stringWithFormat:@"账号「%@」暂未设置密保问题，可凭恢复码重置（登录后建议配置密保）", account]
+    SPBottomSheetController *sheet = [SPBottomSheetController formSheetWithTitle:SPText(@"使用备用恢复码重置")
+                                                                        subtitle:[NSString stringWithFormat:SPText(@"账号「%@」暂未设置密保问题，可凭恢复码重置（登录后建议配置密保）"), account]
                                                                       headerIcon:@"key.viewfinder"
                                                                  headerIconColor:SPTheme.socialBlueColor
                                                                           fields:@[codeField, pwdField]
-                                                                    primaryTitle:@"立即重置密码"
+                                                                    primaryTitle:SPText(@"立即重置密码")
                                                                         onSubmit:^(NSArray<NSString *> *values, NSInteger segIdx) {
         NSString *rec = [values[0] stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
         NSString *npwd = values[1] ?: @"";
         if (rec.length < 6 || npwd.length < 6) {
-            [SPToast showMessage:@"请填写有效恢复码及至少 6 位新密码"];
+            [SPToast showMessage:SPText(@"请填写有效恢复码及至少 6 位新密码")];
             return;
         }
         [[SPSocialAPIClient shared] resetPasswordWithAccount:account
@@ -992,12 +992,12 @@
                                                  newPassword:npwd
                                                   completion:^(NSString *newCode, NSString *msg, NSError *err) {
             if (err) {
-                [SPToast showMessage:err.localizedDescription ?: @"恢复码不正确"];
+                [SPToast showMessage:err.localizedDescription ?: SPText(@"恢复码不正确")];
                 return;
             }
             weakSelf.accountField.text = account;
             weakSelf.passwordField.text = npwd;
-            [SPToast showMessage:@"密码已重置，建议登录后在设置里配置密保问题"];
+            [SPToast showMessage:SPText(@"密码已重置，建议登录后在设置里配置密保问题")];
         }];
     }];
     [sheet presentFrom:self];

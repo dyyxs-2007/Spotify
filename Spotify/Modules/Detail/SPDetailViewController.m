@@ -107,8 +107,8 @@
     UILabel *lbl = [UILabel new];
     BOOL isLiked = [self.mediaItem.identifier isEqualToString:@"liked_songs"];
     lbl.text = isLiked
-        ? @"还没有点赞的歌曲\n播放时轻点红心，喜欢的歌会出现在这里"
-        : @"歌单里还没有歌曲\n在歌曲右侧「…」菜单中可随时添加到此歌单";
+        ? SPText(@"还没有点赞的歌曲\n播放时轻点红心，喜欢的歌会出现在这里")
+        : SPText(@"歌单里还没有歌曲\n在歌曲右侧「…」菜单中可随时添加到此歌单");
     lbl.font = [SPTheme fontOfSize:14 weight:UIFontWeightMedium];
     lbl.textColor = SPTheme.textSecondaryColor;
     lbl.textAlignment = NSTextAlignmentCenter;
@@ -343,7 +343,7 @@
     [self.skeletonView dismissAnimated:YES];
     self.skeletonView = nil;
     if (error) {
-        [SPToast showMessage:error.localizedDescription ?: @"加载失败"];
+        [SPToast showMessage:error.localizedDescription ?: SPText(@"加载失败")];
         return;
     }
     self.mediaItem = item;
@@ -411,15 +411,15 @@
     BOOL followed = [[SPLibraryStore shared] toggleFollowArtist:artist];
     [self.headerView updateFollowState:followed animated:YES];
     [SPToast showMessage:followed
-        ? [NSString stringWithFormat:@"已关注艺人 %@", artist.name ?: @""]
-        : [NSString stringWithFormat:@"已取消关注 %@", artist.name ?: @""]];
+        ? [NSString stringWithFormat:SPText(@"已关注艺人 %@"), artist.name ?: @""]
+        : [NSString stringWithFormat:SPText(@"已取消关注 %@"), artist.name ?: @""]];
 }
 
 - (void)handleToggleSaveCollection {
     if (self.mediaItem.identifier.length == 0) return;
     BOOL saved = [[SPLibraryStore shared] toggleSaveCollectionWithId:self.mediaItem.identifier];
     [self.headerView updateLikeState:saved animated:YES];
-    [SPToast showMessage:saved ? @"已收藏到你的音乐库" : @"已从音乐库移除收藏"];
+    [SPToast showMessage:saved ? SPText(@"已收藏到你的音乐库") : SPText(@"已从音乐库移除收藏")];
 }
 
 - (void)handleHeaderMore {
@@ -429,12 +429,12 @@
     if (isUserPlaylist) {
         SPBottomSheetOption *delOpt = [SPBottomSheetOption optionWithIcon:@"trash"
                                                                 iconColor:SPTheme.dangerColor
-                                                                    title:@"删除此歌单"
-                                                                 subtitle:@"从你的音乐库中移除此个人歌单"
+                                                                    title:SPText(@"删除此歌单")
+                                                                 subtitle:SPText(@"从你的音乐库中移除此个人歌单")
                                                                  selected:NO
                                                                    action:^{
             [[SPLibraryStore shared] deletePlaylistWithId:weakSelf.mediaItem.identifier];
-            [SPToast showMessage:@"已删除歌单"];
+            [SPToast showMessage:SPText(@"已删除歌单")];
             [weakSelf.navigationController popViewControllerAnimated:YES];
         }];
         delOpt.destructive = YES;
@@ -442,21 +442,21 @@
     } else if (self.tracks.count > 0 && ![self.mediaItem.identifier isEqualToString:SPLikedSongsPlaylistId]) {
         [opts addObject:[SPBottomSheetOption optionWithIcon:@"text.badge.plus"
                                                   iconColor:SPTheme.accentColor
-                                                      title:@"另存为我的歌单"
-                                                   subtitle:[NSString stringWithFormat:@"将全部 %lu 首曲目保存到我的音乐库", (unsigned long)self.tracks.count]
+                                                      title:SPText(@"另存为我的歌单")
+                                                   subtitle:[NSString stringWithFormat:SPText(@"将全部 %lu 首曲目保存到我的音乐库"), (unsigned long)self.tracks.count]
                                                    selected:NO
                                                      action:^{
             SPPlaylist *saved = [[SPLibraryStore shared] createPlaylistWithName:weakSelf.mediaItem.title
-                                                                           desc:@"从推荐歌单收藏"
+                                                                           desc:SPText(@"从推荐歌单收藏")
                                                                          tracks:weakSelf.tracks];
-            [SPToast showMessage:[NSString stringWithFormat:@"已保存为「%@」（%lu 首）", saved.name, (unsigned long)saved.tracks.count]];
+            [SPToast showMessage:[NSString stringWithFormat:SPText(@"已保存为「%@」（%lu 首）"), saved.name, (unsigned long)saved.tracks.count]];
         }]];
     }
     if (opts.count == 0) {
-        [SPToast showMessage:@"暂无更多可执行操作"];
+        [SPToast showMessage:SPText(@"暂无更多可执行操作")];
         return;
     }
-    SPBottomSheetController *sheet = [SPBottomSheetController optionsSheetWithTitle:self.mediaItem.title ?: @"歌单选项"
+    SPBottomSheetController *sheet = [SPBottomSheetController optionsSheetWithTitle:self.mediaItem.title ?: SPText(@"歌单选项")
                                                                            subtitle:nil
                                                                          headerIcon:@"music.note.list"
                                                                     headerIconColor:SPTheme.accentColor
@@ -472,17 +472,17 @@
     NSMutableArray<SPBottomSheetOption *> *opts = [NSMutableArray array];
     [opts addObject:[SPBottomSheetOption optionWithIcon:(isLiked ? @"heart.fill" : @"heart")
                                               iconColor:SPTheme.accentColor
-                                                  title:(isLiked ? @"取消喜欢" : @"喜欢这首歌")
+                                                  title:(isLiked ? SPText(@"取消喜欢") : SPText(@"喜欢这首歌"))
                                                subtitle:nil
                                                selected:NO
                                                  action:^{
         BOOL likedNow = [store toggleLikeTrack:track];
         [SPHaptics medium];
-        [SPToast showMessage:likedNow ? @"已添加到「已点赞的歌曲」" : @"已取消点赞"];
+        [SPToast showMessage:likedNow ? SPText(@"已添加到「已点赞的歌曲」") : SPText(@"已取消点赞")];
     }]];
     [opts addObject:[SPBottomSheetOption optionWithIcon:@"text.badge.plus"
                                               iconColor:SPTheme.textPrimaryColor
-                                                  title:@"添加到歌单"
+                                                  title:SPText(@"添加到歌单")
                                                subtitle:nil
                                                selected:NO
                                                  action:^{
@@ -490,16 +490,16 @@
     }]];
     [opts addObject:[SPBottomSheetOption optionWithIcon:@"text.insert"
                                               iconColor:SPTheme.textPrimaryColor
-                                                  title:@"下一首播放"
+                                                  title:SPText(@"下一首播放")
                                                subtitle:nil
                                                selected:NO
                                                  action:^{
         [[SPPlayerService shared] insertNextTrack:track];
-        [SPToast showMessage:@"已添加到下一首播放"];
+        [SPToast showMessage:SPText(@"已添加到下一首播放")];
     }]];
     [opts addObject:[SPBottomSheetOption optionWithIcon:@"play.fill"
                                               iconColor:SPTheme.accentColor
-                                                  title:@"立即播放"
+                                                  title:SPText(@"立即播放")
                                                subtitle:nil
                                                selected:NO
                                                  action:^{
@@ -514,17 +514,17 @@
     if ([store localPlaylistWithId:self.mediaItem.identifier] != nil) {
         SPBottomSheetOption *rmOpt = [SPBottomSheetOption optionWithIcon:@"minus.circle"
                                                                iconColor:SPTheme.dangerColor
-                                                                   title:@"从此歌单移除"
+                                                                   title:SPText(@"从此歌单移除")
                                                                 subtitle:nil
                                                                 selected:NO
                                                                   action:^{
             [store removeTrackId:track.identifier fromPlaylistId:weakSelf.mediaItem.identifier];
-            [SPToast showMessage:@"已从歌单移除"];
+            [SPToast showMessage:SPText(@"已从歌单移除")];
         }];
         rmOpt.destructive = YES;
         [opts addObject:rmOpt];
     }
-    SPBottomSheetController *sheet = [SPBottomSheetController optionsSheetWithTitle:track.name ?: @"歌曲操作"
+    SPBottomSheetController *sheet = [SPBottomSheetController optionsSheetWithTitle:track.name ?: SPText(@"歌曲操作")
                                                                            subtitle:[track artistNames]
                                                                          headerIcon:@"music.note"
                                                                     headerIconColor:SPTheme.accentColor

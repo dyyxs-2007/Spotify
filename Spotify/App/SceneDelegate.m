@@ -5,6 +5,8 @@
 
 #import "SceneDelegate.h"
 #import "SPRootViewController.h"
+#import "SPMusicRepository.h"
+#import "SPSettingsViewController.h"
 #import "SPNavigationController.h"
 #import "SPOnboardingViewController.h"
 #import "SPAuthWelcomeViewController.h"
@@ -121,7 +123,7 @@ static NSString * const SPGuestModeEnteredDefaultsKey = @"sp_guest_mode_entered_
 
     if (roomCode.length == 0 && username.length == 0) return;
     if (![SPSocialManager shared].isCloudSessionActive) {
-        [SPToast showMessage:@"请先登录云端社交账号以打开邀请链接"];
+        [SPToast showMessage:SPText(@"请先登录云端社交账号以打开邀请链接")];
         return;
     }
 
@@ -147,7 +149,7 @@ static NSString * const SPGuestModeEnteredDefaultsKey = @"sp_guest_mode_entered_
     if (roomCode.length > 0) {
         [[SPSocialManager shared] joinRoomWithId:nil inviteCode:roomCode.uppercaseString completion:^(SPSocialRoom *room, NSError *error) {
             if (error || !room) {
-                [SPToast showMessage:error.localizedDescription ?: @"加入邀请房间失败"];
+                [SPToast showMessage:error.localizedDescription ?: SPText(@"加入邀请房间失败")];
                 return;
             }
             performPush([SPListenRoomViewController new]);
@@ -160,7 +162,7 @@ static NSString * const SPGuestModeEnteredDefaultsKey = @"sp_guest_mode_entered_
             }
             if (!match) match = users.firstObject;
             if (!match) {
-                [SPToast showMessage:@"未找到该好友主页"];
+                [SPToast showMessage:SPText(@"未找到该好友主页")];
                 return;
             }
             SPUserProfileViewController *vc = [[SPUserProfileViewController alloc] initWithUser:match];
@@ -170,6 +172,32 @@ static NSString * const SPGuestModeEnteredDefaultsKey = @"sp_guest_mode_entered_
 }
 
 #pragma mark - Root Transitions
+
+- (void)refreshInterfaceLanguage {
+    // Recreate labels initialized in viewDidLoad without resetting the player or login session.
+    [[SPMusicRepository shared] clearMetadataCaches];
+    UIViewController *root = self.window.rootViewController;
+    if ([root isKindOfClass:SPRootViewController.class]) {
+        SPRootViewController *old = (SPRootViewController *)root;
+        UINavigationController *nav = (UINavigationController *)old.tabController.selectedViewController;
+        BOOL settings = [nav isKindOfClass:UINavigationController.class] &&
+            [nav.topViewController isKindOfClass:SPSettingsViewController.class];
+        SPRootViewController *next = [SPRootViewController new];
+        [next loadViewIfNeeded];
+        next.tabController.selectedIndex = old.tabController.selectedIndex;
+        [self transitionToRootViewController:next animated:YES];
+        if (settings) {
+            UINavigationController *newNav = (UINavigationController *)next.tabController.selectedViewController;
+            [newNav pushViewController:[SPSettingsViewController new] animated:NO];
+        } else if (old.isDrawerOpen) {
+            [next openSideDrawer];
+        }
+    } else if ([SceneDelegate hasCompletedOnboarding]) {
+        [self transitionToAuthWelcomeAnimated:YES];
+    } else {
+        [self transitionToOnboardingAnimated:YES];
+    }
+}
 
 - (void)transitionToMainAppAnimated:(BOOL)animated {
     [self transitionToRootViewController:[SPRootViewController new] animated:animated];

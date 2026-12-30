@@ -32,7 +32,7 @@
     NSString *display = host.length > 0
         ? (port ? [NSString stringWithFormat:@"%@:%@", host, port] : host)
         : @"music.api.yezau.com";
-    return [NSString stringWithFormat:@"网易云音乐 API (%@)", display];
+    return [NSString stringWithFormat:SPText(@"网易云音乐 API (%@)"), display];
 }
 
 - (NSError *)musicErrorFrom:(nullable NSError *)error fallbackCode:(SPMusicErrorCode)code fallbackMessage:(NSString *)message {
@@ -68,7 +68,7 @@
     [[SPNeteaseSession shared] ensureCookieWithClient:self.client completion:^(NSString *cookie) {
         __strong typeof(weakSelf) strongSelf = weakSelf;
         if (!strongSelf) {
-            if (completion) completion(nil, [NSError errorWithDomain:SPMusicErrorDomain code:SPMusicErrorNetwork userInfo:@{NSLocalizedDescriptionKey: @"数据源已切换"}]);
+            if (completion) completion(nil, [NSError errorWithDomain:SPMusicErrorDomain code:SPMusicErrorNetwork userInfo:@{NSLocalizedDescriptionKey: SPText(@"数据源已切换")}]);
             return;
         }
         dispatch_group_t group = dispatch_group_create();
@@ -144,7 +144,7 @@
 
             if (personalized.count > persHead) {
                 SPHomeSection *sec = [SPHomeSection new];
-                sec.title = @"为你推荐";
+                sec.title = SPText(@"为你推荐");
                 sec.style = SPHomeSectionStyleCard;
                 sec.items = [personalized subarrayWithRange:NSMakeRange(persHead, MIN((NSUInteger)10, personalized.count - persHead))];
                 [sections addObject:sec];
@@ -152,7 +152,7 @@
 
             if (podcasts.count > 0) {
                 SPHomeSection *sec = [SPHomeSection new];
-                sec.title = @"精选播客电台";
+                sec.title = SPText(@"精选播客电台");
                 sec.style = SPHomeSectionStyleCard;
                 sec.items = podcasts;
                 [sections addObject:sec];
@@ -160,7 +160,7 @@
 
             if (hotPlaylists.count > 0) {
                 SPHomeSection *sec = [SPHomeSection new];
-                sec.title = @"热门精选歌单";
+                sec.title = SPText(@"热门精选歌单");
                 sec.style = SPHomeSectionStyleCard;
                 sec.items = hotPlaylists;
                 [sections addObject:sec];
@@ -168,7 +168,7 @@
 
             if (newestAlbums.count > 0) {
                 SPHomeSection *sec = [SPHomeSection new];
-                sec.title = @"最新发行专辑";
+                sec.title = SPText(@"最新发行专辑");
                 sec.style = SPHomeSectionStyleCard;
                 sec.items = [newestAlbums subarrayWithRange:NSMakeRange(0, MIN((NSUInteger)10, newestAlbums.count))];
                 [sections addObject:sec];
@@ -176,14 +176,14 @@
 
             if (topArtists.count > 0) {
                 SPHomeSection *sec = [SPHomeSection new];
-                sec.title = @"热门艺人";
+                sec.title = SPText(@"热门艺人");
                 sec.style = SPHomeSectionStyleArtist;
                 sec.items = topArtists;
                 [sections addObject:sec];
             }
 
             if (sections.count == 0) {
-                completion(nil, [weakSelf musicErrorFrom:lastError fallbackCode:SPMusicErrorNetwork fallbackMessage:@"加载网易云首页失败"]);
+                completion(nil, [weakSelf musicErrorFrom:lastError fallbackCode:SPMusicErrorNetwork fallbackMessage:SPText(@"加载网易云首页失败")]);
             } else {
                 completion(sections, nil);
             }
@@ -196,7 +196,7 @@
     [[SPNeteaseSession shared] ensureCookieWithClient:self.client completion:^(NSString *cookie) {
         __strong typeof(weakSelf) strongSelf = weakSelf;
         if (!strongSelf) {
-            if (completion) completion(nil, [NSError errorWithDomain:SPMusicErrorDomain code:SPMusicErrorNetwork userInfo:@{NSLocalizedDescriptionKey: @"数据源已切换"}]);
+            if (completion) completion(nil, [NSError errorWithDomain:SPMusicErrorDomain code:SPMusicErrorNetwork userInfo:@{NSLocalizedDescriptionKey: SPText(@"数据源已切换")}]);
             return;
         }
         dispatch_group_t group = dispatch_group_create();
@@ -261,41 +261,41 @@
             }
             if (newAlbums.count > 0) {
                 SPHomeSection *sec = [SPHomeSection new];
-                sec.title = @"新碟首发";
+                sec.title = SPText(@"新碟首发");
                 sec.style = SPHomeSectionStyleCard;
                 sec.items = newAlbums;
                 [sections addObject:sec];
             }
             if (cnPlaylists.count > 0) {
                 SPHomeSection *sec = [SPHomeSection new];
-                sec.title = @"华语精选歌单";
+                sec.title = SPText(@"华语精选歌单");
                 sec.style = SPHomeSectionStyleCard;
                 sec.items = cnPlaylists;
                 [sections addObject:sec];
             }
             if (musicArtists.count > 0) {
                 SPHomeSection *sec = [SPHomeSection new];
-                sec.title = @"实力音乐人";
+                sec.title = SPText(@"实力音乐人");
                 sec.style = SPHomeSectionStyleArtist;
                 sec.items = musicArtists;
                 [sections addObject:sec];
             }
             if (westernPlaylists.count > 0) {
                 SPHomeSection *sec = [SPHomeSection new];
-                sec.title = @"欧美流行热榜";
+                sec.title = SPText(@"欧美流行热榜");
                 sec.style = SPHomeSectionStyleCard;
                 sec.items = westernPlaylists;
                 [sections addObject:sec];
             }
             if (rockPlaylists.count > 0) {
                 SPHomeSection *sec = [SPHomeSection new];
-                sec.title = @"摇滚与现场";
+                sec.title = SPText(@"摇滚与现场");
                 sec.style = SPHomeSectionStyleCard;
                 sec.items = rockPlaylists;
                 [sections addObject:sec];
             }
             if (sections.count == 0) {
-                completion(nil, [weakSelf musicErrorFrom:lastError fallbackCode:SPMusicErrorNetwork fallbackMessage:@"加载音乐专区失败"]);
+                completion(nil, [weakSelf musicErrorFrom:lastError fallbackCode:SPMusicErrorNetwork fallbackMessage:SPText(@"加载音乐专区失败")]);
             } else {
                 completion(sections, nil);
             }
@@ -308,7 +308,7 @@
     [[SPNeteaseSession shared] ensureCookieWithClient:self.client completion:^(NSString *cookie) {
         __strong typeof(weakSelf) strongSelf = weakSelf;
         if (!strongSelf) {
-            if (completion) completion(nil, [NSError errorWithDomain:SPMusicErrorDomain code:SPMusicErrorNetwork userInfo:@{NSLocalizedDescriptionKey: @"数据源已切换"}]);
+            if (completion) completion(nil, [NSError errorWithDomain:SPMusicErrorDomain code:SPMusicErrorNetwork userInfo:@{NSLocalizedDescriptionKey: SPText(@"数据源已切换")}]);
             return;
         }
         dispatch_group_t group = dispatch_group_create();
@@ -366,34 +366,34 @@
             }
             if (toplistRadios.count > 0) {
                 SPHomeSection *sec = [SPHomeSection new];
-                sec.title = @"热门播客榜";
+                sec.title = SPText(@"热门播客榜");
                 sec.style = SPHomeSectionStyleCard;
                 sec.items = toplistRadios;
                 [sections addObject:sec];
             }
             if (personalizedRadios.count > 0) {
                 SPHomeSection *sec = [SPHomeSection new];
-                sec.title = @"个性播客推荐";
+                sec.title = SPText(@"个性播客推荐");
                 sec.style = SPHomeSectionStyleCard;
                 sec.items = personalizedRadios;
                 [sections addObject:sec];
             }
             if (editorRadios.count > 0) {
                 SPHomeSection *sec = [SPHomeSection new];
-                sec.title = @"编辑严选电台";
+                sec.title = SPText(@"编辑严选电台");
                 sec.style = SPHomeSectionStyleCard;
                 sec.items = editorRadios;
                 [sections addObject:sec];
             }
             if (moreHotRadios.count > 0) {
                 SPHomeSection *sec = [SPHomeSection new];
-                sec.title = @"人气声音电台";
+                sec.title = SPText(@"人气声音电台");
                 sec.style = SPHomeSectionStyleCard;
                 sec.items = moreHotRadios;
                 [sections addObject:sec];
             }
             if (sections.count == 0) {
-                completion(nil, [weakSelf musicErrorFrom:lastError fallbackCode:SPMusicErrorNetwork fallbackMessage:@"加载播客电台失败"]);
+                completion(nil, [weakSelf musicErrorFrom:lastError fallbackCode:SPMusicErrorNetwork fallbackMessage:SPText(@"加载播客电台失败")]);
             } else {
                 completion(sections, nil);
             }
@@ -459,15 +459,15 @@
         };
 
         if (page == 1) {
-            loadPlaylistCat(0, @"华语金曲精选", @"华语");
-            loadPlaylistCat(1, @"流行风向标", @"流行");
+            loadPlaylistCat(0, SPText(@"华语金曲精选"), @"华语");
+            loadPlaylistCat(1, SPText(@"流行风向标"), @"流行");
             dispatch_group_enter(group);
             [strongSelf.client GET:@"/toplist" parameters:nil cookie:cookie bypassCache:NO completion:^(NSDictionary *json, NSError *err) {
                 NSArray<SPPlaylist *> *tops = [SPNeteaseParser playlistsFromArray:json[@"list"]];
                 if (tops.count > 4) {
                     NSRange range = NSMakeRange(4, MIN((NSUInteger)10, tops.count - 4));
                     SPHomeSection *sec = [SPHomeSection new];
-                    sec.title = @"官方热门榜单";
+                    sec.title = SPText(@"官方热门榜单");
                     sec.style = SPHomeSectionStyleCard;
                     sec.items = [tops subarrayWithRange:range];
                     @synchronized (slots) { slots[2] = sec; }
@@ -477,14 +477,14 @@
                 dispatch_group_leave(group);
             }];
         } else if (page == 2) {
-            loadPlaylistCat(0, @"摇滚与现场能量", @"摇滚");
-            loadPlaylistCat(1, @"民谣与温柔时刻", @"民谣");
+            loadPlaylistCat(0, SPText(@"摇滚与现场能量"), @"摇滚");
+            loadPlaylistCat(1, SPText(@"民谣与温柔时刻"), @"民谣");
             dispatch_group_enter(group);
             [strongSelf.client GET:@"/top/artists" parameters:@{@"limit": @10, @"offset": @10} cookie:cookie bypassCache:NO completion:^(NSDictionary *json, NSError *err) {
                 NSArray<SPArtist *> *artists = [SPNeteaseParser artistsFromArray:json[@"artists"]];
                 if (artists.count > 0) {
                     SPHomeSection *sec = [SPHomeSection new];
-                    sec.title = @"更多实力艺人";
+                    sec.title = SPText(@"更多实力艺人");
                     sec.style = SPHomeSectionStyleArtist;
                     sec.items = artists;
                     @synchronized (slots) { slots[2] = sec; }
@@ -494,14 +494,14 @@
                 dispatch_group_leave(group);
             }];
         } else if (page == 3) {
-            loadPlaylistCat(0, @"电子节拍空间", @"电子");
-            loadPlaylistCat(1, @"轻音乐与专注", @"轻音乐");
+            loadPlaylistCat(0, SPText(@"电子节拍空间"), @"电子");
+            loadPlaylistCat(1, SPText(@"轻音乐与专注"), @"轻音乐");
             dispatch_group_enter(group);
             [strongSelf.client GET:@"/album/new" parameters:@{@"limit": @10, @"offset": @0} cookie:cookie bypassCache:NO completion:^(NSDictionary *json, NSError *err) {
                 NSArray<SPAlbum *> *albums = [SPNeteaseParser albumsFromArray:json[@"albums"]];
                 if (albums.count > 0) {
                     SPHomeSection *sec = [SPHomeSection new];
-                    sec.title = @"新碟上架速递";
+                    sec.title = SPText(@"新碟上架速递");
                     sec.style = SPHomeSectionStyleCard;
                     sec.items = albums;
                     @synchronized (slots) { slots[2] = sec; }
@@ -511,18 +511,18 @@
                 dispatch_group_leave(group);
             }];
         } else if (page == 4) {
-            loadPlaylistCat(0, @"欧美流行精选", @"欧美");
-            loadPlaylistCat(1, @"影视原声与配乐", @"影视原声");
-            loadPlaylistCat(2, @"独立与另类声浪", @"另类/独立");
+            loadPlaylistCat(0, SPText(@"欧美流行精选"), @"欧美");
+            loadPlaylistCat(1, SPText(@"影视原声与配乐"), @"影视原声");
+            loadPlaylistCat(2, SPText(@"独立与另类声浪"), @"另类/独立");
         } else if (page == 5) {
-            loadPlaylistCat(0, @"ACG 与二次元", @"ACG");
-            loadPlaylistCat(1, @"说唱与街头节拍", @"说唱");
+            loadPlaylistCat(0, SPText(@"ACG 与二次元"), @"ACG");
+            loadPlaylistCat(1, SPText(@"说唱与街头节拍"), @"说唱");
             dispatch_group_enter(group);
             [strongSelf.client GET:@"/top/artists" parameters:@{@"limit": @10, @"offset": @20} cookie:cookie bypassCache:NO completion:^(NSDictionary *json, NSError *err) {
                 NSArray<SPArtist *> *artists = [SPNeteaseParser artistsFromArray:json[@"artists"]];
                 if (artists.count > 0) {
                     SPHomeSection *sec = [SPHomeSection new];
-                    sec.title = @"人气歌手榜";
+                    sec.title = SPText(@"人气歌手榜");
                     sec.style = SPHomeSectionStyleArtist;
                     sec.items = artists;
                     @synchronized (slots) { slots[2] = sec; }
@@ -532,9 +532,9 @@
                 dispatch_group_leave(group);
             }];
         } else {
-            loadPlaylistCat(0, @"治愈系歌单", @"治愈");
-            loadPlaylistCat(1, @"夜晚与微醺", @"夜晚");
-            loadPlaylistCat(2, @"运动与燃脂", @"运动");
+            loadPlaylistCat(0, SPText(@"治愈系歌单"), @"治愈");
+            loadPlaylistCat(1, SPText(@"夜晚与微醺"), @"夜晚");
+            loadPlaylistCat(2, SPText(@"运动与燃脂"), @"运动");
         }
 
         dispatch_group_notify(group, dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
@@ -546,7 +546,7 @@
             }
             BOOL hasMore = (page < 6);
             if (result.count == 0 && lastError) {
-                completion(nil, hasMore, [weakSelf musicErrorFrom:lastError fallbackCode:SPMusicErrorNetwork fallbackMessage:@"加载更多精选内容失败"]);
+                completion(nil, hasMore, [weakSelf musicErrorFrom:lastError fallbackCode:SPMusicErrorNetwork fallbackMessage:SPText(@"加载更多精选内容失败")]);
             } else {
                 completion(result, hasMore, nil);
             }
@@ -593,16 +593,16 @@
         };
 
         if (page == 1) {
-            loadCat(0, @"民谣与木吉他", @"民谣");
-            loadCat(1, @"电子节拍空间", @"电子");
+            loadCat(0, SPText(@"民谣与木吉他"), @"民谣");
+            loadCat(1, SPText(@"电子节拍空间"), @"电子");
         } else if (page == 2) {
-            loadCat(0, @"说唱与节奏律动", @"说唱");
+            loadCat(0, SPText(@"说唱与节奏律动"), @"说唱");
             dispatch_group_enter(group);
             [strongSelf.client GET:@"/album/new" parameters:@{@"area": @"ALL", @"limit": @10, @"offset": @10} cookie:cookie bypassCache:NO completion:^(NSDictionary *json, NSError *err) {
                 NSArray<SPAlbum *> *albums = [SPNeteaseParser albumsFromArray:json[@"albums"]];
                 if (albums.count > 0) {
                     SPHomeSection *sec = [SPHomeSection new];
-                    sec.title = @"全球新碟速递";
+                    sec.title = SPText(@"全球新碟速递");
                     sec.style = SPHomeSectionStyleCard;
                     sec.items = albums;
                     @synchronized (slots) { slots[1] = sec; }
@@ -612,13 +612,13 @@
                 dispatch_group_leave(group);
             }];
         } else if (page == 3) {
-            loadCat(0, @"古典与器乐演奏", @"古典");
+            loadCat(0, SPText(@"古典与器乐演奏"), @"古典");
             dispatch_group_enter(group);
             [strongSelf.client GET:@"/top/artists" parameters:@{@"limit": @10, @"offset": @16} cookie:cookie bypassCache:NO completion:^(NSDictionary *json, NSError *err) {
                 NSArray<SPArtist *> *artists = [SPNeteaseParser artistsFromArray:json[@"artists"]];
                 if (artists.count > 0) {
                     SPHomeSection *sec = [SPHomeSection new];
-                    sec.title = @"人气音乐人";
+                    sec.title = SPText(@"人气音乐人");
                     sec.style = SPHomeSectionStyleArtist;
                     sec.items = artists;
                     @synchronized (slots) { slots[1] = sec; }
@@ -628,8 +628,8 @@
                 dispatch_group_leave(group);
             }];
         } else {
-            loadCat(0, @"轻音乐与放松", @"轻音乐");
-            loadCat(1, @"古风国韵精选", @"古风");
+            loadCat(0, SPText(@"轻音乐与放松"), @"轻音乐");
+            loadCat(1, SPText(@"古风国韵精选"), @"古风");
         }
 
         dispatch_group_notify(group, dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
@@ -639,7 +639,7 @@
             }
             BOOL hasMore = (page < 4);
             if (result.count == 0 && lastError) {
-                completion(nil, hasMore, [weakSelf musicErrorFrom:lastError fallbackCode:SPMusicErrorNetwork fallbackMessage:@"加载更多音乐失败"]);
+                completion(nil, hasMore, [weakSelf musicErrorFrom:lastError fallbackCode:SPMusicErrorNetwork fallbackMessage:SPText(@"加载更多音乐失败")]);
             } else {
                 completion(result, hasMore, nil);
             }
@@ -654,7 +654,7 @@
         return;
     }
     NSInteger offset = (page == 1) ? 16 : 26;
-    NSString *title = (page == 1) ? @"深度播客探索" : @"更多精选电台";
+    NSString *title = (page == 1) ? SPText(@"深度播客探索") : SPText(@"更多精选电台");
     __weak typeof(self) weakSelf = self;
     [[SPNeteaseSession shared] ensureCookieWithClient:self.client completion:^(NSString *cookie) {
         __strong typeof(weakSelf) strongSelf = weakSelf;
@@ -676,7 +676,7 @@
                 sec.items = radios;
                 completion(@[sec], hasMore, nil);
             } else if (err) {
-                completion(nil, hasMore, [weakSelf musicErrorFrom:err fallbackCode:SPMusicErrorNetwork fallbackMessage:@"加载更多播客失败"]);
+                completion(nil, hasMore, [weakSelf musicErrorFrom:err fallbackCode:SPMusicErrorNetwork fallbackMessage:SPText(@"加载更多播客失败")]);
             } else {
                 completion(@[], NO, nil);
             }
@@ -691,7 +691,7 @@
     [[SPNeteaseSession shared] ensureCookieWithClient:self.client completion:^(NSString *cookie) {
         __strong typeof(weakSelf) strongSelf = weakSelf;
         if (!strongSelf) {
-            if (completion) completion(nil, [NSError errorWithDomain:SPMusicErrorDomain code:SPMusicErrorNetwork userInfo:@{NSLocalizedDescriptionKey: @"数据源已切换"}]);
+            if (completion) completion(nil, [NSError errorWithDomain:SPMusicErrorDomain code:SPMusicErrorNetwork userInfo:@{NSLocalizedDescriptionKey: SPText(@"数据源已切换")}]);
             return;
         }
         dispatch_group_t group = dispatch_group_create();
@@ -722,7 +722,7 @@
         dispatch_group_notify(group, dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
             NSArray<SPSearchCategory *> *cats = [SPNeteaseParser categoriesFromHotTags:rawTags coverURLs:covers];
             if (cats.count == 0) {
-                completion(nil, [weakSelf musicErrorFrom:lastError fallbackCode:SPMusicErrorNetwork fallbackMessage:@"加载分类失败"]);
+                completion(nil, [weakSelf musicErrorFrom:lastError fallbackCode:SPMusicErrorNetwork fallbackMessage:SPText(@"加载分类失败")]);
             } else {
                 completion(cats, nil);
             }
@@ -743,7 +743,7 @@
     [[SPNeteaseSession shared] ensureCookieWithClient:self.client completion:^(NSString *cookie) {
         __strong typeof(weakSelf) strongSelf = weakSelf;
         if (!strongSelf) {
-            if (completion) completion(nil, [NSError errorWithDomain:SPMusicErrorDomain code:SPMusicErrorNetwork userInfo:@{NSLocalizedDescriptionKey: @"数据源已切换"}]);
+            if (completion) completion(nil, [NSError errorWithDomain:SPMusicErrorDomain code:SPMusicErrorNetwork userInfo:@{NSLocalizedDescriptionKey: SPText(@"数据源已切换")}]);
             return;
         }
         [strongSelf.client GET:@"/search"
@@ -818,7 +818,7 @@
     __weak typeof(self) weakSelf = self;
     dispatch_group_notify(group, dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
         if (result.isEmpty && lastError) {
-            completion(nil, [weakSelf musicErrorFrom:lastError fallbackCode:SPMusicErrorNetwork fallbackMessage:@"搜索失败"]);
+            completion(nil, [weakSelf musicErrorFrom:lastError fallbackCode:SPMusicErrorNetwork fallbackMessage:SPText(@"搜索失败")]);
         } else {
             completion(result, nil);
         }
@@ -829,7 +829,7 @@
 
 - (void)fetchPlaylistWithId:(NSString *)playlistId completion:(void (^)(SPPlaylist *, NSError *))completion {
     if (playlistId.length == 0) {
-        completion(nil, [self musicErrorFrom:nil fallbackCode:SPMusicErrorNotFound fallbackMessage:@"歌单 ID 无效"]);
+        completion(nil, [self musicErrorFrom:nil fallbackCode:SPMusicErrorNotFound fallbackMessage:SPText(@"歌单 ID 无效")]);
         return;
     }
     if ([playlistId hasPrefix:@"dj:"]) {
@@ -840,7 +840,7 @@
     [[SPNeteaseSession shared] ensureCookieWithClient:self.client completion:^(NSString *cookie) {
         __strong typeof(weakSelf) strongSelf = weakSelf;
         if (!strongSelf) {
-            if (completion) completion(nil, [NSError errorWithDomain:SPMusicErrorDomain code:SPMusicErrorNetwork userInfo:@{NSLocalizedDescriptionKey: @"数据源已切换"}]);
+            if (completion) completion(nil, [NSError errorWithDomain:SPMusicErrorDomain code:SPMusicErrorNetwork userInfo:@{NSLocalizedDescriptionKey: SPText(@"数据源已切换")}]);
             return;
         }
         dispatch_group_t group = dispatch_group_create();
@@ -873,10 +873,10 @@
             if (!detailPl && fullTracks.count > 0) {
                 detailPl = [SPPlaylist new];
                 detailPl.identifier = playlistId;
-                detailPl.name = @"歌单";
+                detailPl.name = SPText(@"歌单");
             }
             if (!detailPl) {
-                completion(nil, [weakSelf musicErrorFrom:lastError fallbackCode:SPMusicErrorNotFound fallbackMessage:@"歌单加载失败"]);
+                completion(nil, [weakSelf musicErrorFrom:lastError fallbackCode:SPMusicErrorNotFound fallbackMessage:SPText(@"歌单加载失败")]);
                 return;
             }
             if (fullTracks.count > 0) {
@@ -889,14 +889,14 @@
 
 - (void)fetchPodcastRadioWithId:(NSString *)radioId completion:(void (^)(SPPlaylist *, NSError *))completion {
     if (radioId.length == 0) {
-        completion(nil, [self musicErrorFrom:nil fallbackCode:SPMusicErrorNotFound fallbackMessage:@"播客 ID 无效"]);
+        completion(nil, [self musicErrorFrom:nil fallbackCode:SPMusicErrorNotFound fallbackMessage:SPText(@"播客 ID 无效")]);
         return;
     }
     __weak typeof(self) weakSelf = self;
     [[SPNeteaseSession shared] ensureCookieWithClient:self.client completion:^(NSString *cookie) {
         __strong typeof(weakSelf) strongSelf = weakSelf;
         if (!strongSelf) {
-            if (completion) completion(nil, [NSError errorWithDomain:SPMusicErrorDomain code:SPMusicErrorNetwork userInfo:@{NSLocalizedDescriptionKey: @"数据源已切换"}]);
+            if (completion) completion(nil, [NSError errorWithDomain:SPMusicErrorDomain code:SPMusicErrorNetwork userInfo:@{NSLocalizedDescriptionKey: SPText(@"数据源已切换")}]);
             return;
         }
         dispatch_group_t group = dispatch_group_create();
@@ -930,11 +930,11 @@
                 if (!radio) {
                     radio = [SPPlaylist new];
                     radio.identifier = [@"dj:" stringByAppendingString:radioId];
-                    radio.name = @"精选播客";
+                    radio.name = SPText(@"精选播客");
                 }
             }
             if (!radio) {
-                completion(nil, [weakSelf musicErrorFrom:lastError fallbackCode:SPMusicErrorNotFound fallbackMessage:@"播客加载失败"]);
+                completion(nil, [weakSelf musicErrorFrom:lastError fallbackCode:SPMusicErrorNotFound fallbackMessage:SPText(@"播客加载失败")]);
                 return;
             }
             radio.tracks = [SPNeteaseParser podcastEpisodesFromArray:rawPrograms fallbackRadio:radio];
@@ -945,20 +945,20 @@
 
 - (void)fetchAlbumWithId:(NSString *)albumId completion:(void (^)(SPAlbum *, NSError *))completion {
     if (albumId.length == 0) {
-        completion(nil, [self musicErrorFrom:nil fallbackCode:SPMusicErrorNotFound fallbackMessage:@"专辑 ID 无效"]);
+        completion(nil, [self musicErrorFrom:nil fallbackCode:SPMusicErrorNotFound fallbackMessage:SPText(@"专辑 ID 无效")]);
         return;
     }
     __weak typeof(self) weakSelf = self;
     [[SPNeteaseSession shared] ensureCookieWithClient:self.client completion:^(NSString *cookie) {
         __strong typeof(weakSelf) strongSelf = weakSelf;
         if (!strongSelf) {
-            if (completion) completion(nil, [NSError errorWithDomain:SPMusicErrorDomain code:SPMusicErrorNetwork userInfo:@{NSLocalizedDescriptionKey: @"数据源已切换"}]);
+            if (completion) completion(nil, [NSError errorWithDomain:SPMusicErrorDomain code:SPMusicErrorNetwork userInfo:@{NSLocalizedDescriptionKey: SPText(@"数据源已切换")}]);
             return;
         }
         [strongSelf.client GET:@"/album" parameters:@{@"id": albumId} cookie:cookie bypassCache:NO completion:^(NSDictionary *json, NSError *err) {
             SPAlbum *album = [SPNeteaseParser albumFromJSON:[SPNeteaseParser dictValue:json[@"album"]]];
             if (!album) {
-                completion(nil, [weakSelf musicErrorFrom:err fallbackCode:SPMusicErrorNotFound fallbackMessage:@"专辑加载失败"]);
+                completion(nil, [weakSelf musicErrorFrom:err fallbackCode:SPMusicErrorNotFound fallbackMessage:SPText(@"专辑加载失败")]);
                 return;
             }
             album.tracks = [SPNeteaseParser tracksFromArray:json[@"songs"] fallbackAlbum:album];
@@ -970,21 +970,21 @@
 - (void)fetchArtistTopTracksWithId:(NSString *)artistId
                         completion:(void (^)(SPArtist *, NSArray<SPTrack *> *, NSError *))completion {
     if (artistId.length == 0) {
-        completion(nil, nil, [self musicErrorFrom:nil fallbackCode:SPMusicErrorNotFound fallbackMessage:@"艺人 ID 无效"]);
+        completion(nil, nil, [self musicErrorFrom:nil fallbackCode:SPMusicErrorNotFound fallbackMessage:SPText(@"艺人 ID 无效")]);
         return;
     }
     __weak typeof(self) weakSelf = self;
     [[SPNeteaseSession shared] ensureCookieWithClient:self.client completion:^(NSString *cookie) {
         __strong typeof(weakSelf) strongSelf = weakSelf;
         if (!strongSelf) {
-            if (completion) completion(nil, nil, [NSError errorWithDomain:SPMusicErrorDomain code:SPMusicErrorNetwork userInfo:@{NSLocalizedDescriptionKey: @"数据源已切换"}]);
+            if (completion) completion(nil, nil, [NSError errorWithDomain:SPMusicErrorDomain code:SPMusicErrorNetwork userInfo:@{NSLocalizedDescriptionKey: SPText(@"数据源已切换")}]);
             return;
         }
         [strongSelf.client GET:@"/artists" parameters:@{@"id": artistId} cookie:cookie bypassCache:NO completion:^(NSDictionary *json, NSError *err) {
             SPArtist *artist = [SPNeteaseParser artistFromJSON:[SPNeteaseParser dictValue:json[@"artist"]]];
             NSArray<SPTrack *> *tracks = [SPNeteaseParser tracksFromArray:json[@"hotSongs"] fallbackAlbum:nil];
             if (!artist && tracks.count == 0) {
-                completion(nil, nil, [weakSelf musicErrorFrom:err fallbackCode:SPMusicErrorNotFound fallbackMessage:@"歌手详情加载失败"]);
+                completion(nil, nil, [weakSelf musicErrorFrom:err fallbackCode:SPMusicErrorNotFound fallbackMessage:SPText(@"歌手详情加载失败")]);
                 return;
             }
             completion(artist, tracks, nil);
@@ -1000,7 +1000,7 @@
     [session ensureCookieWithClient:self.client completion:^(NSString *cookie) {
         __strong typeof(weakSelf) strongSelf = weakSelf;
         if (!strongSelf) {
-            if (completion) completion(nil, [NSError errorWithDomain:SPMusicErrorDomain code:SPMusicErrorNetwork userInfo:@{NSLocalizedDescriptionKey: @"数据源已切换"}]);
+            if (completion) completion(nil, [NSError errorWithDomain:SPMusicErrorDomain code:SPMusicErrorNetwork userInfo:@{NSLocalizedDescriptionKey: SPText(@"数据源已切换")}]);
             return;
         }
         dispatch_group_t group = dispatch_group_create();
@@ -1070,7 +1070,7 @@
             [merged addObjectsFromArray:albums];
             [merged addObjectsFromArray:artists];
             if (merged.count == 0) {
-                completion(nil, [weakSelf musicErrorFrom:lastError fallbackCode:SPMusicErrorNetwork fallbackMessage:@"加载音乐库失败"]);
+                completion(nil, [weakSelf musicErrorFrom:lastError fallbackCode:SPMusicErrorNetwork fallbackMessage:SPText(@"加载音乐库失败")]);
             } else {
                 completion(merged, nil);
             }
@@ -1082,7 +1082,7 @@
 
 - (void)fetchPlayURLForTrack:(SPTrack *)track completion:(void (^)(NSURL *, NSError *))completion {
     if (track.identifier.length == 0) {
-        completion(nil, [self musicErrorFrom:nil fallbackCode:SPMusicErrorNoCopyright fallbackMessage:@"歌曲 ID 无效"]);
+        completion(nil, [self musicErrorFrom:nil fallbackCode:SPMusicErrorNoCopyright fallbackMessage:SPText(@"歌曲 ID 无效")]);
         return;
     }
 
@@ -1103,7 +1103,7 @@
            completion:^(NSDictionary *json, NSError *error) {
         __strong typeof(weakSelf) innerSelf = weakSelf;
         if (!innerSelf) {
-            if (completion) completion(nil, [NSError errorWithDomain:SPMusicErrorDomain code:SPMusicErrorNetwork userInfo:@{NSLocalizedDescriptionKey: @"数据源已切换"}]);
+            if (completion) completion(nil, [NSError errorWithDomain:SPMusicErrorDomain code:SPMusicErrorNetwork userInfo:@{NSLocalizedDescriptionKey: SPText(@"数据源已切换")}]);
             return;
         }
         NSURL *resolved = [innerSelf extractURLFromSongURLPayload:json];
@@ -1134,8 +1134,8 @@
             completion(fallbackURL, nil);
         } else {
             NSString *tip = ([SPNeteaseSession shared].userCookie.length == 0)
-                ? @"该歌曲版权受限（可在设置扫码登录网易云解锁完整曲库）"
-                : @"该歌曲暂无播放版权";
+                ? SPText(@"该歌曲版权受限（可在设置扫码登录网易云解锁完整曲库）")
+                : SPText(@"该歌曲暂无播放版权");
             NSError *outErr = finalSelf
                 ? [finalSelf musicErrorFrom:(fallbackErr ?: primaryError) fallbackCode:SPMusicErrorNoCopyright fallbackMessage:tip]
                 : [NSError errorWithDomain:SPMusicErrorDomain code:SPMusicErrorNoCopyright userInfo:@{NSLocalizedDescriptionKey: tip}];
@@ -1162,7 +1162,7 @@
     [[SPNeteaseSession shared] ensureCookieWithClient:self.client completion:^(NSString *cookie) {
         __strong typeof(weakSelf) strongSelf = weakSelf;
         if (!strongSelf) {
-            if (completion) completion(nil, [NSError errorWithDomain:SPMusicErrorDomain code:SPMusicErrorNetwork userInfo:@{NSLocalizedDescriptionKey: @"数据源已切换"}]);
+            if (completion) completion(nil, [NSError errorWithDomain:SPMusicErrorDomain code:SPMusicErrorNetwork userInfo:@{NSLocalizedDescriptionKey: SPText(@"数据源已切换")}]);
             return;
         }
         [strongSelf.client GET:@"/lyric"
@@ -1172,8 +1172,8 @@
                     completion:^(NSDictionary *json, NSError *error) {
             if (error || !json) {
                 NSError *outErr = weakSelf
-                    ? [weakSelf musicErrorFrom:error fallbackCode:SPMusicErrorNetwork fallbackMessage:@"加载歌词失败"]
-                    : (error ?: [NSError errorWithDomain:SPMusicErrorDomain code:SPMusicErrorNetwork userInfo:@{NSLocalizedDescriptionKey: @"加载歌词失败"}]);
+                    ? [weakSelf musicErrorFrom:error fallbackCode:SPMusicErrorNetwork fallbackMessage:SPText(@"加载歌词失败")]
+                    : (error ?: [NSError errorWithDomain:SPMusicErrorDomain code:SPMusicErrorNetwork userInfo:@{NSLocalizedDescriptionKey: SPText(@"加载歌词失败")}]);
                 completion(nil, outErr);
                 return;
             }

@@ -233,13 +233,13 @@ static const CGFloat SPHomeRefreshTriggerHeight = 56.0;
     }
     if (loading) {
         [self.spinner startAnimating];
-        self.statusLabel.text = isPodcast ? @"正在发现更多精彩播客..." : @"正在为你发现更多音乐...";
+        self.statusLabel.text = isPodcast ? SPText(@"正在发现更多精彩播客...") : SPText(@"正在为你发现更多音乐...");
     } else if (hasMore) {
         [self.spinner stopAnimating];
-        self.statusLabel.text = isPodcast ? @"继续下滑，探索更多精选播客" : @"继续下滑，探索更多精选歌单";
+        self.statusLabel.text = isPodcast ? SPText(@"继续下滑，探索更多精选播客") : SPText(@"继续下滑，探索更多精选歌单");
     } else {
         [self.spinner stopAnimating];
-        self.statusLabel.text = @"— 已为你呈现全部精选内容 —";
+        self.statusLabel.text = SPText(@"— 已为你呈现全部精选内容 —");
     }
 }
 
@@ -363,14 +363,14 @@ static const CGFloat SPHomeRefreshTriggerHeight = 56.0;
     [_topBar addSubview:_greetingLabel];
 
     SPScaleButton *roamBtn = [self topIconButton:@"dot.radiowaves.left.and.right" action:@selector(roamTapped)];
-    roamBtn.accessibilityLabel = @"漫游调频";
+    roamBtn.accessibilityLabel = SPText(@"漫游调频");
     SPScaleButton *statsBtn = [self topIconButton:@"chart.line.uptrend.xyaxis" action:@selector(statsTapped)];
-    statsBtn.accessibilityLabel = @"听歌统计";
+    statsBtn.accessibilityLabel = SPText(@"听歌统计");
     UIStackView *actionStack = [[UIStackView alloc] initWithArrangedSubviews:@[roamBtn, statsBtn]];
     actionStack.spacing = 2;
     [_topBar addSubview:actionStack];
 
-    NSArray *chips = @[@"全部", @"音乐", @"播客"];
+    NSArray *chips = @[SPText(@"全部"), SPText(@"音乐"), SPText(@"播客")];
     NSMutableArray *buttons = [NSMutableArray array];
     for (NSInteger i = 0; i < (NSInteger)chips.count; i++) {
         UIButtonConfiguration *config = [UIButtonConfiguration filledButtonConfiguration];
@@ -407,7 +407,7 @@ static const CGFloat SPHomeRefreshTriggerHeight = 56.0;
     _staleBannerView.hidden = YES;
 
     UILabel *staleLbl = [UILabel new];
-    staleLbl.text = @"音乐源暂时不可用 · 已显示缓存内容";
+    staleLbl.text = SPText(@"音乐源暂时不可用 · 已显示缓存内容");
     staleLbl.font = [SPTheme fontOfSize:12 weight:UIFontWeightMedium];
     staleLbl.textColor = SPTheme.socialAmberColor;
     [_staleBannerView addSubview:staleLbl];
@@ -733,7 +733,7 @@ static const CGFloat SPHomeRefreshTriggerHeight = 56.0;
         strongSelf.skeletonView = nil;
         if (error) {
             [strongSelf endPullRefreshAnimated:YES completion:nil];
-            [SPToast showMessage:error.localizedDescription ?: @"加载首页失败"];
+            [SPToast showMessage:error.localizedDescription ?: SPText(@"加载首页失败")];
             return;
         }
         if (strongSelf.isPullRefreshing) {

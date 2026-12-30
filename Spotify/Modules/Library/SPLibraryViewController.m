@@ -50,7 +50,7 @@
         actionConfig.contentInsets = NSDirectionalEdgeInsetsMake(0, 10, 0, 12);
         actionConfig.image = [SPTheme symbol:@"plus" size:11.5 weight:UIImageSymbolWeightBold];
         actionConfig.imagePadding = 4;
-        actionConfig.title = @"新建歌单";
+        actionConfig.title = SPText(@"新建歌单");
         actionConfig.baseForegroundColor = SPTheme.textPrimaryColor;
         actionConfig.titleTextAttributesTransformer = ^NSDictionary<NSAttributedStringKey, id> *(NSDictionary<NSAttributedStringKey, id> *incoming) {
             NSMutableDictionary *attrs = [incoming mutableCopy];
@@ -195,7 +195,7 @@
     [_topBar addSubview:avatarButton];
 
     UILabel *titleLabel = [UILabel new];
-    titleLabel.text = @"音乐库";
+    titleLabel.text = SPText(@"音乐库");
     titleLabel.font = SPTheme.largeTitleFont;
     titleLabel.textColor = SPTheme.textPrimaryColor;
     [_topBar addSubview:titleLabel];
@@ -212,7 +212,7 @@
     [_toggleLayoutButton addTarget:self action:@selector(toggleLayoutTapped) forControlEvents:UIControlEventTouchUpInside];
     [_topBar addSubview:_toggleLayoutButton];
 
-    NSArray *filters = @[@"全部", @"歌单", @"专辑", @"艺人"];
+    NSArray *filters = @[SPText(@"全部"), SPText(@"歌单"), SPText(@"专辑"), SPText(@"艺人")];
     NSMutableArray *buttons = [NSMutableArray array];
     for (NSInteger i = 0; i < (NSInteger)filters.count; i++) {
         UIButtonConfiguration *config = [UIButtonConfiguration filledButtonConfiguration];
@@ -315,7 +315,7 @@
     [[SPMusicRepository shared] fetchLibraryItemsWithCompletion:^(NSArray<id<SPMediaItem>> *items, NSError *error) {
         [weakSelf.refreshControl endRefreshing];
         if (error) {
-            [SPToast showMessage:error.localizedDescription ?: @"加载音乐库失败"];
+            [SPToast showMessage:error.localizedDescription ?: SPText(@"加载音乐库失败")];
             return;
         }
         weakSelf.remoteItems = items ?: @[];
@@ -376,10 +376,10 @@
     self.emptyFilterLabel.hidden = !allEmpty;
     if (allEmpty) {
         NSArray<NSString *> *hints = @[
-            @"音乐库空空如也\n点右上角 + 创建你的第一个歌单",
-            @"暂无歌单内容\n点右上角 + 创建属于你的个人歌单",
-            @"暂无收藏的专辑\n去首页或搜索页逛逛，收藏喜欢的专辑吧",
-            @"暂未关注任何艺人\n去搜索页发现并关注你喜欢的歌手吧",
+            SPText(@"音乐库空空如也\n点右上角 + 创建你的第一个歌单"),
+            SPText(@"暂无歌单内容\n点右上角 + 创建属于你的个人歌单"),
+            SPText(@"暂无收藏的专辑\n去首页或搜索页逛逛，收藏喜欢的专辑吧"),
+            SPText(@"暂未关注任何艺人\n去搜索页发现并关注你喜欢的歌手吧"),
         ];
         NSInteger idx = MAX(0, MIN(self.selectedFilterIndex, (NSInteger)hints.count - 1));
         self.emptyFilterLabel.text = hints[idx];
@@ -441,16 +441,16 @@
     if (![[SPLibraryStore shared] isUserCreatedPlaylistId:item.identifier]) return;
 
     [SPHaptics medium];
-    SPBottomSheetController *sheet = [SPBottomSheetController confirmSheetWithTitle:[NSString stringWithFormat:@"删除歌单「%@」？", item.title ?: @"自建歌单"]
-                                                                           subtitle:@"删除后该个人歌单及曲目列表将被移除，无法撤销"
+    SPBottomSheetController *sheet = [SPBottomSheetController confirmSheetWithTitle:[NSString stringWithFormat:SPText(@"删除歌单「%@」？"), item.title ?: SPText(@"自建歌单")]
+                                                                           subtitle:SPText(@"删除后该个人歌单及曲目列表将被移除，无法撤销")
                                                                          headerIcon:@"trash"
                                                                     headerIconColor:SPTheme.dangerColor
                                                                       highlightCode:nil
-                                                                       primaryTitle:@"删除此歌单"
+                                                                       primaryTitle:SPText(@"删除此歌单")
                                                                         destructive:YES
                                                                              action:^{
         [[SPLibraryStore shared] deletePlaylistWithId:item.identifier];
-        [SPToast showMessage:@"已删除歌单"];
+        [SPToast showMessage:SPText(@"已删除歌单")];
     }];
     [sheet presentFrom:self];
 }
@@ -484,14 +484,14 @@
                                                                             withReuseIdentifier:[SPLibrarySectionHeaderView reuseId]
                                                                                    forIndexPath:indexPath];
     if (indexPath.section == 0) {
-        NSString *sub = [NSString stringWithFormat:@"%lu 项收藏与自建", (unsigned long)self.personalItems.count];
-        [header configureWithTitle:@"我的音乐"
+        NSString *sub = [NSString stringWithFormat:SPText(@"%lu 项收藏与自建"), (unsigned long)self.personalItems.count];
+        [header configureWithTitle:SPText(@"我的音乐")
                           subtitle:sub
                        actionTitle:nil
                      actionHandler:nil];
     } else {
-        NSString *sub = [NSString stringWithFormat:@"%lu 项", (unsigned long)self.recommendedItems.count];
-        [header configureWithTitle:@"精选推荐"
+        NSString *sub = [NSString stringWithFormat:SPText(@"%lu 项"), (unsigned long)self.recommendedItems.count];
+        [header configureWithTitle:SPText(@"精选推荐")
                           subtitle:sub
                        actionTitle:nil
                      actionHandler:nil];

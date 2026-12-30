@@ -8,7 +8,7 @@
 
 @interface SPMockMusicSource ()
 @property (nonatomic, strong) dispatch_queue_t queue;
-@property (nonatomic, assign) BOOL loaded;
+@property (nonatomic, copy) NSString *loadedLanguage;
 @property (nonatomic, copy) NSDictionary<NSString *, SPPlaylist *> *playlists;
 @property (nonatomic, copy) NSDictionary<NSString *, SPAlbum *> *albums;
 @property (nonatomic, copy) NSDictionary<NSString *, SPArtist *> *artists;
@@ -49,8 +49,7 @@
 }
 
 - (void)loadIfNeeded {
-    if (self.loaded) return;
-    self.loaded = YES;
+    if ([self.loadedLanguage isEqual:SPLanguageCode()]) return;
 
     NSString *path = [[NSBundle mainBundle] pathForResource:@"mock_data" ofType:@"json"];
     NSData *data = path ? [NSData dataWithContentsOfFile:path] : nil;
@@ -60,6 +59,7 @@
         return;
     }
 
+    self.loadedLanguage = SPLanguageCode();
     NSMutableDictionary *artists = [NSMutableDictionary dictionary];
     for (SPArtist *a in [NSArray yy_modelArrayWithClass:SPArtist.class json:json[@"artists"]]) artists[a.identifier] = a;
 
@@ -71,7 +71,12 @@
     }
 
     NSMutableDictionary *playlists = [NSMutableDictionary dictionary];
-    for (SPPlaylist *p in [NSArray yy_modelArrayWithClass:SPPlaylist.class json:json[@"playlists"]]) playlists[p.identifier] = p;
+    for (SPPlaylist *p in [NSArray yy_modelArrayWithClass:SPPlaylist.class json:json[@"playlists"]]) {
+        p.name = SPText(p.name);
+        if (p.desc.length) p.desc = SPText(p.desc);
+        if (p.isLikedSongs) p.creatorName = SPText(@"你");
+        playlists[p.identifier] = p;
+    }
 
     self.artists = artists;
     self.albums = albums;
@@ -81,7 +86,7 @@
     NSMutableArray *sections = [NSMutableArray array];
     for (NSDictionary *s in json[@"home"]) {
         SPHomeSection *section = [SPHomeSection new];
-        section.title = s[@"title"] ?: @"";
+        section.title = SPText(s[@"title"] ?: @"");
         NSString *style = s[@"style"];
         section.style = [style isEqualToString:@"shortcut"] ? SPHomeSectionStyleShortcut
                       : [style isEqualToString:@"artist"] ? SPHomeSectionStyleArtist : SPHomeSectionStyleCard;
@@ -108,7 +113,7 @@
 
 - (NSError *)notFoundError {
     return [NSError errorWithDomain:SPMusicErrorDomain code:SPMusicErrorNotFound
-                           userInfo:@{NSLocalizedDescriptionKey: @"内容不存在"}];
+                           userInfo:@{NSLocalizedDescriptionKey: SPText(@"内容不存在")}];
 }
 
 #pragma mark - SPMusicDataSource
@@ -128,21 +133,21 @@
         if (category == SPHomeCategoryMusic) {
             if (self.albums.count > 0) {
                 SPHomeSection *sec = [SPHomeSection new];
-                sec.title = @"新碟首发";
+                sec.title = SPText(@"新碟首发");
                 sec.style = SPHomeSectionStyleCard;
                 sec.items = [self.albums.allValues subarrayWithRange:NSMakeRange(0, MIN((NSUInteger)8, self.albums.count))];
                 [result addObject:sec];
             }
             if (self.artists.count > 0) {
                 SPHomeSection *sec = [SPHomeSection new];
-                sec.title = @"实力音乐人";
+                sec.title = SPText(@"实力音乐人");
                 sec.style = SPHomeSectionStyleArtist;
                 sec.items = self.artists.allValues;
                 [result addObject:sec];
             }
             if (self.playlists.count > 0) {
                 SPHomeSection *sec = [SPHomeSection new];
-                sec.title = @"精选音乐歌单";
+                sec.title = SPText(@"精选音乐歌单");
                 sec.style = SPHomeSectionStyleCard;
                 sec.items = [self.playlists.allValues subarrayWithRange:NSMakeRange(0, MIN((NSUInteger)8, self.playlists.count))];
                 [result addObject:sec];
@@ -151,7 +156,7 @@
             NSArray<SPPlaylist *> *radios = [self mockPodcastRadios];
             if (radios.count > 0) {
                 SPHomeSection *s1 = [SPHomeSection new];
-                s1.title = @"热门播客电台";
+                s1.title = SPText(@"热门播客电台");
                 s1.style = SPHomeSectionStyleCard;
                 s1.items = radios;
                 [result addObject:s1];
@@ -168,8 +173,8 @@
         SPPlaylist *src = base[i];
         SPPlaylist *radio = [SPPlaylist new];
         radio.identifier = [@"dj:mock_" stringByAppendingString:src.identifier];
-        radio.name = [NSString stringWithFormat:@"音乐随谈 · %@", src.name];
-        radio.creatorName = @"声音电台主播";
+        radio.name = [NSString stringWithFormat:SPText(@"音乐随谈 · %@"), src.name];
+        radio.creatorName = SPText(@"声音电台主播");
         radio.coverURL = src.coverURL;
         radio.colorHex = src.colorHex;
         radio.desc = src.desc;
@@ -199,14 +204,14 @@
         if (page == 1) {
             if (pls.count > 0) {
                 SPHomeSection *sec = [SPHomeSection new];
-                sec.title = @"编辑严选歌单";
+                sec.title = SPText(@"编辑严选歌单");
                 sec.style = SPHomeSectionStyleCard;
                 sec.items = [pls subarrayWithRange:NSMakeRange(0, MIN((NSUInteger)6, pls.count))];
                 [extra addObject:sec];
             }
             if (als.count > 0) {
                 SPHomeSection *sec = [SPHomeSection new];
-                sec.title = @"新专辑风向标";
+                sec.title = SPText(@"新专辑风向标");
                 sec.style = SPHomeSectionStyleCard;
                 sec.items = [als subarrayWithRange:NSMakeRange(0, MIN((NSUInteger)6, als.count))];
                 [extra addObject:sec];
@@ -215,7 +220,7 @@
             NSArray<SPArtist *> *ars = self.artists.allValues;
             if (ars.count > 0) {
                 SPHomeSection *sec = [SPHomeSection new];
-                sec.title = @"更多音乐人";
+                sec.title = SPText(@"更多音乐人");
                 sec.style = SPHomeSectionStyleArtist;
                 sec.items = ars;
                 [extra addObject:sec];
@@ -286,8 +291,8 @@
             if (src) {
                 SPPlaylist *radio = [SPPlaylist new];
                 radio.identifier = playlistId;
-                radio.name = [NSString stringWithFormat:@"音乐随谈 · %@", src.name];
-                radio.creatorName = @"声音电台主播";
+                radio.name = [NSString stringWithFormat:SPText(@"音乐随谈 · %@"), src.name];
+                radio.creatorName = SPText(@"声音电台主播");
                 radio.coverURL = src.coverURL;
                 radio.colorHex = src.colorHex;
                 radio.desc = src.desc;
@@ -338,7 +343,7 @@
     dispatch_async(self.queue, ^{
         NSURL *url = track.audioURL.length ? [NSURL URLWithString:track.audioURL] : nil;
         completion(url, url ? nil : [NSError errorWithDomain:SPMusicErrorDomain code:SPMusicErrorNoCopyright
-                                                   userInfo:@{NSLocalizedDescriptionKey: @"暂无播放地址"}]);
+                                                   userInfo:@{NSLocalizedDescriptionKey: SPText(@"暂无播放地址")}]);
     });
 }
 
@@ -350,7 +355,7 @@
                                "[00:09.00]耳机里的风声吹散了疲惫\n"
                                "[00:15.00]此刻只有节拍和星光作伴\n"
                                "[00:22.00]让这首歌带你进入专属梦境\n",
-                               track.name ?: @"正在播放"];
+                               track.name ?: SPText(@"正在播放")];
         NSString *sampleTrans = @"[00:04.00]Soft melodies arrive from midnight radio\n"
                                  "[00:09.00]Breeze in headphones fades away fatigue\n"
                                  "[00:15.00]Only rhythm and starlight accompany tonight\n"

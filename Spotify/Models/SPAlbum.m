@@ -22,7 +22,7 @@
 - (NSString *)title { return self.name ?: @""; }
 - (NSString *)subtitle {
     NSString *artists = [self artistNames];
-    return artists.length ? [NSString stringWithFormat:@"%@ · %@", self.albumType ?: @"专辑", artists] : (self.albumType ?: @"专辑");
+    return artists.length ? [NSString stringWithFormat:@"%@ · %@", self.albumType ?: SPText(@"专辑"), artists] : (self.albumType ?: SPText(@"专辑"));
 }
 - (UIColor *)themeColor { return [UIColor sp_colorWithHexString:self.colorHex]; }
 

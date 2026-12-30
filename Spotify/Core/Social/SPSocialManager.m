@@ -162,7 +162,7 @@ static NSString * _Nullable SPSafeSocialIDString(id _Nullable val) {
     SPSocialRoomHistoryItem *item = [SPSocialRoomHistoryItem new];
     item.itemId = [NSString stringWithFormat:@"local_%@", NSUUID.UUID.UUIDString];
     item.track = track;
-    item.playedByNickname = nick.length > 0 ? nick : (self.meProfile.nickname ?: @"房间成员");
+    item.playedByNickname = nick.length > 0 ? nick : (self.meProfile.nickname ?: SPText(@"房间成员"));
     [self.roomLocalHistoryMutable insertObject:item atIndex:0];
     if (self.roomLocalHistoryMutable.count > 100) {
         [self.roomLocalHistoryMutable removeLastObject];
@@ -235,7 +235,7 @@ static NSString * _Nullable SPSafeSocialIDString(id _Nullable val) {
         BOOL migHist = [[SPHistoryStore shared] migrateGuestDataIntoCurrentUserIfNeeded];
         BOOL migStats = [[SPListeningStatsStore shared] migrateGuestDataIntoCurrentUserIfNeeded];
         if (migLib || migHist || migStats) {
-            [SPToast showMessage:@"已同步之前的本地歌单与收听记录"];
+            [SPToast showMessage:SPText(@"已同步之前的本地歌单与收听记录")];
         }
 
         // 优先从本地 SQLite 秒级回填缓存，随后联网同步
@@ -550,7 +550,7 @@ static NSString * _Nullable SPSafeSocialIDString(id _Nullable val) {
             self.roomLocallyDetached = YES;
             self.scheduledLeadToken += 1;
             if (!wasDetached) {
-                [SPToast showMessage:@"已切歌，房间同步已暂离 · 点底部「同听中」返回"];
+                [SPToast showMessage:SPText(@"已切歌，房间同步已暂离 · 点底部「同听中」返回")];
             }
             [[NSNotificationCenter defaultCenter] postNotificationName:SPSocialRoomDidUpdateNotification object:self];
         }
@@ -563,7 +563,7 @@ static NSString * _Nullable SPSafeSocialIDString(id _Nullable val) {
     if (!room) return;
 
     if (player.state == SPPlaybackStateFailed && room.currentTrack != nil && !self.roomLocallyDetached) {
-        self.roomPlaybackWarning = @"这首歌你暂时无法播放（版权受限），已静音等待下一首";
+        self.roomPlaybackWarning = SPText(@"这首歌你暂时无法播放（版权受限），已静音等待下一首");
         [[NSNotificationCenter defaultCenter] postNotificationName:SPSocialRoomDidUpdateNotification object:self];
         return;
     }
@@ -578,7 +578,7 @@ static NSString * _Nullable SPSafeSocialIDString(id _Nullable val) {
         } else {
             self.roomLocallyDetached = YES;
             self.scheduledLeadToken += 1;
-            [SPToast showMessage:@"已本地暂停 · 点底部「同听中」可恢复同步"];
+            [SPToast showMessage:SPText(@"已本地暂停 · 点底部「同听中」可恢复同步")];
             [[NSNotificationCenter defaultCenter] postNotificationName:SPSocialRoomDidUpdateNotification object:self];
         }
     } else if (player.state == SPPlaybackStatePlaying && !room.isPlaying) {
@@ -695,7 +695,7 @@ static NSString * _Nullable SPSafeSocialIDString(id _Nullable val) {
         [[SPSocialAPIClient shared] sendMessageToConversationId:conv.conversationId
                                                     clientMsgId:NSUUID.UUID.UUIDString
                                                            type:@"track"
-                                                           body:[NSString stringWithFormat:@"分享歌曲：%@", track.name ?: @""]
+                                                           body:[NSString stringWithFormat:SPText(@"分享歌曲：%@"), track.name ?: @""]
                                                         payload:SPSocialTrackToDictionary(track)
                                                      completion:^(SPSocialMessage *message, NSError *sendErr) {
             if (message && !sendErr) {
@@ -721,10 +721,10 @@ static NSString * _Nullable SPSafeSocialIDString(id _Nullable val) {
         }
         NSDictionary *payload = @{
             @"roomId": room.roomId ?: @"",
-            @"roomName": room.name ?: @"一起听房间",
+            @"roomName": room.name ?: SPText(@"一起听房间"),
             @"inviteCode": room.inviteCode ?: @"",
         };
-        NSString *body = [NSString stringWithFormat:@"邀请你加入一起听房间「%@」（邀请码：%@）", room.name ?: @"", room.inviteCode ?: @""];
+        NSString *body = [NSString stringWithFormat:SPText(@"邀请你加入一起听房间「%@」（邀请码：%@）"), room.name ?: @"", room.inviteCode ?: @""];
         [[SPSocialAPIClient shared] sendMessageToConversationId:conv.conversationId
                                                     clientMsgId:NSUUID.UUID.UUIDString
                                                            type:@"room_invite"
@@ -883,7 +883,7 @@ static NSString * _Nullable SPSafeSocialIDString(id _Nullable val) {
     if (!sameTrack) {
         if (shouldPlay && leadDelayMs > 120) {
             // 1.5s 预缓冲窗口：先加载曲目，待服务器开始时刻一到立即起播
-            [player prepareTracks:@[room.currentTrack] startIndex:0 contextTitle:[NSString stringWithFormat:@"一起听 · %@", room.name]];
+            [player prepareTracks:@[room.currentTrack] startIndex:0 contextTitle:[NSString stringWithFormat:SPText(@"一起听 · %@"), room.name]];
             __weak typeof(self) weakSelf = self;
             dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(leadDelayMs * NSEC_PER_MSEC)), dispatch_get_main_queue(), ^{
                 __strong typeof(weakSelf) strongSelf = weakSelf;
@@ -893,7 +893,7 @@ static NSString * _Nullable SPSafeSocialIDString(id _Nullable val) {
                 strongSelf.applyingRemoteRoomState = NO;
             });
         } else if (shouldPlay) {
-            [player playTracks:@[room.currentTrack] startIndex:0 contextTitle:[NSString stringWithFormat:@"一起听 · %@", room.name]];
+            [player playTracks:@[room.currentTrack] startIndex:0 contextTitle:[NSString stringWithFormat:SPText(@"一起听 · %@"), room.name]];
             if (expectedSec > 1.0) {
                 __weak typeof(self) weakSelf = self;
                 dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.65 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
@@ -905,7 +905,7 @@ static NSString * _Nullable SPSafeSocialIDString(id _Nullable val) {
                 });
             }
         } else {
-            [player prepareTracks:@[room.currentTrack] startIndex:0 contextTitle:[NSString stringWithFormat:@"一起听 · %@", room.name]];
+            [player prepareTracks:@[room.currentTrack] startIndex:0 contextTitle:[NSString stringWithFormat:SPText(@"一起听 · %@"), room.name]];
             NSTimeInterval pausedTarget = alreadyFinished ? room.currentTrack.duration : (room.pausedPositionMs / 1000.0);
             if (pausedTarget > 0) {
                 [player seekToTime:pausedTarget];
@@ -1144,11 +1144,11 @@ static NSString * _Nullable SPSafeSocialIDString(id _Nullable val) {
 
     if ([event isEqualToString:@"presence.update"] || [event isEqualToString:@"nowplaying.update"] || [event isEqualToString:@"social.follow"] || [event isEqualToString:@"social.unfollow"]) {
         if ([event isEqualToString:@"social.follow"]) {
-            NSString *nick = [data[@"followerNickname"] isKindOfClass:NSString.class] ? data[@"followerNickname"] : @"新朋友";
+            NSString *nick = [data[@"followerNickname"] isKindOfClass:NSString.class] ? data[@"followerNickname"] : SPText(@"新朋友");
             BOOL becameFriends = [data[@"becameFriends"] respondsToSelector:@selector(boolValue)] && [data[@"becameFriends"] boolValue];
             [SPToast showMessage:becameFriends
-                ? [NSString stringWithFormat:@"你和 %@ 已互相关注成为好友", nick]
-                : [NSString stringWithFormat:@"%@ 关注了你", nick]];
+                ? [NSString stringWithFormat:SPText(@"你和 %@ 已互相关注成为好友"), nick]
+                : [NSString stringWithFormat:SPText(@"%@ 关注了你"), nick]];
         }
         [self refreshFriendsAndActivity:nil];
         [self refreshProfileAndCounts:nil];
@@ -1248,11 +1248,11 @@ static NSString * _Nullable SPSafeSocialIDString(id _Nullable val) {
             }
             NSString *sysText = nil;
             if ([action isEqualToString:@"joined"] && actorName.length > 0) {
-                sysText = [NSString stringWithFormat:@"%@ 加入了房间", actorName];
+                sysText = [NSString stringWithFormat:SPText(@"%@ 加入了房间"), actorName];
             } else if ([action isEqualToString:@"left"] && actorName.length > 0) {
-                sysText = [NSString stringWithFormat:@"%@ 离开了房间", actorName];
+                sysText = [NSString stringWithFormat:SPText(@"%@ 离开了房间"), actorName];
             } else if ([action isEqualToString:@"host_transferred"] && actorName.length > 0) {
-                sysText = [NSString stringWithFormat:@"%@ 成为了新房主", actorName];
+                sysText = [NSString stringWithFormat:SPText(@"%@ 成为了新房主"), actorName];
             }
             if (sysText.length > 0) {
                 [self appendLocalRoomSystemMessage:sysText];
@@ -1287,10 +1287,10 @@ static NSString * _Nullable SPSafeSocialIDString(id _Nullable val) {
             NSInteger cnt = [data[@"count"] respondsToSelector:@selector(integerValue)] ? [data[@"count"] integerValue] : 1;
             NSInteger req = [data[@"required"] respondsToSelector:@selector(integerValue)] ? [data[@"required"] integerValue] : 1;
             BOOL passed = [data[@"passed"] respondsToSelector:@selector(boolValue)] && [data[@"passed"] boolValue];
-            NSString *voter = [data[@"voterNickname"] isKindOfClass:NSString.class] ? data[@"voterNickname"] : @"成员";
+            NSString *voter = [data[@"voterNickname"] isKindOfClass:NSString.class] ? data[@"voterNickname"] : SPText(@"成员");
             NSString *txt = passed
-                ? [NSString stringWithFormat:@"投票切歌已通过（%ld/%ld），正在切换下一首", (long)cnt, (long)req]
-                : [NSString stringWithFormat:@"%@ 发起投票切歌（%ld/%ld）", voter, (long)cnt, (long)req];
+                ? [NSString stringWithFormat:SPText(@"投票切歌已通过（%ld/%ld），正在切换下一首"), (long)cnt, (long)req]
+                : [NSString stringWithFormat:SPText(@"%@ 发起投票切歌（%ld/%ld）"), voter, (long)cnt, (long)req];
             [self appendLocalRoomSystemMessage:txt];
         }
     } else if ([event isEqualToString:@"room.chat"]) {
@@ -1310,7 +1310,7 @@ static NSString * _Nullable SPSafeSocialIDString(id _Nullable val) {
     } else if ([event isEqualToString:@"room.closed"]) {
         NSString *rid = SPSafeSocialIDString(data[@"roomId"]);
         if (self.activeRoom && [self.activeRoom.roomId isEqualToString:rid]) {
-            NSString *closedRoomName = self.activeRoom.name ?: @"一起听房间";
+            NSString *closedRoomName = self.activeRoom.name ?: SPText(@"一起听房间");
             NSArray<SPTrack *> *playedSnapshot = [self activeRoomPlayedTracks];
             [self stopRoomSyncEngine];
             self.activeRoom = nil;

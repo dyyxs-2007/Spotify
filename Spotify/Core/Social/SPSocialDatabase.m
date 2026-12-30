@@ -274,7 +274,7 @@
         if (![orig isKindOfClass:NSDictionary.class]) return;
         NSMutableDictionary *mut = [orig mutableCopy];
         mut[@"type"] = @"recalled";
-        mut[@"body"] = @"撤回了一条消息";
+        mut[@"body"] = SPText(@"撤回了一条消息");
         mut[@"recalled"] = @YES;
         [mut removeObjectForKey:@"payload"];
         NSString *updatedJSON = [self jsonStringFromObject:mut];

@@ -76,7 +76,7 @@
 
         _queueNextBtn = [SPScaleButton buttonWithType:UIButtonTypeSystem];
         [_queueNextBtn sp_setSymbol:@"text.insert" size:15 weight:UIImageSymbolWeightSemibold animated:NO];
-        _queueNextBtn.accessibilityLabel = @"下一首播放";
+        _queueNextBtn.accessibilityLabel = SPText(@"下一首播放");
         _queueNextBtn.hidden = YES;
         [_queueNextBtn addTarget:self action:@selector(queueNextTapped) forControlEvents:UIControlEventTouchUpInside];
         [_bubbleView addSubview:_queueNextBtn];
@@ -131,7 +131,7 @@
         self.bodyLabel.font = SPTheme.captionFont;
         self.bodyLabel.textColor = SPTheme.textSecondaryColor;
         self.bodyLabel.textAlignment = NSTextAlignmentCenter;
-        self.bodyLabel.text = isMe ? @"你撤回了一条消息" : @"对方撤回了一条消息";
+        self.bodyLabel.text = isMe ? SPText(@"你撤回了一条消息") : SPText(@"对方撤回了一条消息");
         [self.bubbleView mas_remakeConstraints:^(MASConstraintMaker *make) {
             make.top.equalTo(self.contentView).offset(6);
             make.bottom.equalTo(self.contentView).offset(-6);
@@ -157,7 +157,7 @@
         ? (kCALayerMinXMinYCorner | kCALayerMaxXMinYCorner | kCALayerMinXMaxYCorner)
         : (kCALayerMinXMinYCorner | kCALayerMaxXMinYCorner | kCALayerMaxXMaxYCorner);
     self.receiptLabel.hidden = !showRead;
-    self.receiptLabel.text = showRead ? @"已读" : nil;
+    self.receiptLabel.text = showRead ? SPText(@"已读") : nil;
 
     [self.bubbleView mas_remakeConstraints:^(MASConstraintMaker *make) {
         make.top.equalTo(self.contentView).offset(5);
@@ -189,7 +189,7 @@
         [self.cardCover sp_setImageWithURLString:t.coverURL placeholderColor:SPTheme.highlightColor];
         self.cardTitle.text = t.name;
         self.cardTitle.textColor = isMe ? meFg : SPTheme.textPrimaryColor;
-        self.cardSub.text = [NSString stringWithFormat:@"♪ %@ · 点此播放", [t artistNames]];
+        self.cardSub.text = [NSString stringWithFormat:SPText(@"♪ %@ · 点此播放"), [t artistNames]];
         self.cardSub.textColor = isMe ? [meFg colorWithAlphaComponent:0.8] : SPTheme.textSecondaryColor;
 
         [self.cardCover mas_remakeConstraints:^(MASConstraintMaker *make) {
@@ -220,11 +220,11 @@
         self.queueNextBtn.hidden = YES;
         self.cardCover.image = [SPTheme symbol:@"headphones.circle.fill" size:36 weight:UIImageSymbolWeightRegular];
         self.cardCover.tintColor = isMe ? meFg : SPTheme.socialBlueColor;
-        NSString *rName = [message.payload[@"roomName"] isKindOfClass:NSString.class] ? message.payload[@"roomName"] : @"一起听房间";
+        NSString *rName = [message.payload[@"roomName"] isKindOfClass:NSString.class] ? message.payload[@"roomName"] : SPText(@"一起听房间");
         NSString *code = [message.payload[@"inviteCode"] isKindOfClass:NSString.class] ? message.payload[@"inviteCode"] : @"";
-        self.cardTitle.text = [NSString stringWithFormat:@"一起听 · %@", rName];
+        self.cardTitle.text = [NSString stringWithFormat:SPText(@"一起听 · %@"), rName];
         self.cardTitle.textColor = isMe ? meFg : SPTheme.textPrimaryColor;
-        self.cardSub.text = [NSString stringWithFormat:@"邀请码 %@ · 点击立即加入", code];
+        self.cardSub.text = [NSString stringWithFormat:SPText(@"邀请码 %@ · 点击立即加入"), code];
         self.cardSub.textColor = isMe ? [meFg colorWithAlphaComponent:0.85] : SPTheme.socialBlueColor;
 
         [self.cardCover mas_remakeConstraints:^(MASConstraintMaker *make) {
@@ -361,7 +361,7 @@
     [navBar addSubview:backBtn];
 
     _titleLabel = [UILabel new];
-    _titleLabel.text = self.conversation.peer.nickname ?: @"好友私聊";
+    _titleLabel.text = self.conversation.peer.nickname ?: SPText(@"好友私聊");
     _titleLabel.font = [SPTheme fontOfSize:16 weight:UIFontWeightBold];
     _titleLabel.textColor = SPTheme.textPrimaryColor;
     _titleLabel.textAlignment = NSTextAlignmentCenter;
@@ -390,7 +390,7 @@
     SPScaleButton *shareTrackBtn = [SPScaleButton buttonWithType:UIButtonTypeSystem];
     [shareTrackBtn sp_setSymbol:@"music.note" size:17 weight:UIImageSymbolWeightMedium animated:NO];
     shareTrackBtn.tintColor = SPTheme.socialBlueColor;
-    shareTrackBtn.accessibilityLabel = @"分享当前歌曲或一起听";
+    shareTrackBtn.accessibilityLabel = SPText(@"分享当前歌曲或一起听");
     [shareTrackBtn addTarget:self action:@selector(plusActionTapped) forControlEvents:UIControlEventTouchUpInside];
     [navBar addSubview:shareTrackBtn];
 
@@ -435,7 +435,7 @@
     }];
 
     _emptyLabel = [UILabel new];
-    _emptyLabel.text = @"暂无聊天记录\n打个招呼，或点左下角 + 分享一首喜欢的歌";
+    _emptyLabel.text = SPText(@"暂无聊天记录\n打个招呼，或点左下角 + 分享一首喜欢的歌");
     _emptyLabel.font = [SPTheme fontOfSize:13 weight:UIFontWeightMedium];
     _emptyLabel.textColor = SPTheme.textSecondaryColor;
     _emptyLabel.textAlignment = NSTextAlignmentCenter;
@@ -456,7 +456,7 @@
     [_composerBar addSubview:fieldWrap];
 
     _inputField = [UITextField new];
-    _inputField.placeholder = self.conversation.peer.status.isBusy ? @"对方忙碌中，消息将静音送达..." : @"发一条消息...";
+    _inputField.placeholder = self.conversation.peer.status.isBusy ? SPText(@"对方忙碌中，消息将静音送达...") : SPText(@"发一条消息...");
     _inputField.font = [SPTheme fontOfSize:15 weight:UIFontWeightRegular];
     _inputField.textColor = SPTheme.textPrimaryColor;
     _inputField.tintColor = SPTheme.socialBlueColor;
@@ -534,13 +534,13 @@
 
 - (void)updateHeaderSubtitleTyping:(BOOL)typing {
     if (typing) {
-        self.subtitleLabel.text = @"对方正在输入...";
+        self.subtitleLabel.text = SPText(@"对方正在输入...");
         self.subtitleLabel.textColor = SPTheme.socialBlueColor;
     } else if (self.conversation.peer.status.displayText.length > 0) {
         self.subtitleLabel.text = self.conversation.peer.status.displayText;
         self.subtitleLabel.textColor = SPTheme.textSecondaryColor;
     } else {
-        self.subtitleLabel.text = self.conversation.peer.online ? @"在线" : @"离线";
+        self.subtitleLabel.text = self.conversation.peer.online ? SPText(@"在线") : SPText(@"离线");
         self.subtitleLabel.textColor = self.conversation.peer.online ? SPTheme.socialBlueColor : SPTheme.textSecondaryColor;
     }
 }
@@ -647,7 +647,7 @@
         if ([m.messageId isEqualToString:mid]) {
             m.recalled = YES;
             m.type = @"recalled";
-            m.body = @"撤回了一条消息";
+            m.body = SPText(@"撤回了一条消息");
             m.payload = nil;
             break;
         }
@@ -704,7 +704,7 @@
                                                        body:text
                                                     payload:nil
                                                  completion:^(SPSocialMessage *message, NSError *error) {
-        if (error) { [SPToast showMessage:error.localizedDescription ?: @"发送失败"]; return; }
+        if (error) { [SPToast showMessage:error.localizedDescription ?: SPText(@"发送失败")]; return; }
         if (message) {
             [[SPSocialDatabase shared] saveMessages:@[message] forConversationId:weakSelf.conversation.conversationId];
             [weakSelf upsertMessage:message scrollAnimated:YES];
@@ -728,14 +728,14 @@
     if (curTrack) {
         [opts addObject:[SPBottomSheetOption optionWithIcon:@"music.note"
                                                   iconColor:SPTheme.accentColor
-                                                      title:@"分享当前正在播放的歌曲"
-                                                   subtitle:[NSString stringWithFormat:@"《%@》 · %@", curTrack.name, [curTrack artistNames]]
+                                                      title:SPText(@"分享当前正在播放的歌曲")
+                                                   subtitle:[NSString stringWithFormat:SPText(@"《%@》 · %@"), curTrack.name, [curTrack artistNames]]
                                                    selected:NO
                                                      action:^{
             [[SPSocialAPIClient shared] sendMessageToConversationId:weakSelf.conversation.conversationId
                                                         clientMsgId:NSUUID.UUID.UUIDString
                                                                type:@"track"
-                                                               body:[NSString stringWithFormat:@"分享歌曲：%@", curTrack.name]
+                                                               body:[NSString stringWithFormat:SPText(@"分享歌曲：%@"), curTrack.name]
                                                             payload:SPSocialTrackToDictionary(curTrack)
                                                          completion:^(SPSocialMessage *message, NSError *err) {
                 if (err) { [SPToast showMessage:err.localizedDescription]; return; }
@@ -752,36 +752,36 @@
     if (activeRoom) {
         [opts addObject:[SPBottomSheetOption optionWithIcon:@"headphones"
                                                   iconColor:SPTheme.socialBlueColor
-                                                      title:[NSString stringWithFormat:@"邀请加入房间「%@」", activeRoom.name]
-                                                   subtitle:[NSString stringWithFormat:@"发送邀请卡片（邀请码 %@）", activeRoom.inviteCode]
+                                                      title:[NSString stringWithFormat:SPText(@"邀请加入房间「%@」"), activeRoom.name]
+                                                   subtitle:[NSString stringWithFormat:SPText(@"发送邀请卡片（邀请码 %@）"), activeRoom.inviteCode]
                                                    selected:NO
                                                      action:^{
             [[SPSocialManager shared] inviteFriendId:weakSelf.conversation.peer.userId toActiveRoom:^(BOOL ok, NSError *err) {
-                [SPToast showMessage:ok ? @"已发送一起听房间邀请" : (err.localizedDescription ?: @"发送邀请失败")];
+                [SPToast showMessage:ok ? SPText(@"已发送一起听房间邀请") : (err.localizedDescription ?: SPText(@"发送邀请失败"))];
             }];
         }]];
     } else {
         [opts addObject:[SPBottomSheetOption optionWithIcon:@"headphones"
                                                   iconColor:SPTheme.socialBlueColor
-                                                      title:@"新建一起听房间并邀请 TA"
-                                                   subtitle:@"自动创建房间并向对方发送私聊邀请卡片"
+                                                      title:SPText(@"新建一起听房间并邀请 TA")
+                                                   subtitle:SPText(@"自动创建房间并向对方发送私聊邀请卡片")
                                                    selected:NO
                                                      action:^{
-            NSString *rName = [NSString stringWithFormat:@"和 %@ 一起听", weakSelf.conversation.peer.nickname ?: @"好友"];
+            NSString *rName = [NSString stringWithFormat:SPText(@"和 %@ 一起听"), weakSelf.conversation.peer.nickname ?: SPText(@"好友")];
             [[SPSocialManager shared] createAndJoinRoomNamed:rName
                                                      privacy:@"friends"
                                                  controlMode:@"everyone"
                                                 initialTrack:[SPPlayerService shared].currentTrack
                                                   completion:^(SPSocialRoom *room, NSError *err) {
-                if (err || !room) { [SPToast showMessage:err.localizedDescription ?: @"建房失败"]; return; }
+                if (err || !room) { [SPToast showMessage:err.localizedDescription ?: SPText(@"建房失败")]; return; }
                 [[SPSocialManager shared] inviteFriendId:weakSelf.conversation.peer.userId toActiveRoom:nil];
                 [weakSelf.navigationController pushViewController:[SPListenRoomViewController new] animated:YES];
             }];
         }]];
     }
 
-    SPBottomSheetController *sheet = [SPBottomSheetController optionsSheetWithTitle:@"分享给好友"
-                                                                           subtitle:@"发送音乐卡片或邀请对方一起听歌"
+    SPBottomSheetController *sheet = [SPBottomSheetController optionsSheetWithTitle:SPText(@"分享给好友")
+                                                                           subtitle:SPText(@"发送音乐卡片或邀请对方一起听歌")
                                                                          headerIcon:@"paperplane.fill"
                                                                     headerIconColor:SPTheme.socialBlueColor
                                                                             options:opts];
@@ -809,14 +809,14 @@
         if (msg.recalled) return;
         if (msg.sharedTrack) {
             [SPHaptics medium];
-            [[SPPlayerService shared] playTracks:@[msg.sharedTrack] startIndex:0 contextTitle:@"好友分享"];
-            [SPToast showMessage:[NSString stringWithFormat:@"正在播放「%@」", msg.sharedTrack.name]];
+            [[SPPlayerService shared] playTracks:@[msg.sharedTrack] startIndex:0 contextTitle:SPText(@"好友分享")];
+            [SPToast showMessage:[NSString stringWithFormat:SPText(@"正在播放「%@」"), msg.sharedTrack.name]];
         } else if ([msg.type isEqualToString:@"room_invite"]) {
             NSString *rid = [msg.payload[@"roomId"] isKindOfClass:NSString.class] ? msg.payload[@"roomId"] : nil;
             NSString *code = [msg.payload[@"inviteCode"] isKindOfClass:NSString.class] ? msg.payload[@"inviteCode"] : nil;
             [SPHaptics medium];
             [[SPSocialManager shared] joinRoomWithId:rid inviteCode:code completion:^(SPSocialRoom *room, NSError *err) {
-                if (err || !room) { [SPToast showMessage:err.localizedDescription ?: @"房间已关闭或无效"]; return; }
+                if (err || !room) { [SPToast showMessage:err.localizedDescription ?: SPText(@"房间已关闭或无效")]; return; }
                 [weakSelf.navigationController pushViewController:[SPListenRoomViewController new] animated:YES];
             }];
         }
@@ -825,34 +825,34 @@
         if (!msg.sharedTrack) return;
         [SPHaptics light];
         [[SPPlayerService shared] insertNextTrack:msg.sharedTrack];
-        [SPToast showMessage:[NSString stringWithFormat:@"已将「%@」设为下一首播放", msg.sharedTrack.name]];
+        [SPToast showMessage:[NSString stringWithFormat:SPText(@"已将「%@」设为下一首播放"), msg.sharedTrack.name]];
     };
     cell.onLongPress = ^{
         if (!isMe || msg.recalled || msg.messageId.length == 0) return;
         [SPHaptics medium];
         SPBottomSheetOption *recallOpt = [SPBottomSheetOption optionWithIcon:@"arrow.uturn.backward"
                                                                    iconColor:SPTheme.dangerColor
-                                                                       title:@"撤回这条消息"
-                                                                    subtitle:@"2 分钟内发出的消息支持双方同步撤回"
+                                                                       title:SPText(@"撤回这条消息")
+                                                                    subtitle:SPText(@"2 分钟内发出的消息支持双方同步撤回")
                                                                     selected:NO
                                                                       action:^{
             [[SPSocialAPIClient shared] recallDirectMessageId:msg.messageId completion:^(BOOL recalled, NSError *err) {
                 if (err || !recalled) {
-                    [SPToast showMessage:err.localizedDescription ?: @"撤回失败"];
+                    [SPToast showMessage:err.localizedDescription ?: SPText(@"撤回失败")];
                     return;
                 }
                 msg.recalled = YES;
                 msg.type = @"recalled";
-                msg.body = @"撤回了一条消息";
+                msg.body = SPText(@"撤回了一条消息");
                 msg.payload = nil;
                 [[SPSocialDatabase shared] markMessageRecalledWithId:msg.messageId inConversationId:weakSelf.conversation.conversationId];
                 [[SPSocialManager shared] refreshConversations:nil];
                 [weakSelf.tableView reloadData];
-                [SPToast showMessage:@"消息已撤回"];
+                [SPToast showMessage:SPText(@"消息已撤回")];
             }];
         }];
         recallOpt.destructive = YES;
-        SPBottomSheetController *sheet = [SPBottomSheetController optionsSheetWithTitle:@"消息操作"
+        SPBottomSheetController *sheet = [SPBottomSheetController optionsSheetWithTitle:SPText(@"消息操作")
                                                                                subtitle:nil
                                                                              headerIcon:@"ellipsis.bubble"
                                                                         headerIconColor:SPTheme.textSecondaryColor

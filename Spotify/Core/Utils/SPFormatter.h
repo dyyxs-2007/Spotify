@@ -18,6 +18,8 @@ NS_ASSUME_NONNULL_BEGIN
 /// 按当前时间返回 "早上好/下午好/晚上好"
 + (NSString *)greeting;
 
++ (NSDateFormatter *)monthDayDisplayFormatter;
+
 @end
 
 NS_ASSUME_NONNULL_END

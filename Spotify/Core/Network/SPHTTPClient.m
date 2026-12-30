@@ -182,7 +182,7 @@ static CFAbsoluteTime sYezauRelayUntil = 0;
         if (!data || data.length == 0) {
             NSError *emptyErr = [NSError errorWithDomain:SPHTTPErrorDomain
                                                     code:(http ? http.statusCode : -1)
-                                                userInfo:@{NSLocalizedDescriptionKey: @"服务器未返回数据"}];
+                                                userInfo:@{NSLocalizedDescriptionKey: SPText(@"服务器未返回数据")}];
             if (completion) completion(nil, emptyErr);
             return;
         }
@@ -192,7 +192,7 @@ static CFAbsoluteTime sYezauRelayUntil = 0;
         if (jsonErr || ![obj isKindOfClass:NSDictionary.class]) {
             NSError *parseErr = [NSError errorWithDomain:SPHTTPErrorDomain
                                                     code:(http ? http.statusCode : -2)
-                                                userInfo:@{NSLocalizedDescriptionKey: @"响应格式解析失败"}];
+                                                userInfo:@{NSLocalizedDescriptionKey: SPText(@"响应格式解析失败")}];
             if (completion) completion(nil, parseErr);
             return;
         }
@@ -204,11 +204,11 @@ static CFAbsoluteTime sYezauRelayUntil = 0;
             NSString *msg = [dict[@"message"] isKindOfClass:NSString.class] ? dict[@"message"]
                           : ([dict[@"msg"] isKindOfClass:NSString.class] ? dict[@"msg"] : nil);
             if (msg.length == 0) {
-                msg = [NSString stringWithFormat:@"请求失败 (code=%ld)", (long)(!httpOK && http ? http.statusCode : apiCode)];
+                msg = [NSString stringWithFormat:SPText(@"请求失败 (code=%ld)"), (long)(!httpOK && http ? http.statusCode : apiCode)];
             }
             NSError *apiErr = [NSError errorWithDomain:SPHTTPErrorDomain
                                                   code:apiCode
-                                              userInfo:@{NSLocalizedDescriptionKey: msg, @"payload": dict}];
+                                              userInfo:@{NSLocalizedDescriptionKey: SPText(msg), @"payload": dict}];
             if (completion) completion(nil, apiErr);
             return;
         }

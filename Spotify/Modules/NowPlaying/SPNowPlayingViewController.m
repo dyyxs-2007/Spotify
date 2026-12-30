@@ -403,7 +403,7 @@
     _moreButton = [self iconButton:@"ellipsis" size:20 weight:UIImageSymbolWeightMedium action:@selector(moreTapped)];
 
     _contextSubLabel = [UILabel new];
-    _contextSubLabel.text = @"正在播放自";
+    _contextSubLabel.text = SPText(@"正在播放自");
     _contextSubLabel.font = [SPTheme fontOfSize:11 weight:UIFontWeightMedium];
     _contextSubLabel.textColor = [UIColor colorWithWhite:1 alpha:0.7];
     _contextSubLabel.textAlignment = NSTextAlignmentCenter;
@@ -617,7 +617,7 @@
     SPScaleButton *queueBtn = [self iconButton:@"list.bullet" size:20 weight:UIImageSymbolWeightMedium action:@selector(queueTapped)];
 
     UIButtonConfiguration *lyricsPillCfg = [UIButtonConfiguration plainButtonConfiguration];
-    lyricsPillCfg.title = @"歌词";
+    lyricsPillCfg.title = SPText(@"歌词");
     lyricsPillCfg.image = [SPTheme symbol:@"quote.bubble" size:13 weight:UIImageSymbolWeightSemibold];
     lyricsPillCfg.imagePadding = 5;
     lyricsPillCfg.baseForegroundColor = [UIColor colorWithWhite:1 alpha:0.86];
@@ -822,14 +822,14 @@
     [discRing addSubview:discIcon];
 
     UILabel *titleLabel = [UILabel new];
-    titleLabel.text = @"还没有在播放的歌";
+    titleLabel.text = SPText(@"还没有在播放的歌");
     titleLabel.font = [SPTheme fontOfSize:22 weight:UIFontWeightBold];
     titleLabel.textColor = UIColor.whiteColor;
     titleLabel.textAlignment = NSTextAlignmentCenter;
     [centerBox addSubview:titleLabel];
 
     UILabel *subLabel = [UILabel new];
-    subLabel.text = @"从首页或音乐库挑一首开始吧";
+    subLabel.text = SPText(@"从首页或音乐库挑一首开始吧");
     subLabel.font = [SPTheme fontOfSize:13 weight:UIFontWeightRegular];
     subLabel.textColor = [UIColor colorWithWhite:1.0 alpha:0.62];
     subLabel.textAlignment = NSTextAlignmentCenter;
@@ -841,7 +841,7 @@
     homeBtn.backgroundColor = SPTheme.brandGreenColor;
     homeBtn.layer.cornerRadius = 24;
     homeBtn.layer.cornerCurve = kCACornerCurveContinuous;
-    [homeBtn setTitle:@"去首页发现音乐" forState:UIControlStateNormal];
+    [homeBtn setTitle:SPText(@"去首页发现音乐") forState:UIControlStateNormal];
     [homeBtn setTitleColor:SPTheme.onAccentColor forState:UIControlStateNormal];
     homeBtn.titleLabel.font = [SPTheme fontOfSize:15 weight:UIFontWeightBold];
     [homeBtn addTarget:self action:@selector(emptyDiscoverTapped) forControlEvents:UIControlEventTouchUpInside];
@@ -853,7 +853,7 @@
     libBtn.layer.cornerCurve = kCACornerCurveContinuous;
     libBtn.layer.borderWidth = 1.0 / UIScreen.mainScreen.scale;
     libBtn.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.18].CGColor;
-    [libBtn setTitle:@"前往我的音乐库" forState:UIControlStateNormal];
+    [libBtn setTitle:SPText(@"前往我的音乐库") forState:UIControlStateNormal];
     [libBtn setTitleColor:UIColor.whiteColor forState:UIControlStateNormal];
     libBtn.titleLabel.font = [SPTheme fontOfSize:15 weight:UIFontWeightSemibold];
     [libBtn addTarget:self action:@selector(emptyLibraryTapped) forControlEvents:UIControlEventTouchUpInside];
@@ -1087,7 +1087,7 @@ shouldBeRequiredToFailByGestureRecognizer:(UIGestureRecognizer *)otherGestureRec
         self.centerCard.likeButton.alpha = 1.0;
         self.centerCard.likeButton.userInteractionEnabled = YES;
         self.contextSubLabel.text = @"";
-        self.contextTitleLabel.text = @"正在播放";
+        self.contextTitleLabel.text = SPText(@"正在播放");
         self.topMiniTrackBar.alpha = 0.0;
         self.topMiniTrackBar.userInteractionEnabled = NO;
         self.contextTitleStack.alpha = 1.0;
@@ -1104,7 +1104,7 @@ shouldBeRequiredToFailByGestureRecognizer:(UIGestureRecognizer *)otherGestureRec
         return;
     }
 
-    self.contextSubLabel.text = @"正在播放自";
+    self.contextSubLabel.text = SPText(@"正在播放自");
     self.moreButton.hidden = NO;
     self.mainScrollView.hidden = NO;
     self.emptyStateView.hidden = YES;
@@ -1227,7 +1227,7 @@ shouldBeRequiredToFailByGestureRecognizer:(UIGestureRecognizer *)otherGestureRec
     self.centerCard.likeButton.alpha = 1.0;
     self.centerCard.likeButton.userInteractionEnabled = YES;
 
-    NSString *targetSub = @"正在播放自";
+    NSString *targetSub = SPText(@"正在播放自");
     NSString *targetTitle = player.contextTitle ?: track.album.name ?: @"";
     if (![self.contextTitleLabel.text isEqualToString:targetTitle]) {
         self.contextSubLabel.text = targetSub;
@@ -1262,8 +1262,8 @@ shouldBeRequiredToFailByGestureRecognizer:(UIGestureRecognizer *)otherGestureRec
     UIButtonConfiguration *cfg = [self.roomReturnPill.configuration copy];
     cfg.baseForegroundColor = accent;
     cfg.title = mgr.roomLocallyDetached
-        ? [NSString stringWithFormat:@"回到一起听 · %@（已暂离）", room.name ?: @"房间"]
-        : [NSString stringWithFormat:@"回到一起听 · %@", room.name ?: @"房间"];
+        ? [NSString stringWithFormat:SPText(@"回到一起听 · %@（已暂离）"), room.name ?: SPText(@"房间")]
+        : [NSString stringWithFormat:SPText(@"回到一起听 · %@"), room.name ?: SPText(@"房间")];
     self.roomReturnPill.configuration = cfg;
     self.roomReturnPill.layer.borderColor = [accent colorWithAlphaComponent:0.42].CGColor;
     [self.view bringSubviewToFront:self.roomReturnPill];
@@ -1474,34 +1474,34 @@ shouldBeRequiredToFailByGestureRecognizer:(UIGestureRecognizer *)otherGestureRec
     __weak typeof(self) weakSelf = self;
     BOOL isLiked = [[SPLibraryStore shared] isTrackLiked:track.identifier];
     NSString *roomActionTitle = [SPSocialManager shared].activeRoom
-        ? @"同步切歌到当前一起听房间"
-        : @"用这首歌开启一起听房间";
+        ? SPText(@"同步切歌到当前一起听房间")
+        : SPText(@"用这首歌开启一起听房间");
 
     NSArray<SPBottomSheetOption *> *opts = @[
         [SPBottomSheetOption optionWithIcon:(isLiked ? @"heart.fill" : @"heart")
                                   iconColor:SPTheme.accentColor
-                                      title:(isLiked ? @"取消喜欢" : @"喜欢这首歌")
+                                      title:(isLiked ? SPText(@"取消喜欢") : SPText(@"喜欢这首歌"))
                                    subtitle:nil
                                    selected:NO
                                      action:^{ [weakSelf likeTapped]; }],
         [SPBottomSheetOption optionWithIcon:@"text.badge.plus"
                                   iconColor:SPTheme.textPrimaryColor
-                                      title:@"添加到歌单"
+                                      title:SPText(@"添加到歌单")
                                    subtitle:nil
                                    selected:NO
                                      action:^{ [SPLibraryActionSheet presentAddTrack:track toPlaylistFrom:weakSelf]; }],
         [SPBottomSheetOption optionWithIcon:@"text.insert"
                                   iconColor:SPTheme.textPrimaryColor
-                                      title:@"下一首播放"
+                                      title:SPText(@"下一首播放")
                                    subtitle:nil
                                    selected:NO
                                      action:^{
             [[SPPlayerService shared] insertNextTrack:track];
-            [SPToast showMessage:@"已添加到下一首播放"];
+            [SPToast showMessage:SPText(@"已添加到下一首播放")];
         }],
         [SPBottomSheetOption optionWithIcon:@"paperplane"
                                   iconColor:SPTheme.socialBlueColor
-                                      title:@"分享给好友"
+                                      title:SPText(@"分享给好友")
                                    subtitle:nil
                                    selected:NO
                                      action:^{ [weakSelf shareTrackToFriend:track]; }],
@@ -1513,18 +1513,18 @@ shouldBeRequiredToFailByGestureRecognizer:(UIGestureRecognizer *)otherGestureRec
                                      action:^{ [weakSelf listenTogetherWithTrack:track]; }],
         [SPBottomSheetOption optionWithIcon:@"photo"
                                   iconColor:SPTheme.textSecondaryColor
-                                      title:@"查看高清封面"
+                                      title:SPText(@"查看高清封面")
                                    subtitle:nil
                                    selected:NO
                                      action:^{ [weakSelf presentCoverPreview]; }],
         [SPBottomSheetOption optionWithIcon:@"quote.bubble"
                                   iconColor:SPTheme.textSecondaryColor
-                                      title:@"全屏实时歌词"
+                                      title:SPText(@"全屏实时歌词")
                                    subtitle:nil
                                    selected:NO
                                      action:^{ [weakSelf presentFullScreenLyrics]; }],
     ];
-    SPBottomSheetController *sheet = [SPBottomSheetController optionsSheetWithTitle:track.name ?: @"正在播放"
+    SPBottomSheetController *sheet = [SPBottomSheetController optionsSheetWithTitle:track.name ?: SPText(@"正在播放")
                                                                            subtitle:[track artistNames]
                                                                          headerIcon:@"music.note"
                                                                     headerIconColor:SPTheme.accentColor
@@ -1536,13 +1536,13 @@ shouldBeRequiredToFailByGestureRecognizer:(UIGestureRecognizer *)otherGestureRec
 - (void)shareTrackToFriend:(SPTrack *)track {
     SPSocialManager *mgr = [SPSocialManager shared];
     if (!mgr.isCloudSessionActive) {
-        [SPToast showMessage:@"请先登录云端社交账号"];
+        [SPToast showMessage:SPText(@"请先登录云端社交账号")];
         return;
     }
     NSArray<SPSocialUser *> *friends = mgr.friends;
     if (friends.count == 0) {
         [mgr refreshFriendsAndActivity:nil];
-        [SPToast showMessage:@"暂无互关好友，可在左侧边栏「好友与动态」添加"];
+        [SPToast showMessage:SPText(@"暂无互关好友，可在左侧边栏「好友与动态」添加")];
         return;
     }
     NSMutableArray<SPBottomSheetOption *> *opts = [NSMutableArray array];
@@ -1555,15 +1555,15 @@ shouldBeRequiredToFailByGestureRecognizer:(UIGestureRecognizer *)otherGestureRec
                                                      action:^{
             [mgr shareTrack:track toFriendId:f.userId completion:^(BOOL success, NSError *error) {
                 if (success) {
-                    [SPToast showMessage:[NSString stringWithFormat:@"已分享给 %@", f.nickname]];
+                    [SPToast showMessage:[NSString stringWithFormat:SPText(@"已分享给 %@"), f.nickname]];
                 } else {
-                    [SPToast showMessage:error.localizedDescription ?: @"分享失败"];
+                    [SPToast showMessage:error.localizedDescription ?: SPText(@"分享失败")];
                 }
             }];
         }]];
     }
-    SPBottomSheetController *picker = [SPBottomSheetController optionsSheetWithTitle:@"分享给互关好友"
-                                                                            subtitle:[NSString stringWithFormat:@"《%@》 · %@", track.name, [track artistNames]]
+    SPBottomSheetController *picker = [SPBottomSheetController optionsSheetWithTitle:SPText(@"分享给互关好友")
+                                                                            subtitle:[NSString stringWithFormat:SPText(@"《%@》 · %@"), track.name, [track artistNames]]
                                                                           headerIcon:@"paperplane.fill"
                                                                      headerIconColor:SPTheme.accentColor
                                                                              options:opts];
@@ -1573,32 +1573,32 @@ shouldBeRequiredToFailByGestureRecognizer:(UIGestureRecognizer *)otherGestureRec
 - (void)listenTogetherWithTrack:(SPTrack *)track {
     SPSocialManager *mgr = [SPSocialManager shared];
     if (!mgr.isCloudSessionActive) {
-        [SPToast showMessage:@"请先登录云端社交账号"];
+        [SPToast showMessage:SPText(@"请先登录云端社交账号")];
         return;
     }
     if (mgr.activeRoom) {
         if (!mgr.canControlActiveRoom) {
-            [SPToast showMessage:@"当前房间仅房主可控播"];
+            [SPToast showMessage:SPText(@"当前房间仅房主可控播")];
             return;
         }
         [mgr roomSwitchToTrack:track completion:^(NSError *error) {
             if (error) {
-                [SPToast showMessage:error.localizedDescription ?: @"房间切歌失败"];
+                [SPToast showMessage:error.localizedDescription ?: SPText(@"房间切歌失败")];
             } else {
-                [SPToast showMessage:[NSString stringWithFormat:@"已在房间「%@」切歌", mgr.activeRoom.name]];
+                [SPToast showMessage:[NSString stringWithFormat:SPText(@"已在房间「%@」切歌"), mgr.activeRoom.name]];
             }
         }];
         return;
     }
-    NSString *nick = mgr.meProfile.nickname ?: [SPAuthService shared].currentUser.nickname ?: @"我";
-    NSString *roomName = [NSString stringWithFormat:@"%@ 的一起听", nick];
+    NSString *nick = mgr.meProfile.nickname ?: [SPAuthService shared].currentUser.nickname ?: SPText(@"我");
+    NSString *roomName = [NSString stringWithFormat:SPText(@"%@ 的一起听"), nick];
     __weak typeof(self) weakSelf = self;
     [mgr createAndJoinRoomNamed:roomName privacy:@"friends" controlMode:@"everyone" initialTrack:track completion:^(SPSocialRoom *room, NSError *error) {
         if (error || !room) {
-            [SPToast showMessage:error.localizedDescription ?: @"创建一起听房间失败"];
+            [SPToast showMessage:error.localizedDescription ?: SPText(@"创建一起听房间失败")];
             return;
         }
-        [SPToast showMessage:[NSString stringWithFormat:@"已开启房间，邀请码：%@", room.inviteCode]];
+        [SPToast showMessage:[NSString stringWithFormat:SPText(@"已开启房间，邀请码：%@"), room.inviteCode]];
         UIViewController *root = weakSelf.view.window.rootViewController;
         [weakSelf dismissViewControllerAnimated:YES completion:^{
             if ([root isKindOfClass:SPRootViewController.class]) {
@@ -1614,7 +1614,7 @@ shouldBeRequiredToFailByGestureRecognizer:(UIGestureRecognizer *)otherGestureRec
     [SPHaptics medium];
     BOOL likedNow = [[SPLibraryStore shared] toggleLikeTrack:track];
     [self syncLikeButtonAnimated:YES];
-    [SPToast showMessage:likedNow ? @"已添加到「已点赞的歌曲」" : @"已取消点赞"];
+    [SPToast showMessage:likedNow ? SPText(@"已添加到「已点赞的歌曲」") : SPText(@"已取消点赞")];
 }
 
 - (void)sliderTouchDown {

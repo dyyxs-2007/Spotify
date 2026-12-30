@@ -225,18 +225,18 @@
         if (user.status.displayText.length > 0) {
             self.statusLabel.text = [NSString stringWithFormat:@"%@%@ · @%@",
                                      user.status.displayText,
-                                     user.status.isBusy ? @" (忙碌)" : @"",
+                                     user.status.isBusy ? SPText(@" (忙碌)") : @"",
                                      user.username];
         } else if (user.nowPlaying && user.nowPlaying.isPlaying && user.nowPlaying.track.name.length > 0) {
-            self.statusLabel.text = [NSString stringWithFormat:@"🎧 正在听 %@ · @%@",
+            self.statusLabel.text = [NSString stringWithFormat:SPText(@"🎧 正在听 %@ · @%@"),
                                      user.nowPlaying.track.name,
                                      user.username];
         } else {
-            self.statusLabel.text = [NSString stringWithFormat:@"@%@ · %@", user.username, user.online ? @"在线" : @"离线"];
+            self.statusLabel.text = [NSString stringWithFormat:@"@%@ · %@", user.username, user.online ? SPText(@"在线") : SPText(@"离线")];
         }
     } else {
         // 互关好友 / 关注 / 粉丝 / 搜索结果保持清爽联系人样式，仅在「好友动态」展示心情状态与当前听歌
-        NSString *relTag = user.isFriend ? @"互关好友" : (user.isFollowedBy ? @"关注了你" : (user.online ? @"在线" : @"离线"));
+        NSString *relTag = user.isFriend ? SPText(@"互关好友") : (user.isFollowedBy ? SPText(@"关注了你") : (user.online ? SPText(@"在线") : SPText(@"离线")));
         self.statusLabel.text = [NSString stringWithFormat:@"@%@ · %@", user.username, relTag];
     }
 
@@ -244,17 +244,17 @@
         self.actionButton.backgroundColor = UIColor.clearColor;
         self.actionButton.layer.borderWidth = 1.0;
         self.actionButton.layer.borderColor = [[SPTheme.textPrimaryColor colorWithAlphaComponent:0.22] resolvedColorWithTraitCollection:tc].CGColor;
-        [self.actionButton setTitle:@"私聊" forState:UIControlStateNormal];
+        [self.actionButton setTitle:SPText(@"私聊") forState:UIControlStateNormal];
         [self.actionButton setTitleColor:SPTheme.textPrimaryColor forState:UIControlStateNormal];
     } else if (user.isFollowing) {
         self.actionButton.backgroundColor = SPTheme.highlightColor;
         self.actionButton.layer.borderWidth = 0;
-        [self.actionButton setTitle:@"已关注" forState:UIControlStateNormal];
+        [self.actionButton setTitle:SPText(@"已关注") forState:UIControlStateNormal];
         [self.actionButton setTitleColor:SPTheme.textSecondaryColor forState:UIControlStateNormal];
     } else {
         self.actionButton.backgroundColor = SPTheme.selectedChipBackgroundColor;
         self.actionButton.layer.borderWidth = 0;
-        [self.actionButton setTitle:(user.isFollowedBy ? @"回关" : @"关注") forState:UIControlStateNormal];
+        [self.actionButton setTitle:(user.isFollowedBy ? SPText(@"回关") : SPText(@"关注")) forState:UIControlStateNormal];
         [self.actionButton setTitleColor:SPTheme.selectedChipTextColor forState:UIControlStateNormal];
     }
 
@@ -265,7 +265,7 @@
         self.nowPlayingStrip.backgroundColor = [SPTheme.socialBlueColor colorWithAlphaComponent:0.12];
         [self.npCover sp_setImageWithURLString:user.nowPlaying.track.coverURL placeholderColor:SPTheme.highlightColor];
         self.npText.textColor = SPTheme.socialBlueColor;
-        self.npText.text = [NSString stringWithFormat:@"一起听「%@」", user.activeRoomName ?: @"房间"];
+        self.npText.text = [NSString stringWithFormat:SPText(@"一起听「%@」"), user.activeRoomName ?: SPText(@"房间")];
         self.npPlayIcon.image = [SPTheme symbol:@"headphones" size:12 weight:UIImageSymbolWeightSemibold];
         self.npPlayIcon.tintColor = SPTheme.socialBlueColor;
         [self.nowPlayingStrip mas_remakeConstraints:^(MASConstraintMaker *make) {
@@ -333,6 +333,7 @@
 @property (nonatomic, strong) UIView *navHairline;
 @property (nonatomic, strong) UIView *searchBox;
 @property (nonatomic, strong) UITextField *searchField;
+@property (nonatomic, strong) UIScrollView *chipScroll;
 @property (nonatomic, copy) NSArray<UIButton *> *chipButtons;
 @property (nonatomic, assign) NSInteger selectedTab; // 0:动态 1:好友 2:关注 3:粉丝
 @property (nonatomic, strong) UITableView *tableView;
@@ -394,7 +395,7 @@
     [navBar addSubview:backBtn];
 
     UILabel *titleLabel = [UILabel new];
-    titleLabel.text = @"好友与动态";
+    titleLabel.text = SPText(@"好友与动态");
     titleLabel.font = SPTheme.title1Font;
     titleLabel.textColor = SPTheme.textPrimaryColor;
     [navBar addSubview:titleLabel];
@@ -419,7 +420,7 @@
     [searchBox addSubview:sIcon];
 
     _searchField = [UITextField new];
-    _searchField.placeholder = @"搜索用户名或昵称";
+    _searchField.placeholder = SPText(@"搜索用户名或昵称");
     _searchField.font = SPTheme.subheadFont;
     _searchField.textColor = SPTheme.textPrimaryColor;
     _searchField.tintColor = SPTheme.socialBlueColor;
@@ -431,7 +432,7 @@
     [searchBox addSubview:_searchField];
 
     // Filter chips
-    NSArray<NSString *> *titles = @[@"好友动态", @"互关好友", @"关注", @"粉丝"];
+    NSArray<NSString *> *titles = @[SPText(@"好友动态"), SPText(@"互关好友"), SPText(@"关注"), SPText(@"粉丝")];
     NSMutableArray<UIButton *> *btns = [NSMutableArray array];
     for (NSInteger i = 0; i < (NSInteger)titles.count; i++) {
         UIButtonConfiguration *cfg = [UIButtonConfiguration filledButtonConfiguration];
@@ -454,7 +455,12 @@
     UIStackView *chipStack = [[UIStackView alloc] initWithArrangedSubviews:btns];
     chipStack.axis = UILayoutConstraintAxisHorizontal;
     chipStack.spacing = 8;
-    [self.view addSubview:chipStack];
+    UIScrollView *chipScroll = [UIScrollView new];
+    self.chipScroll = chipScroll;
+    chipScroll.showsHorizontalScrollIndicator = NO;
+    chipScroll.contentInsetAdjustmentBehavior = UIScrollViewContentInsetAdjustmentNever;
+    [self.view addSubview:chipScroll];
+    [chipScroll addSubview:chipStack];
 
     _tableView = [[UITableView alloc] initWithFrame:CGRectZero style:UITableViewStylePlain];
     _tableView.backgroundColor = UIColor.clearColor;
@@ -516,12 +522,22 @@
         make.right.equalTo(searchBox).offset(-8);
         make.top.bottom.equalTo(searchBox);
     }];
-    [chipStack mas_makeConstraints:^(MASConstraintMaker *make) {
+    [chipScroll mas_makeConstraints:^(MASConstraintMaker *make) {
         make.top.equalTo(searchBox.mas_bottom).offset(12);
-        make.left.equalTo(self.view).offset(SPMarginHorizontal);
+        make.left.right.equalTo(self.view);
+        make.height.mas_equalTo(36);
     }];
+    chipStack.translatesAutoresizingMaskIntoConstraints = NO;
+    UILayoutGuide *content = chipScroll.contentLayoutGuide;
+    [NSLayoutConstraint activateConstraints:@[
+        [chipStack.leadingAnchor constraintEqualToAnchor:content.leadingAnchor constant:SPMarginHorizontal],
+        [chipStack.trailingAnchor constraintEqualToAnchor:content.trailingAnchor constant:-SPMarginHorizontal],
+        [chipStack.topAnchor constraintEqualToAnchor:content.topAnchor],
+        [chipStack.bottomAnchor constraintEqualToAnchor:content.bottomAnchor],
+        [chipStack.heightAnchor constraintEqualToAnchor:chipScroll.frameLayoutGuide.heightAnchor]
+    ]];
     [_tableView mas_makeConstraints:^(MASConstraintMaker *make) {
-        make.top.equalTo(chipStack.mas_bottom).offset(8);
+        make.top.equalTo(chipScroll.mas_bottom).offset(8);
         make.left.right.bottom.equalTo(self.view);
     }];
     [_emptyLabel mas_makeConstraints:^(MASConstraintMaker *make) {
@@ -556,13 +572,13 @@
     NSArray *items = [self currentItems];
     self.emptyLabel.hidden = (items.count > 0);
     if (![SPSocialManager shared].isCloudSessionActive) {
-        self.emptyLabel.text = @"请先登录云端社交账号以查看好友与动态";
+        self.emptyLabel.text = SPText(@"请先登录云端社交账号以查看好友与动态");
     } else if (self.isSearching) {
-        self.emptyLabel.text = @"未找到匹配的用户";
+        self.emptyLabel.text = SPText(@"未找到匹配的用户");
     } else if (self.selectedTab == 1) {
-        self.emptyLabel.text = @"还没有互关好友\n在上方搜索用户名，双方互相关注即自动成为好友";
+        self.emptyLabel.text = SPText(@"还没有互关好友\n在上方搜索用户名，双方互相关注即自动成为好友");
     } else {
-        self.emptyLabel.text = @"暂无内容，去上方搜索栏关注你的第一个好友吧";
+        self.emptyLabel.text = SPText(@"暂无内容，去上方搜索栏关注你的第一个好友吧");
     }
     [self.tableView reloadData];
 }
@@ -581,6 +597,9 @@
         self.searchResults = @[];
         [self.searchField resignFirstResponder];
     }
+    UIScrollView *scroll = self.chipScroll;
+    CGRect frame = [sender convertRect:sender.bounds toView:scroll];
+    [scroll scrollRectToVisible:CGRectInset(frame, -SPMarginHorizontal, 0) animated:!UIAccessibilityIsReduceMotionEnabled()];
     self.selectedTab = sender.tag;
     [self updateChipStyles];
     [self reloadDisplay];
@@ -661,13 +680,13 @@
                 if (conv && !err) {
                     [weakSelf.navigationController pushViewController:[[SPChatViewController alloc] initWithConversation:conv] animated:YES];
                 } else {
-                    [SPToast showMessage:err.localizedDescription ?: @"无法打开私聊"];
+                    [SPToast showMessage:err.localizedDescription ?: SPText(@"无法打开私聊")];
                 }
             }];
         } else if (user.isFollowing) {
             [[SPSocialAPIClient shared] unfollowUserId:user.userId completion:^(BOOL ok, NSError *err) {
                 if (!err) {
-                    [SPToast showMessage:@"已取消关注"];
+                    [SPToast showMessage:SPText(@"已取消关注")];
                     [[SPSocialManager shared] refreshFriendsAndActivity:nil];
                     [[SPSocialManager shared] refreshProfileAndCounts:nil];
                     if (weakSelf.isSearching) [weakSelf searchChanged];
@@ -676,7 +695,7 @@
         } else {
             [[SPSocialAPIClient shared] followUserId:user.userId completion:^(BOOL following, BOOL isFriend, NSString *msg, NSError *err) {
                 if (err) { [SPToast showMessage:err.localizedDescription]; return; }
-                [SPToast showMessage:msg ?: (isFriend ? @"已互关成为好友" : @"关注成功")];
+                [SPToast showMessage:msg ?: (isFriend ? SPText(@"已互关成为好友") : SPText(@"关注成功"))];
                 [[SPSocialManager shared] refreshFriendsAndActivity:nil];
                 [[SPSocialManager shared] refreshProfileAndCounts:nil];
                 if (weakSelf.isSearching) [weakSelf searchChanged];
@@ -691,14 +710,14 @@
                 if (room && !err) {
                     [weakSelf.navigationController pushViewController:[SPListenRoomViewController new] animated:YES];
                 } else {
-                    [SPToast showMessage:err.localizedDescription ?: @"加入房间失败"];
+                    [SPToast showMessage:err.localizedDescription ?: SPText(@"加入房间失败")];
                 }
             }];
         } else if (user.nowPlaying.track) {
             [[SPPlayerService shared] playTracks:@[user.nowPlaying.track]
                                       startIndex:0
-                                    contextTitle:[NSString stringWithFormat:@"%@ 正在听", user.nickname]];
-            [SPToast showMessage:[NSString stringWithFormat:@"正在播放「%@」", user.nowPlaying.track.name]];
+                                    contextTitle:[NSString stringWithFormat:SPText(@"%@ 正在听"), user.nickname]];
+            [SPToast showMessage:[NSString stringWithFormat:SPText(@"正在播放「%@」"), user.nowPlaying.track.name]];
         }
     };
     return cell;
@@ -718,7 +737,7 @@
 
     __weak typeof(self) weakSelf = self;
     UIContextualAction *removeAct = [UIContextualAction contextualActionWithStyle:UIContextualActionStyleDestructive
-                                                                            title:@"删除好友"
+                                                                            title:SPText(@"删除好友")
                                                                           handler:^(UIContextualAction *action, UIView *sourceView, void (^completionHandler)(BOOL)) {
         completionHandler(YES);
         [weakSelf confirmRemoveFriend:user];
@@ -733,17 +752,17 @@
     if (!user || user.userId.length == 0) return;
     [SPHaptics medium];
     __weak typeof(self) weakSelf = self;
-    SPBottomSheetController *sheet = [SPBottomSheetController confirmSheetWithTitle:@"删除好友"
-                                                                           subtitle:[NSString stringWithFormat:@"删除 %@ 后将解除双方互关好友关系，不会拉黑对方，后续仍可重新关注。", user.nickname ?: user.username ?: @"该好友"]
+    SPBottomSheetController *sheet = [SPBottomSheetController confirmSheetWithTitle:SPText(@"删除好友")
+                                                                           subtitle:[NSString stringWithFormat:SPText(@"删除 %@ 后将解除双方互关好友关系，不会拉黑对方，后续仍可重新关注。"), user.nickname ?: user.username ?: SPText(@"该好友")]
                                                                          headerIcon:@"person.badge.minus"
                                                                     headerIconColor:SPTheme.dangerColor
                                                                       highlightCode:nil
-                                                                       primaryTitle:@"确认删除好友"
+                                                                       primaryTitle:SPText(@"确认删除好友")
                                                                         destructive:YES
                                                                              action:^{
         [[SPSocialAPIClient shared] removeFriendUserId:user.userId completion:^(BOOL success, NSError *error) {
-            if (error) { [SPToast showMessage:error.localizedDescription ?: @"删除失败"]; return; }
-            [SPToast showMessage:@"已删除好友"];
+            if (error) { [SPToast showMessage:error.localizedDescription ?: SPText(@"删除失败")]; return; }
+            [SPToast showMessage:SPText(@"已删除好友")];
             [[SPSocialManager shared] refreshFriendsAndActivity:nil];
             [[SPSocialManager shared] refreshProfileAndCounts:nil];
             if (weakSelf.isSearching) [weakSelf searchChanged];
