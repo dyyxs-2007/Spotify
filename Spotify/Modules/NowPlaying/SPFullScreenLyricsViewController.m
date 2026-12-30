@@ -337,7 +337,7 @@
     };
     _translationButton = [SPScaleButton buttonWithType:UIButtonTypeCustom];
     _translationButton.configuration = transCfg;
-    [_translationButton setTitle:NSLocalizedString(@"译", nil) forState:UIControlStateNormal];
+    [_translationButton setTitle:SPText(@"译") forState:UIControlStateNormal];
     _translationButton.layer.cornerRadius = 13;
     _translationButton.layer.cornerCurve = kCACornerCurveContinuous;
     [_translationButton addTarget:self action:@selector(translationTapped) forControlEvents:UIControlEventTouchUpInside];
@@ -584,7 +584,7 @@
     [self updateTranslationButtonAppearance];
     if (!document || document.lines.count == 0) {
         self.emptyLabel.hidden = NO;
-        self.emptyLabel.text = document.isInstrumental ? NSLocalizedString(@"纯音乐，请尽情欣赏", nil) : NSLocalizedString(@"这首歌暂未收录歌词", nil);
+        self.emptyLabel.text = document.isInstrumental ? SPText(@"纯音乐，请尽情欣赏") : SPText(@"这首歌暂未收录歌词");
     } else {
         self.emptyLabel.hidden = YES;
     }

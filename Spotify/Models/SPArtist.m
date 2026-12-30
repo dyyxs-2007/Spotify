@@ -9,7 +9,7 @@
 
 - (SPMediaType)mediaType { return SPMediaTypeArtist; }
 - (NSString *)title { return self.name ?: @""; }
-- (NSString *)subtitle { return NSLocalizedString(@"艺人", nil); }
+- (NSString *)subtitle { return SPText(@"艺人"); }
 - (UIColor *)themeColor { return nil; }
 
 @end

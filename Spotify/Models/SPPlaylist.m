@@ -21,10 +21,10 @@ NSString * const SPLikedSongsPlaylistId = @"liked";
 - (SPMediaType)mediaType { return SPMediaTypePlaylist; }
 - (NSString *)title { return self.name ?: @""; }
 - (NSString *)subtitle {
-    if (self.isLikedSongs) return [NSString stringWithFormat:NSLocalizedString(@"歌单 · %lu 首歌曲", nil), (unsigned long)self.tracks.count];
-    if (self.isPodcast) return self.creatorName.length ? [NSString stringWithFormat:NSLocalizedString(@"播客 · %@", nil), self.creatorName] : NSLocalizedString(@"播客电台", nil);
-    if ([self.identifier hasPrefix:@"user_pl_"]) return [NSString stringWithFormat:NSLocalizedString(@"自建歌单 · %lu 首", nil), (unsigned long)self.tracks.count];
-    return self.creatorName.length ? [NSString stringWithFormat:NSLocalizedString(@"歌单 · %@", nil), self.creatorName] : NSLocalizedString(@"歌单", nil);
+    if (self.isLikedSongs) return [NSString stringWithFormat:SPText(@"歌单 · %lu 首歌曲"), (unsigned long)self.tracks.count];
+    if (self.isPodcast) return self.creatorName.length ? [NSString stringWithFormat:SPText(@"播客 · %@"), self.creatorName] : SPText(@"播客电台");
+    if ([self.identifier hasPrefix:@"user_pl_"]) return [NSString stringWithFormat:SPText(@"自建歌单 · %lu 首"), (unsigned long)self.tracks.count];
+    return self.creatorName.length ? [NSString stringWithFormat:SPText(@"歌单 · %@"), self.creatorName] : SPText(@"歌单");
 }
 - (UIColor *)themeColor { return [UIColor sp_colorWithHexString:self.colorHex]; }
 

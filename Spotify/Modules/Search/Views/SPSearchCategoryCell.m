@@ -66,7 +66,7 @@
 }
 
 - (void)configureWithCategory:(SPSearchCategory *)category {
-    self.titleLabel.text = category.name;
+    self.titleLabel.text = SPText(category.name);
     self.contentView.backgroundColor = [UIColor sp_colorWithHexString:category.colorHex] ?: SPTheme.highlightColor;
     [self.coverView sp_setImageWithURLString:category.coverURL placeholderColor:self.contentView.backgroundColor];
 }

@@ -24,23 +24,23 @@
 static NSString *SPStatsFormatCompactDuration(NSTimeInterval seconds) {
     if (seconds <= 0.5) return @"—";
     if (seconds < 60.0) {
-        return [NSString stringWithFormat:NSLocalizedString(@"%ld秒", nil), (long)MAX(1, llround(seconds))];
+        return [NSString stringWithFormat:SPText(@"%ld秒"), (long)MAX(1, llround(seconds))];
     }
     if (seconds < 7200.0) {
-        return [NSString stringWithFormat:NSLocalizedString(@"%ld分钟", nil), (long)MAX(1, llround(seconds / 60.0))];
+        return [NSString stringWithFormat:SPText(@"%ld分钟"), (long)MAX(1, llround(seconds / 60.0))];
     }
-    return [NSString stringWithFormat:NSLocalizedString(@"%.1f小时", nil), seconds / 3600.0];
+    return [NSString stringWithFormat:SPText(@"%.1f小时"), seconds / 3600.0];
 }
 
 static NSString *SPStatsFormatSpacedDuration(NSTimeInterval seconds) {
-    if (seconds <= 0.5) return NSLocalizedString(@"0 分钟", nil);
+    if (seconds <= 0.5) return SPText(@"0 分钟");
     if (seconds < 60.0) {
-        return [NSString stringWithFormat:NSLocalizedString(@"%ld 秒", nil), (long)MAX(1, llround(seconds))];
+        return [NSString stringWithFormat:SPText(@"%ld 秒"), (long)MAX(1, llround(seconds))];
     }
     if (seconds < 7200.0) {
-        return [NSString stringWithFormat:NSLocalizedString(@"%ld 分钟", nil), (long)MAX(1, llround(seconds / 60.0))];
+        return [NSString stringWithFormat:SPText(@"%ld 分钟"), (long)MAX(1, llround(seconds / 60.0))];
     }
-    return [NSString stringWithFormat:NSLocalizedString(@"%.1f 小时", nil), seconds / 3600.0];
+    return [NSString stringWithFormat:SPText(@"%.1f 小时"), seconds / 3600.0];
 }
 
 @interface SPHighlightRowButton : SPScaleButton
@@ -842,12 +842,12 @@ preserveSelection:(BOOL)preserveSelection {
     SPScaleButton *backBtn = [SPScaleButton buttonWithType:UIButtonTypeSystem];
     [backBtn sp_setSymbol:@"chevron.left" size:18 weight:UIImageSymbolWeightSemibold animated:NO];
     backBtn.tintColor = SPTheme.textPrimaryColor;
-    backBtn.accessibilityLabel = NSLocalizedString(@"返回", nil);
+    backBtn.accessibilityLabel = SPText(@"返回");
     [backBtn addTarget:self action:@selector(backTapped) forControlEvents:UIControlEventTouchUpInside];
     [_navBar addSubview:backBtn];
 
     _navTitleLabel = [UILabel new];
-    _navTitleLabel.text = NSLocalizedString(@"听歌统计", nil);
+    _navTitleLabel.text = SPText(@"听歌统计");
     _navTitleLabel.font = [SPTheme fontOfSize:16 weight:UIFontWeightBold];
     _navTitleLabel.textColor = SPTheme.textPrimaryColor;
     _navTitleLabel.alpha = 0.0;
@@ -856,7 +856,7 @@ preserveSelection:(BOOL)preserveSelection {
     _moreButton = [SPScaleButton buttonWithType:UIButtonTypeSystem];
     [_moreButton sp_setSymbol:@"ellipsis" size:18 weight:UIImageSymbolWeightMedium animated:NO];
     _moreButton.tintColor = SPTheme.textPrimaryColor;
-    _moreButton.accessibilityLabel = NSLocalizedString(@"更多选项", nil);
+    _moreButton.accessibilityLabel = SPText(@"更多选项");
     [_moreButton addTarget:self action:@selector(moreTapped) forControlEvents:UIControlEventTouchUpInside];
     [_navBar addSubview:_moreButton];
 
@@ -878,7 +878,7 @@ preserveSelection:(BOOL)preserveSelection {
     // 1. 开放式编辑页眉
     UIView *headerView = [UIView new];
     _pageTitleLabel = [UILabel new];
-    _pageTitleLabel.text = NSLocalizedString(@"听歌统计", nil);
+    _pageTitleLabel.text = SPText(@"听歌统计");
     _pageTitleLabel.font = [SPTheme fontOfSize:28 weight:UIFontWeightBold];
     _pageTitleLabel.textColor = SPTheme.textPrimaryColor;
     [headerView addSubview:_pageTitleLabel];
@@ -901,7 +901,7 @@ preserveSelection:(BOOL)preserveSelection {
 
     // 2. 下划线式时间范围标签页（按时间跨度递增：24 小时 · 近 7 日 · 近 14 日）
     _tabContainer = [UIView new];
-    NSArray<NSString *> *rangeTitles = @[NSLocalizedString(@"24 小时", nil), NSLocalizedString(@"近 7 日", nil), NSLocalizedString(@"近 14 日", nil)];
+    NSArray<NSString *> *rangeTitles = @[SPText(@"24 小时"), SPText(@"近 7 日"), SPText(@"近 14 日")];
     NSArray<NSNumber *> *rangeTags = @[@(SPListeningChartRangeHourly), @(SPListeningChartRange7Days), @(SPListeningChartRange14Days)];
     NSMutableArray<SPScaleButton *> *tabs = [NSMutableArray arrayWithCapacity:rangeTitles.count];
     for (NSInteger i = 0; i < (NSInteger)rangeTitles.count; i++) {
@@ -976,9 +976,9 @@ preserveSelection:(BOOL)preserveSelection {
     // 4. 无框细线三栏摘要带
     _statStripContainer = [UIView new];
     UILabel *minVal = nil, *playVal = nil, *periodVal = nil;
-    UIView *col1 = [self makeStatStripColumnWithCaption:NSLocalizedString(@"累计聆听", nil) valueLabel:&minVal];
-    UIView *col2 = [self makeStatStripColumnWithCaption:NSLocalizedString(@"播放次数", nil) valueLabel:&playVal];
-    UIView *col3 = [self makeStatStripColumnWithCaption:NSLocalizedString(@"活跃时段", nil) valueLabel:&periodVal];
+    UIView *col1 = [self makeStatStripColumnWithCaption:SPText(@"累计聆听") valueLabel:&minVal];
+    UIView *col2 = [self makeStatStripColumnWithCaption:SPText(@"播放次数") valueLabel:&playVal];
+    UIView *col3 = [self makeStatStripColumnWithCaption:SPText(@"活跃时段") valueLabel:&periodVal];
     _statMinutesValueLabel = minVal;
     _statPlaysValueLabel = playVal;
     _statPeriodValueLabel = periodVal;
@@ -1032,7 +1032,7 @@ preserveSelection:(BOOL)preserveSelection {
     // 5. 「时段分布」标题 + 24h 声波节律卡片（全页面唯一承载图形化分布的柔和面）
     _rhythmSectionView = [UIView new];
     UILabel *rhythmHeader = [UILabel new];
-    rhythmHeader.text = NSLocalizedString(@"时段分布", nil);
+    rhythmHeader.text = SPText(@"时段分布");
     rhythmHeader.font = [SPTheme fontOfSize:18 weight:UIFontWeightBold];
     rhythmHeader.textColor = SPTheme.textPrimaryColor;
     [_rhythmSectionView addSubview:rhythmHeader];
@@ -1056,7 +1056,7 @@ preserveSelection:(BOOL)preserveSelection {
     _rhythmDivider.backgroundColor = SPTheme.separatorColor;
     [_rhythmCard addSubview:_rhythmDivider];
 
-    NSArray<NSString *> *slotNames = @[NSLocalizedString(@"清晨", nil), NSLocalizedString(@"午后", nil), NSLocalizedString(@"傍晚", nil), NSLocalizedString(@"深夜", nil)];
+    NSArray<NSString *> *slotNames = @[SPText(@"清晨"), SPText(@"午后"), SPText(@"傍晚"), SPText(@"深夜")];
     NSMutableArray<UIView *> *slotItems = [NSMutableArray arrayWithCapacity:4];
     NSMutableArray<UILabel *> *pctLabels = [NSMutableArray arrayWithCapacity:4];
     for (NSString *slotName in slotNames) {
@@ -1126,7 +1126,7 @@ preserveSelection:(BOOL)preserveSelection {
     // 6. 「常听歌手」横向开放滑带
     _artistsSectionView = [UIView new];
     UILabel *artistsHeader = [UILabel new];
-    artistsHeader.text = NSLocalizedString(@"常听歌手", nil);
+    artistsHeader.text = SPText(@"常听歌手");
     artistsHeader.font = [SPTheme fontOfSize:18 weight:UIFontWeightBold];
     artistsHeader.textColor = SPTheme.textPrimaryColor;
     [_artistsSectionView addSubview:artistsHeader];
@@ -1160,7 +1160,7 @@ preserveSelection:(BOOL)preserveSelection {
     // 7. 「单曲排行」无框原生列表
     _tracksSectionView = [UIView new];
     UILabel *tracksHeader = [UILabel new];
-    tracksHeader.text = NSLocalizedString(@"单曲排行", nil);
+    tracksHeader.text = SPText(@"单曲排行");
     tracksHeader.font = [SPTheme fontOfSize:18 weight:UIFontWeightBold];
     tracksHeader.textColor = SPTheme.textPrimaryColor;
     [_tracksSectionView addSubview:tracksHeader];
@@ -1335,13 +1335,13 @@ preserveSelection:(BOOL)preserveSelection {
         [tab setTitleColor:(sel ? SPTheme.textPrimaryColor : SPTheme.textSecondaryColor) forState:UIControlStateNormal];
     }
     if (self.activeSnapshot.totalPlayCount == 0) {
-        self.pageSubtitleLabel.text = NSLocalizedString(@"实时记录你的真实聆听轨迹", nil);
+        self.pageSubtitleLabel.text = SPText(@"实时记录你的真实聆听轨迹");
     } else if (self.selectedRange == SPListeningChartRangeHourly) {
-        self.pageSubtitleLabel.text = NSLocalizedString(@"今日 24 小时实时分布", nil);
+        self.pageSubtitleLabel.text = SPText(@"今日 24 小时实时分布");
     } else if (self.selectedRange == SPListeningChartRange7Days) {
-        self.pageSubtitleLabel.text = NSLocalizedString(@"近 7 日真实聆听记录", nil);
+        self.pageSubtitleLabel.text = SPText(@"近 7 日真实聆听记录");
     } else {
-        self.pageSubtitleLabel.text = NSLocalizedString(@"近 14 日真实聆听记录", nil);
+        self.pageSubtitleLabel.text = SPText(@"近 14 日真实聆听记录");
     }
 }
 
@@ -1437,8 +1437,8 @@ preserveSelection:(BOOL)preserveSelection {
     [self refreshAmbientColorFromSnapshot:snap];
 
     self.statMinutesValueLabel.text = SPStatsFormatSpacedDuration(snap.totalMinutes * 60.0);
-    self.statPlaysValueLabel.text = [NSString stringWithFormat:NSLocalizedString(@"%lu 次", nil), (unsigned long)snap.totalPlayCount];
-    self.statPeriodValueLabel.text = snap.personaTitle ?: NSLocalizedString(@"暂无记录", nil);
+    self.statPlaysValueLabel.text = [NSString stringWithFormat:SPText(@"%lu 次"), (unsigned long)snap.totalPlayCount];
+    self.statPeriodValueLabel.text = snap.personaTitle ?: SPText(@"暂无记录");
 
     self.rhythmSubtitleLabel.text = snap.personaSummary;
     [self.rhythmSkylineView configureWithHourlyMinutes:snap.hourlyMinutes24
@@ -1477,21 +1477,21 @@ preserveSelection:(BOOL)preserveSelection {
 
 - (void)updateFocusReadoutWithPoint:(SPListeningChartPoint *)point {
     NSString *valueStr = @"0";
-    NSString *unitStr = NSLocalizedString(@" 分钟", nil);
+    NSString *unitStr = SPText(@" 分钟");
     if (point) {
         NSTimeInterval seconds = point.minutes * 60.0;
         if (seconds <= 0.5 && point.playCount > 0) {
             valueStr = @"<1";
-            unitStr = NSLocalizedString(@" 分钟", nil);
+            unitStr = SPText(@" 分钟");
         } else if (seconds > 0.5 && seconds < 60.0) {
             valueStr = [NSString stringWithFormat:@"%ld", (long)MAX(1, llround(seconds))];
-            unitStr = NSLocalizedString(@" 秒", nil);
+            unitStr = SPText(@" 秒");
         } else if (seconds >= 60.0 && seconds < 7200.0) {
             valueStr = [NSString stringWithFormat:@"%ld", (long)MAX(1, llround(seconds / 60.0))];
-            unitStr = NSLocalizedString(@" 分钟", nil);
+            unitStr = SPText(@" 分钟");
         } else if (seconds >= 7200.0) {
             valueStr = [NSString stringWithFormat:@"%.1f", seconds / 3600.0];
-            unitStr = NSLocalizedString(@" 小时", nil);
+            unitStr = SPText(@" 小时");
         }
     }
 
@@ -1506,10 +1506,10 @@ preserveSelection:(BOOL)preserveSelection {
     self.focusHeroLabel.attributedText = attr;
 
     if (point) {
-        self.focusDetailLabel.text = [NSString stringWithFormat:NSLocalizedString(@"%@ · 播放 %lu 次", nil),
+        self.focusDetailLabel.text = [NSString stringWithFormat:SPText(@"%@ · 播放 %lu 次"),
                                       point.detailTitle ?: @"", (unsigned long)point.playCount];
     } else {
-        self.focusDetailLabel.text = NSLocalizedString(@"暂无播放记录", nil);
+        self.focusDetailLabel.text = SPText(@"暂无播放记录");
     }
 }
 
@@ -1561,7 +1561,7 @@ preserveSelection:(BOOL)preserveSelection {
         [col addSubview:nameLbl];
 
         UILabel *subLbl = [UILabel new];
-        subLbl.text = [NSString stringWithFormat:NSLocalizedString(@"%lu次 · %@", nil),
+        subLbl.text = [NSString stringWithFormat:SPText(@"%lu次 · %@"),
                        (unsigned long)item.playCount,
                        SPStatsFormatCompactDuration(item.totalSeconds)];
         subLbl.font = [SPTheme monospacedDigitFontOfSize:11 weight:UIFontWeightMedium];
@@ -1597,14 +1597,14 @@ preserveSelection:(BOOL)preserveSelection {
         [emptyWrap addSubview:noteIcon];
 
         UILabel *emptyTitle = [UILabel new];
-        emptyTitle.text = NSLocalizedString(@"还没有听歌记录", nil);
+        emptyTitle.text = SPText(@"还没有听歌记录");
         emptyTitle.font = [SPTheme fontOfSize:15 weight:UIFontWeightSemibold];
         emptyTitle.textColor = SPTheme.textPrimaryColor;
         emptyTitle.textAlignment = NSTextAlignmentCenter;
         [emptyWrap addSubview:emptyTitle];
 
         UILabel *emptySub = [UILabel new];
-        emptySub.text = NSLocalizedString(@"播放喜欢的歌曲后，这里会实时记录你的真实聆听轨迹", nil);
+        emptySub.text = SPText(@"播放喜欢的歌曲后，这里会实时记录你的真实聆听轨迹");
         emptySub.font = [SPTheme fontOfSize:13 weight:UIFontWeightRegular];
         emptySub.textColor = SPTheme.textSecondaryColor;
         emptySub.textAlignment = NSTextAlignmentCenter;
@@ -1615,7 +1615,7 @@ preserveSelection:(BOOL)preserveSelection {
         goHomeBtn.backgroundColor = SPTheme.accentColor;
         goHomeBtn.layer.cornerRadius = 19;
         goHomeBtn.layer.cornerCurve = kCACornerCurveContinuous;
-        [goHomeBtn setTitle:NSLocalizedString(@"去首页发现音乐", nil) forState:UIControlStateNormal];
+        [goHomeBtn setTitle:SPText(@"去首页发现音乐") forState:UIControlStateNormal];
         goHomeBtn.titleLabel.font = [SPTheme fontOfSize:13 weight:UIFontWeightBold];
         [goHomeBtn setTitleColor:SPTheme.onAccentColor forState:UIControlStateNormal];
         [goHomeBtn addTarget:self action:@selector(backTapped) forControlEvents:UIControlEventTouchUpInside];
@@ -1709,7 +1709,7 @@ preserveSelection:(BOOL)preserveSelection {
         [barTrack addSubview:barFill];
 
         UILabel *countLbl = [UILabel new];
-        countLbl.text = [NSString stringWithFormat:NSLocalizedString(@"%lu 次", nil), (unsigned long)item.playCount];
+        countLbl.text = [NSString stringWithFormat:SPText(@"%lu 次"), (unsigned long)item.playCount];
         countLbl.font = [SPTheme monospacedDigitFontOfSize:13 weight:UIFontWeightSemibold];
         countLbl.textColor = SPTheme.textPrimaryColor;
         countLbl.textAlignment = NSTextAlignmentRight;
@@ -1799,23 +1799,23 @@ preserveSelection:(BOOL)preserveSelection {
     __weak typeof(self) weakSelf = self;
     SPBottomSheetOption *shareCardOpt = [SPBottomSheetOption optionWithIcon:@"square.and.arrow.up"
                                                                   iconColor:SPTheme.socialBlueColor
-                                                                      title:NSLocalizedString(@"生成听歌分享卡 (Wrapped)", nil)
-                                                                   subtitle:NSLocalizedString(@"生成竖版听歌报告海报，支持保存相册或发给好友", nil)
+                                                                      title:SPText(@"生成听歌分享卡 (Wrapped)")
+                                                                   subtitle:SPText(@"生成竖版听歌报告海报，支持保存相册或发给好友")
                                                                    selected:NO
                                                                      action:^{
         [weakSelf shareWrappedPosterCard];
     }];
     SPBottomSheetOption *clearOpt = [SPBottomSheetOption optionWithIcon:@"trash"
                                                               iconColor:SPTheme.dangerColor
-                                                                  title:NSLocalizedString(@"清空本账号听歌统计", nil)
-                                                               subtitle:NSLocalizedString(@"仅清除本地累计统计，不影响「最近收听」列表", nil)
+                                                                  title:SPText(@"清空本账号听歌统计")
+                                                               subtitle:SPText(@"仅清除本地累计统计，不影响「最近收听」列表")
                                                                selected:NO
                                                                  action:^{
         [[SPListeningStatsStore shared] clearCurrentUserStats];
-        [SPToast showMessage:NSLocalizedString(@"已清空当前账号听歌统计", nil)];
+        [SPToast showMessage:SPText(@"已清空当前账号听歌统计")];
     }];
     clearOpt.destructive = YES;
-    SPBottomSheetController *sheet = [SPBottomSheetController optionsSheetWithTitle:NSLocalizedString(@"听歌统计", nil)
+    SPBottomSheetController *sheet = [SPBottomSheetController optionsSheetWithTitle:SPText(@"听歌统计")
                                                                            subtitle:nil
                                                                          headerIcon:@"chart.line.uptrend.xyaxis"
                                                                     headerIconColor:SPTheme.accentColor
@@ -1860,8 +1860,8 @@ preserveSelection:(BOOL)preserveSelection {
             NSKernAttributeName: @4.0,
         }];
 
-        NSString *nick = [SPAuthService shared].currentUser.nickname ?: NSLocalizedString(@"我的音乐报告", nil);
-        [[NSString stringWithFormat:NSLocalizedString(@"%@ 的听歌报告", nil), nick] drawInRect:CGRectMake(84, 186, 912, 110) withAttributes:@{
+        NSString *nick = [SPAuthService shared].currentUser.nickname ?: SPText(@"我的音乐报告");
+        [[NSString stringWithFormat:SPText(@"%@ 的听歌报告"), nick] drawInRect:CGRectMake(84, 186, 912, 110) withAttributes:@{
             NSFontAttributeName: [SPTheme fontOfSize:64 weight:UIFontWeightBold],
             NSForegroundColorAttributeName: UIColor.whiteColor,
         }];
@@ -1872,9 +1872,9 @@ preserveSelection:(BOOL)preserveSelection {
             NSFontAttributeName: [SPTheme monospacedDigitFontOfSize:92 weight:UIFontWeightBold],
             NSForegroundColorAttributeName: UIColor.whiteColor,
         }];
-        NSString *metaLine = [NSString stringWithFormat:NSLocalizedString(@"累计播放 %lu 次  ·  %@", nil),
+        NSString *metaLine = [NSString stringWithFormat:SPText(@"累计播放 %lu 次  ·  %@"),
                               (unsigned long)snap.totalPlayCount,
-                              snap.personaTitle ?: NSLocalizedString(@"音乐探索者", nil)];
+                              snap.personaTitle ?: SPText(@"音乐探索者")];
         [metaLine drawAtPoint:CGPointMake(84, 466) withAttributes:@{
             NSFontAttributeName: [SPTheme fontOfSize:34 weight:UIFontWeightMedium],
             NSForegroundColorAttributeName: [UIColor colorWithWhite:1.0 alpha:0.74],
@@ -1882,7 +1882,7 @@ preserveSelection:(BOOL)preserveSelection {
 
         // 常听歌手 Top 3
         CGFloat y = 620;
-        [NSLocalizedString(@"最常听的艺人", nil) drawAtPoint:CGPointMake(84, y) withAttributes:@{
+        [SPText(@"最常听的艺人") drawAtPoint:CGPointMake(84, y) withAttributes:@{
             NSFontAttributeName: [SPTheme fontOfSize:30 weight:UIFontWeightSemibold],
             NSForegroundColorAttributeName: [UIColor colorWithWhite:1.0 alpha:0.55],
         }];
@@ -1898,7 +1898,7 @@ preserveSelection:(BOOL)preserveSelection {
             y += 74;
         }
         if (maxArt == 0) {
-            [NSLocalizedString(@"继续聆听，解锁你的年度艺人榜", nil) drawAtPoint:CGPointMake(84, y) withAttributes:@{
+            [SPText(@"继续聆听，解锁你的年度艺人榜") drawAtPoint:CGPointMake(84, y) withAttributes:@{
                 NSFontAttributeName: [SPTheme fontOfSize:34 weight:UIFontWeightMedium],
                 NSForegroundColorAttributeName: [UIColor colorWithWhite:1.0 alpha:0.5],
             }];
@@ -1907,7 +1907,7 @@ preserveSelection:(BOOL)preserveSelection {
 
         // 单曲排行 Top 3
         y += 54;
-        [NSLocalizedString(@"单曲循环最多", nil) drawAtPoint:CGPointMake(84, y) withAttributes:@{
+        [SPText(@"单曲循环最多") drawAtPoint:CGPointMake(84, y) withAttributes:@{
             NSFontAttributeName: [SPTheme fontOfSize:30 weight:UIFontWeightSemibold],
             NSForegroundColorAttributeName: [UIColor colorWithWhite:1.0 alpha:0.55],
         }];
@@ -1921,7 +1921,7 @@ preserveSelection:(BOOL)preserveSelection {
                 NSForegroundColorAttributeName: UIColor.whiteColor,
             }];
             y += 56;
-            NSString *sub = [NSString stringWithFormat:NSLocalizedString(@"       %@ · %lu 次", nil), [t.track artistNames] ?: @"", (unsigned long)t.playCount];
+            NSString *sub = [NSString stringWithFormat:SPText(@"       %@ · %lu 次"), [t.track artistNames] ?: @"", (unsigned long)t.playCount];
             [sub drawInRect:CGRectMake(84, y, 912, 40) withAttributes:@{
                 NSFontAttributeName: [SPTheme fontOfSize:26 weight:UIFontWeightRegular],
                 NSForegroundColorAttributeName: [UIColor colorWithWhite:1.0 alpha:0.60],
@@ -1930,7 +1930,7 @@ preserveSelection:(BOOL)preserveSelection {
         }
 
         // 底部品牌签名
-        [NSLocalizedString(@"Spotify · 用音乐连接此刻", nil) drawAtPoint:CGPointMake(84, 1780) withAttributes:@{
+        [SPText(@"Spotify · 用音乐连接此刻") drawAtPoint:CGPointMake(84, 1780) withAttributes:@{
             NSFontAttributeName: [SPTheme fontOfSize:30 weight:UIFontWeightSemibold],
             NSForegroundColorAttributeName: SPTheme.brandGreenColor,
         }];
@@ -1969,7 +1969,7 @@ preserveSelection:(BOOL)preserveSelection {
         if (item.track) [tracks addObject:item.track];
     }
     if (idx < tracks.count) {
-        [[SPPlayerService shared] playTracks:tracks startIndex:idx contextTitle:NSLocalizedString(@"常听排行", nil)];
+        [[SPPlayerService shared] playTracks:tracks startIndex:idx contextTitle:SPText(@"常听排行")];
     }
 }
 

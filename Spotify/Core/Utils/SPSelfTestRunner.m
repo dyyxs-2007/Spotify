@@ -1262,8 +1262,8 @@ static CGFloat SPDockScrimBottomLuminance(SPRootViewController *rootVC) {
                                         for (UIView *leaf in inner.subviews) {
                                             if ([leaf isKindOfClass:UIButton.class]) {
                                                 UIButton *b = (UIButton *)leaf;
-                                                if ([b.configuration.title isEqualToString:@"全部"]) allChip = b;
-                                                if ([b.configuration.title isEqualToString:@"播客"]) podcastChip = b;
+                                                if ([b.configuration.title isEqualToString:SPText(@"全部")]) allChip = b;
+                                                if ([b.configuration.title isEqualToString:SPText(@"播客")]) podcastChip = b;
                                             }
                                         }
                                     }

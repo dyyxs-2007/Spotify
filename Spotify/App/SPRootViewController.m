@@ -265,9 +265,9 @@ static const CGFloat SPDockTabBarHeight = 52.0;
     [self.contentContainer addSubview:_customTabBar];
 
     NSArray<NSDictionary *> *items = @[
-        @{@"title": NSLocalizedString(@"首页", nil), @"icon": @"house", @"selectedIcon": @"house.fill"},
-        @{@"title": NSLocalizedString(@"搜索", nil), @"icon": @"magnifyingglass", @"selectedIcon": @"magnifyingglass"},
-        @{@"title": NSLocalizedString(@"音乐库", nil), @"icon": @"books.vertical", @"selectedIcon": @"books.vertical.fill"},
+        @{@"title": SPText(@"首页"), @"icon": @"house", @"selectedIcon": @"house.fill"},
+        @{@"title": SPText(@"搜索"), @"icon": @"magnifyingglass", @"selectedIcon": @"magnifyingglass"},
+        @{@"title": SPText(@"音乐库"), @"icon": @"books.vertical", @"selectedIcon": @"books.vertical.fill"},
     ];
     NSMutableArray<SPTabItemButton *> *btns = [NSMutableArray arrayWithCapacity:items.count];
     for (NSInteger i = 0; i < (NSInteger)items.count; i++) {
@@ -708,7 +708,7 @@ shouldBeRequiredToFailByGestureRecognizer:(UIGestureRecognizer *)otherGestureRec
         case SPDrawerMenuActionMyProfile: {
             SPSocialManager *mgr = [SPSocialManager shared];
             if (!mgr.isCloudSessionActive) {
-                [SPToast showMessage:NSLocalizedString(@"请先登录云端账号以查看个人社交主页", nil)];
+                [SPToast showMessage:SPText(@"请先登录云端账号以查看个人社交主页")];
                 [self presentAuthFlow];
                 return;
             }
@@ -718,7 +718,7 @@ shouldBeRequiredToFailByGestureRecognizer:(UIGestureRecognizer *)otherGestureRec
         }
         case SPDrawerMenuActionFriends: {
             if (![SPSocialManager shared].isCloudSessionActive) {
-                [SPToast showMessage:NSLocalizedString(@"请先登录云端账号以使用好友与动态", nil)];
+                [SPToast showMessage:SPText(@"请先登录云端账号以使用好友与动态")];
                 [self presentAuthFlow];
                 return;
             }
@@ -727,7 +727,7 @@ shouldBeRequiredToFailByGestureRecognizer:(UIGestureRecognizer *)otherGestureRec
         }
         case SPDrawerMenuActionMessages: {
             if (![SPSocialManager shared].isCloudSessionActive) {
-                [SPToast showMessage:NSLocalizedString(@"请先登录云端账号以使用私聊消息", nil)];
+                [SPToast showMessage:SPText(@"请先登录云端账号以使用私聊消息")];
                 [self presentAuthFlow];
                 return;
             }
@@ -736,7 +736,7 @@ shouldBeRequiredToFailByGestureRecognizer:(UIGestureRecognizer *)otherGestureRec
         }
         case SPDrawerMenuActionRooms: {
             if (![SPSocialManager shared].isCloudSessionActive) {
-                [SPToast showMessage:NSLocalizedString(@"请先登录云端账号以使用一起听房间", nil)];
+                [SPToast showMessage:SPText(@"请先登录云端账号以使用一起听房间")];
                 [self presentAuthFlow];
                 return;
             }

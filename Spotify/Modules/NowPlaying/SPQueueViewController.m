@@ -39,7 +39,7 @@
     [self.view addSubview:_navBar];
 
     UILabel *titleLabel = [UILabel new];
-    titleLabel.text = NSLocalizedString(@"播放队列", nil);
+    titleLabel.text = SPText(@"播放队列");
     titleLabel.font = [SPTheme fontOfSize:16 weight:UIFontWeightBold];
     titleLabel.textColor = SPTheme.textPrimaryColor;
     [_navBar addSubview:titleLabel];
@@ -74,7 +74,7 @@
     UIImageView *emptyIcon = [[UIImageView alloc] initWithImage:[SPTheme symbol:@"music.note.list" size:42 weight:UIImageSymbolWeightLight]];
     emptyIcon.tintColor = SPTheme.textTertiaryColor;
     UILabel *emptyLabel = [UILabel new];
-    emptyLabel.text = NSLocalizedString(@"播放队列为空\n去首页或音乐库挑选喜欢的歌曲开始播放", nil);
+    emptyLabel.text = SPText(@"播放队列为空\n去首页或音乐库挑选喜欢的歌曲开始播放");
     emptyLabel.font = [SPTheme fontOfSize:15 weight:UIFontWeightRegular];
     emptyLabel.textColor = SPTheme.textSecondaryColor;
     emptyLabel.textAlignment = NSTextAlignmentCenter;
@@ -145,7 +145,7 @@
     }
     UIView *header = [UIView new];
     UILabel *label = [UILabel new];
-    label.text = (section == 0) ? NSLocalizedString(@"正在播放", nil) : NSLocalizedString(@"接下来播放", nil);
+    label.text = (section == 0) ? SPText(@"正在播放") : SPText(@"接下来播放");
     label.font = [SPTheme fontOfSize:16 weight:UIFontWeightBold];
     label.textColor = SPTheme.textPrimaryColor;
     [header addSubview:label];

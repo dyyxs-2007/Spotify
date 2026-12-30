@@ -131,7 +131,7 @@ SPTrack * _Nullable SPSocialTrackFromDictionary(NSDictionary * _Nullable dict) {
     }
     if (self.text.length > 0) return self.text;
     if (self.emoji.length > 0) return self.emoji;
-    return self.isBusy ? NSLocalizedString(@"忙碌中", nil) : @"";
+    return self.isBusy ? SPText(@"忙碌中") : @"";
 }
 
 - (NSDictionary *)toDictionary {
@@ -385,7 +385,7 @@ SPTrack * _Nullable SPSocialTrackFromDictionary(NSDictionary * _Nullable dict) {
     h.track = track;
     h.playedBy = SPStr(dict[@"playedBy"]);
     h.playedByNickname = SPStr(dict[@"playedByNickname"]);
-    if (h.playedByNickname.length == 0) h.playedByNickname = NSLocalizedString(@"听友", nil);
+    if (h.playedByNickname.length == 0) h.playedByNickname = SPText(@"听友");
     h.playedAt = SPNullableStr(dict[@"playedAt"]);
     return h;
 }

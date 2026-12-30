@@ -55,13 +55,13 @@
     [_navBar addSubview:backBtn];
 
     UILabel *titleLabel = [UILabel new];
-    titleLabel.text = NSLocalizedString(@"收听历史", nil);
+    titleLabel.text = SPText(@"收听历史");
     titleLabel.font = SPTheme.title1Font;
     titleLabel.textColor = SPTheme.textPrimaryColor;
     [_navBar addSubview:titleLabel];
 
     _clearButton = [SPScaleButton buttonWithType:UIButtonTypeSystem];
-    [_clearButton setTitle:NSLocalizedString(@"清空", nil) forState:UIControlStateNormal];
+    [_clearButton setTitle:SPText(@"清空") forState:UIControlStateNormal];
     _clearButton.titleLabel.font = [SPTheme fontOfSize:15 weight:UIFontWeightMedium];
     _clearButton.tintColor = SPTheme.textSecondaryColor;
     [_clearButton addTarget:self action:@selector(clearTapped) forControlEvents:UIControlEventTouchUpInside];
@@ -91,7 +91,7 @@
     UIImageView *emptyIcon = [[UIImageView alloc] initWithImage:[SPTheme symbol:@"clock.arrow.circlepath" size:44 weight:UIImageSymbolWeightLight]];
     emptyIcon.tintColor = SPTheme.textTertiaryColor;
     UILabel *emptyLabel = [UILabel new];
-    emptyLabel.text = NSLocalizedString(@"还没有播放记录\n点击任意歌曲即可在此记录收听足迹", nil);
+    emptyLabel.text = SPText(@"还没有播放记录\n点击任意歌曲即可在此记录收听足迹");
     emptyLabel.font = [SPTheme fontOfSize:15 weight:UIFontWeightRegular];
     emptyLabel.textColor = SPTheme.textSecondaryColor;
     emptyLabel.textAlignment = NSTextAlignmentCenter;
@@ -153,16 +153,16 @@
 
 - (void)clearTapped {
     [SPHaptics medium];
-    SPBottomSheetController *sheet = [SPBottomSheetController confirmSheetWithTitle:NSLocalizedString(@"清空收听历史？", nil)
-                                                                           subtitle:NSLocalizedString(@"清空后当前账号的最近收听足迹将无法恢复", nil)
+    SPBottomSheetController *sheet = [SPBottomSheetController confirmSheetWithTitle:SPText(@"清空收听历史？")
+                                                                           subtitle:SPText(@"清空后当前账号的最近收听足迹将无法恢复")
                                                                          headerIcon:@"trash"
                                                                     headerIconColor:SPTheme.dangerColor
                                                                       highlightCode:nil
-                                                                       primaryTitle:NSLocalizedString(@"确认清空", nil)
+                                                                       primaryTitle:SPText(@"确认清空")
                                                                         destructive:YES
                                                                              action:^{
         [[SPHistoryStore shared] clearHistory];
-        [SPToast showMessage:NSLocalizedString(@"已清空收听历史", nil)];
+        [SPToast showMessage:SPText(@"已清空收听历史")];
     }];
     [sheet presentFrom:self];
 }
@@ -199,17 +199,17 @@
     __weak typeof(self) weakSelf = self;
     SPBottomSheetOption *likeOpt = [SPBottomSheetOption optionWithIcon:(isLiked ? @"heart.fill" : @"heart")
                                                              iconColor:SPTheme.accentColor
-                                                                 title:(isLiked ? NSLocalizedString(@"取消喜欢", nil) : NSLocalizedString(@"喜欢这首歌", nil))
+                                                                 title:(isLiked ? SPText(@"取消喜欢") : SPText(@"喜欢这首歌"))
                                                               subtitle:nil
                                                               selected:NO
                                                                 action:^{
         BOOL likedNow = [store toggleLikeTrack:track];
         [SPHaptics medium];
-        [SPToast showMessage:likedNow ? NSLocalizedString(@"已添加到「已点赞的歌曲」", nil) : NSLocalizedString(@"已取消点赞", nil)];
+        [SPToast showMessage:likedNow ? SPText(@"已添加到「已点赞的歌曲」") : SPText(@"已取消点赞")];
     }];
     SPBottomSheetOption *addOpt = [SPBottomSheetOption optionWithIcon:@"text.badge.plus"
                                                             iconColor:SPTheme.textPrimaryColor
-                                                                title:NSLocalizedString(@"添加到歌单", nil)
+                                                                title:SPText(@"添加到歌单")
                                                              subtitle:nil
                                                              selected:NO
                                                                action:^{
@@ -217,16 +217,16 @@
     }];
     SPBottomSheetOption *nextOpt = [SPBottomSheetOption optionWithIcon:@"text.insert"
                                                              iconColor:SPTheme.textPrimaryColor
-                                                                 title:NSLocalizedString(@"下一首播放", nil)
+                                                                 title:SPText(@"下一首播放")
                                                               subtitle:nil
                                                               selected:NO
                                                                 action:^{
         [[SPPlayerService shared] insertNextTrack:track];
-        [SPToast showMessage:NSLocalizedString(@"已添加到下一首播放", nil)];
+        [SPToast showMessage:SPText(@"已添加到下一首播放")];
     }];
     SPBottomSheetOption *playOpt = [SPBottomSheetOption optionWithIcon:@"play.fill"
                                                              iconColor:SPTheme.accentColor
-                                                                 title:NSLocalizedString(@"立即播放", nil)
+                                                                 title:SPText(@"立即播放")
                                                               subtitle:nil
                                                               selected:NO
                                                                 action:^{
@@ -235,10 +235,10 @@
             currentIdx = (NSUInteger)MIN(MAX(index, 0), (NSInteger)weakSelf.tracks.count - 1);
         }
         if (currentIdx < weakSelf.tracks.count) {
-            [[SPPlayerService shared] playTracks:weakSelf.tracks startIndex:currentIdx contextTitle:NSLocalizedString(@"收听历史", nil)];
+            [[SPPlayerService shared] playTracks:weakSelf.tracks startIndex:currentIdx contextTitle:SPText(@"收听历史")];
         }
     }];
-    SPBottomSheetController *sheet = [SPBottomSheetController optionsSheetWithTitle:track.name ?: NSLocalizedString(@"歌曲操作", nil)
+    SPBottomSheetController *sheet = [SPBottomSheetController optionsSheetWithTitle:track.name ?: SPText(@"歌曲操作")
                                                                            subtitle:[track artistNames]
                                                                          headerIcon:@"music.note"
                                                                     headerIconColor:SPTheme.accentColor
@@ -249,7 +249,7 @@
 - (void)tableView:(UITableView *)tableView didSelectRowAtIndexPath:(NSIndexPath *)indexPath {
     [tableView deselectRowAtIndexPath:indexPath animated:YES];
     [SPHaptics light];
-    [[SPPlayerService shared] playTracks:self.tracks startIndex:indexPath.row contextTitle:NSLocalizedString(@"最近收听", nil)];
+    [[SPPlayerService shared] playTracks:self.tracks startIndex:indexPath.row contextTitle:SPText(@"最近收听")];
 }
 
 #pragma mark - SPPlayerObserver

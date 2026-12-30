@@ -274,7 +274,7 @@ static void * const SPAVPlayerEngineContext = (void *)&SPAVPlayerEngineContext;
         [self updateState:SPPlaybackStateFailed];
         NSError *error = item.error ?: [NSError errorWithDomain:@"com.dyyxs.spotify.engine"
                                                            code:-1
-                                                       userInfo:@{NSLocalizedDescriptionKey: NSLocalizedString(@"音频加载失败", nil)}];
+                                                       userInfo:@{NSLocalizedDescriptionKey: SPText(@"音频加载失败")}];
         if ([self.delegate respondsToSelector:@selector(audioEngine:didFailWithError:)]) {
             [self.delegate audioEngine:self didFailWithError:error];
         }
@@ -348,7 +348,7 @@ static void * const SPAVPlayerEngineContext = (void *)&SPAVPlayerEngineContext;
     AVPlayerItem *failedItem = note.object;
     if (failedItem != self.currentItem) return;
     NSError *error = note.userInfo[AVPlayerItemFailedToPlayToEndTimeErrorKey]
-        ?: [NSError errorWithDomain:@"com.dyyxs.spotify.engine" code:-2 userInfo:@{NSLocalizedDescriptionKey: NSLocalizedString(@"音频播放中断", nil)}];
+        ?: [NSError errorWithDomain:@"com.dyyxs.spotify.engine" code:-2 userInfo:@{NSLocalizedDescriptionKey: SPText(@"音频播放中断")}];
     __weak typeof(self) weakSelf = self;
     dispatch_async(dispatch_get_main_queue(), ^{
         __strong typeof(weakSelf) strongSelf = weakSelf;

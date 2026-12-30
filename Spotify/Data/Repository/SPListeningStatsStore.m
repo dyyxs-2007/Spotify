@@ -4,6 +4,7 @@
 //
 
 #import "SPListeningStatsStore.h"
+#import "SPFormatter.h"
 #import "SPAuthService.h"
 #import <QuartzCore/QuartzCore.h>
 #import <YYModel/YYModel.h>
@@ -220,18 +221,6 @@ static NSString * const SPListeningStatsDefaultsKeyPrefix = @"com.dyyxs.spotify.
         fmt.locale = [NSLocale localeWithLocaleIdentifier:@"zh_CN"];
         fmt.calendar = [NSCalendar calendarWithIdentifier:NSCalendarIdentifierGregorian];
         fmt.dateFormat = @"M/d";
-    });
-    return fmt;
-}
-
-+ (NSDateFormatter *)fullDateFormatter {
-    static NSDateFormatter *fmt;
-    static dispatch_once_t onceToken;
-    dispatch_once(&onceToken, ^{
-        fmt = [NSDateFormatter new];
-        fmt.locale = [NSLocale localeWithLocaleIdentifier:@"zh_CN"];
-        fmt.calendar = [NSCalendar calendarWithIdentifier:NSCalendarIdentifierGregorian];
-        fmt.dateFormat = NSLocalizedString(@"M月d日", nil);
     });
     return fmt;
 }
@@ -487,7 +476,7 @@ static NSString * const SPListeningStatsDefaultsKeyPrefix = @"com.dyyxs.spotify.
 + (NSString *)weekdayShortNameForDate:(NSDate *)date {
     NSCalendar *cal = [NSCalendar calendarWithIdentifier:NSCalendarIdentifierGregorian];
     NSInteger wd = [cal component:NSCalendarUnitWeekday fromDate:date];
-    NSArray<NSString *> *names = @[NSLocalizedString(@"周日", nil), NSLocalizedString(@"周一", nil), NSLocalizedString(@"周二", nil), NSLocalizedString(@"周三", nil), NSLocalizedString(@"周四", nil), NSLocalizedString(@"周五", nil), NSLocalizedString(@"周六", nil)];
+    NSArray<NSString *> *names = @[SPText(@"周日"), SPText(@"周一"), SPText(@"周二"), SPText(@"周三"), SPText(@"周四"), SPText(@"周五"), SPText(@"周六")];
     NSInteger idx = MAX(0, MIN((NSInteger)names.count - 1, wd - 1));
     return names[idx];
 }
@@ -522,12 +511,12 @@ static NSString * const SPListeningStatsDefaultsKeyPrefix = @"com.dyyxs.spotify.
         NSUInteger plays = [bucket[@"plays"] unsignedIntegerValue];
         CGFloat mins = (CGFloat)(sec / 60.0);
 
-        NSString *dateText = [SPListeningStatsStore formatDate:day withFormatter:[SPListeningStatsStore fullDateFormatter]];
+        NSString *dateText = [SPListeningStatsStore formatDate:day withFormatter:[SPFormatter monthDayDisplayFormatter]];
         NSString *wdName = [SPListeningStatsStore weekdayShortNameForDate:day];
 
         SPListeningChartPoint *p14 = [SPListeningChartPoint new];
-        p14.axisLabel = (offset == 0) ? NSLocalizedString(@"今天", nil) : ((offset % 3 == 0) ? [SPListeningStatsStore formatDate:day withFormatter:[SPListeningStatsStore monthDayFormatter]] : @"");
-        p14.detailTitle = (offset == 0) ? [NSString stringWithFormat:NSLocalizedString(@"%@ · 今天", nil), dateText] : [NSString stringWithFormat:@"%@ · %@", dateText, wdName];
+        p14.axisLabel = (offset == 0) ? SPText(@"今天") : ((offset % 3 == 0) ? [SPListeningStatsStore formatDate:day withFormatter:[SPListeningStatsStore monthDayFormatter]] : @"");
+        p14.detailTitle = (offset == 0) ? [NSString stringWithFormat:SPText(@"%@ · 今天"), dateText] : [NSString stringWithFormat:@"%@ · %@", dateText, wdName];
         p14.minutes = mins;
         p14.playCount = plays;
         p14.isDefaultFocus = (offset == 0);
@@ -535,7 +524,7 @@ static NSString * const SPListeningStatsDefaultsKeyPrefix = @"com.dyyxs.spotify.
 
         if (offset < 7) {
             SPListeningChartPoint *p7 = [SPListeningChartPoint new];
-            p7.axisLabel = (offset == 0) ? NSLocalizedString(@"今天", nil) : wdName;
+            p7.axisLabel = (offset == 0) ? SPText(@"今天") : wdName;
             p7.detailTitle = p14.detailTitle;
             p7.minutes = mins;
             p7.playCount = plays;
@@ -610,7 +599,7 @@ static NSString * const SPListeningStatsDefaultsKeyPrefix = @"com.dyyxs.spotify.
             maxSlotPlays = plays;
             peakPlaySlot = slot;
         }
-        NSString *periodTag = (h0 >= 5 && h0 < 11) ? NSLocalizedString(@"清晨", nil) : ((h0 >= 11 && h0 < 17) ? NSLocalizedString(@"午后", nil) : ((h0 >= 17 && h0 < 22) ? NSLocalizedString(@"傍晚", nil) : NSLocalizedString(@"深夜", nil)));
+        NSString *periodTag = (h0 >= 5 && h0 < 11) ? SPText(@"清晨") : ((h0 >= 11 && h0 < 17) ? SPText(@"午后") : ((h0 >= 17 && h0 < 22) ? SPText(@"傍晚") : SPText(@"深夜")));
         SPListeningChartPoint *ph = [SPListeningChartPoint new];
         ph.axisLabel = (slot % 2 == 0) ? [NSString stringWithFormat:@"%02ldh", (long)h0] : @"";
         ph.detailTitle = [NSString stringWithFormat:@"%02ld:00 - %02ld:59 · %@", (long)h0, (long)h1, periodTag];
@@ -647,8 +636,8 @@ static NSString * const SPListeningStatsDefaultsKeyPrefix = @"com.dyyxs.spotify.
     if ((totalPlays == 0 && totalSec <= 0.01) || (periodSecSum <= 0.01 && periodPlaySum == 0)) {
         snap.periodShares = @[@0.0, @0.0, @0.0, @0.0];
         snap.dominantPeriodIndex = -1;
-        snap.personaTitle = NSLocalizedString(@"暂无记录", nil);
-        snap.personaSummary = NSLocalizedString(@"播放任意歌曲后，这里会自动记录你的真实聆听时长与偏爱时段。", nil);
+        snap.personaTitle = SPText(@"暂无记录");
+        snap.personaSummary = SPText(@"播放任意歌曲后，这里会自动记录你的真实聆听时长与偏爱时段。");
     } else {
         BOOL useSeconds = (periodSecSum > 0.01);
         double vals[4] = {
@@ -675,12 +664,12 @@ static NSString * const SPListeningStatsDefaultsKeyPrefix = @"com.dyyxs.spotify.
             }
         }
         snap.dominantPeriodIndex = (NSInteger)maxIdx;
-        NSArray<NSString *> *periodTitles = @[NSLocalizedString(@"清晨偏多", nil), NSLocalizedString(@"午后偏多", nil), NSLocalizedString(@"傍晚偏多", nil), NSLocalizedString(@"深夜偏多", nil)];
-        NSArray<NSString *> *periodNames = @[NSLocalizedString(@"清晨", nil), NSLocalizedString(@"午后", nil), NSLocalizedString(@"傍晚", nil), NSLocalizedString(@"深夜", nil)];
+        NSArray<NSString *> *periodTitles = @[SPText(@"清晨偏多"), SPText(@"午后偏多"), SPText(@"傍晚偏多"), SPText(@"深夜偏多")];
+        NSArray<NSString *> *periodNames = @[SPText(@"清晨"), SPText(@"午后"), SPText(@"傍晚"), SPText(@"深夜")];
         NSInteger topPct = (NSInteger)llround((vals[maxIdx] / denom) * 100.0);
         NSInteger displayPeakHour = (snap.peakHour >= 0) ? snap.peakHour : currentHour;
         snap.personaTitle = periodTitles[maxIdx];
-        snap.personaSummary = [NSString stringWithFormat:NSLocalizedString(@"%ld%% 的聆听集中在%@ · %02ld:00 前后最活跃", nil),
+        snap.personaSummary = [NSString stringWithFormat:SPText(@"%ld%% 的聆听集中在%@ · %02ld:00 前后最活跃"),
                                (long)topPct, periodNames[maxIdx], (long)displayPeakHour];
     }
 

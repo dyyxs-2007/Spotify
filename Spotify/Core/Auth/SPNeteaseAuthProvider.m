@@ -37,13 +37,13 @@ static NSErrorDomain const SPNeteaseAuthErrorDomain = @"com.dyyxs.spotify.auth.n
     NSString *display = host.length > 0
         ? (port ? [NSString stringWithFormat:@"%@:%@", host, port] : host)
         : @"music.api.yezau.com";
-    return [NSString stringWithFormat:NSLocalizedString(@"网易云账号认证 (%@)", nil), display];
+    return [NSString stringWithFormat:SPText(@"网易云账号认证 (%@)"), display];
 }
 
 - (NSError *)authError:(NSString *)message code:(NSInteger)code {
     return [NSError errorWithDomain:SPNeteaseAuthErrorDomain
                                code:code
-                           userInfo:@{NSLocalizedDescriptionKey: message ?: NSLocalizedString(@"认证请求失败", nil)}];
+                           userInfo:@{NSLocalizedDescriptionKey: message ?: SPText(@"认证请求失败")}];
 }
 
 - (SPUser *)parseUserFromAuthJSON:(NSDictionary *)json account:(NSString *)account fallbackCookie:(nullable NSString *)fallbackCookie {
@@ -59,7 +59,7 @@ static NSErrorDomain const SPNeteaseAuthErrorDomain = @"com.dyyxs.spotify.auth.n
     user.account = account.length > 0 ? account : [NSString stringWithFormat:@"ID: %@", uid];
     user.nickname = [SPNeteaseParser stringValue:profile[@"nickname"]] ?: user.account;
     user.planName = ([profile[@"vipType"] respondsToSelector:@selector(integerValue)] && [profile[@"vipType"] integerValue] > 0)
-        ? NSLocalizedString(@"网易云 VIP", nil) : NSLocalizedString(@"网易云账号", nil);
+        ? SPText(@"网易云 VIP") : SPText(@"网易云账号");
     user.cookie = cookie;
     user.accessToken = [SPNeteaseParser stringValue:json[@"token"]];
     user.createdAt = [[NSDate date] timeIntervalSince1970];
@@ -75,7 +75,7 @@ static NSErrorDomain const SPNeteaseAuthErrorDomain = @"com.dyyxs.spotify.auth.n
         NSString *unikey = [SPNeteaseParser stringValue:data[@"unikey"]];
         if (error || unikey.length == 0) {
             SP_AUTH_MAIN(^{
-                if (completion) completion(nil, nil, error ?: [weakSelf authError:NSLocalizedString(@"获取二维码密钥失败", nil) code:-201]);
+                if (completion) completion(nil, nil, error ?: [weakSelf authError:SPText(@"获取二维码密钥失败") code:-201]);
             });
             return;
         }
@@ -91,7 +91,7 @@ static NSErrorDomain const SPNeteaseAuthErrorDomain = @"com.dyyxs.spotify.auth.n
                 if (!createErr && qrURL.length > 0) {
                     if (completion) completion(unikey, qrURL, nil);
                 } else {
-                    if (completion) completion(nil, nil, createErr ?: [weakSelf authError:NSLocalizedString(@"生成登录二维码失败", nil) code:-202]);
+                    if (completion) completion(nil, nil, createErr ?: [weakSelf authError:SPText(@"生成登录二维码失败") code:-202]);
                 }
             });
         }];
@@ -102,7 +102,7 @@ static NSErrorDomain const SPNeteaseAuthErrorDomain = @"com.dyyxs.spotify.auth.n
                  completion:(void (^)(NSInteger, NSString * _Nullable, NSString * _Nullable, NSError * _Nullable))completion {
     if (unikey.length == 0) {
         SP_AUTH_MAIN(^{
-            if (completion) completion(0, nil, nil, [self authError:NSLocalizedString(@"二维码 key 无效", nil) code:-203]);
+            if (completion) completion(0, nil, nil, [self authError:SPText(@"二维码 key 无效") code:-203]);
         });
         return;
     }
@@ -117,7 +117,7 @@ static NSErrorDomain const SPNeteaseAuthErrorDomain = @"com.dyyxs.spotify.auth.n
         NSDictionary *payload = json ?: [SPNeteaseParser dictValue:error.userInfo[@"payload"]];
         if (!payload) {
             SP_AUTH_MAIN(^{
-                if (completion) completion(0, nil, nil, error ?: [weakSelf authError:NSLocalizedString(@"检测扫码状态失败", nil) code:-204]);
+                if (completion) completion(0, nil, nil, error ?: [weakSelf authError:SPText(@"检测扫码状态失败") code:-204]);
             });
             return;
         }
@@ -125,7 +125,7 @@ static NSErrorDomain const SPNeteaseAuthErrorDomain = @"com.dyyxs.spotify.auth.n
         NSString *msg = [SPNeteaseParser stringValue:payload[@"message"]] ?: [SPNeteaseParser stringValue:payload[@"msg"]];
         NSString *cookie = [SPNeteaseParser stringValue:payload[@"cookie"]];
         SP_AUTH_MAIN(^{
-            if (completion) completion(statusCode, msg, cookie, nil);
+            if (completion) completion(statusCode, msg.length ? SPText(msg) : msg, cookie, nil);
         });
     }];
 }
@@ -134,7 +134,7 @@ static NSErrorDomain const SPNeteaseAuthErrorDomain = @"com.dyyxs.spotify.auth.n
                         completion:(void (^)(SPUser * _Nullable, NSError * _Nullable))completion {
     if (cookie.length == 0) {
         SP_AUTH_MAIN(^{
-            if (completion) completion(nil, [self authError:NSLocalizedString(@"登录凭证缺失", nil) code:-205]);
+            if (completion) completion(nil, [self authError:SPText(@"登录凭证缺失") code:-205]);
         });
         return;
     }
@@ -145,7 +145,7 @@ static NSErrorDomain const SPNeteaseAuthErrorDomain = @"com.dyyxs.spotify.auth.n
         NSDictionary *profile = [SPNeteaseParser dictValue:data[@"profile"]];
         if (error || !profile) {
             SP_AUTH_MAIN(^{
-                if (completion) completion(nil, error ?: [weakSelf authError:NSLocalizedString(@"获取网易云账号资料失败", nil) code:-206]);
+                if (completion) completion(nil, error ?: [weakSelf authError:SPText(@"获取网易云账号资料失败") code:-206]);
             });
             return;
         }
@@ -165,7 +165,7 @@ static NSErrorDomain const SPNeteaseAuthErrorDomain = @"com.dyyxs.spotify.auth.n
     NSPredicate *phonePred = [NSPredicate predicateWithFormat:@"SELF MATCHES %@", @"^1[3-9]\\d{9}$"];
     if (![phonePred evaluateWithObject:trimmed]) {
         SP_AUTH_MAIN(^{
-            if (completion) completion(NO, nil, [self authError:NSLocalizedString(@"网易云验证码仅支持 11 位中国大陆手机号", nil) code:-101]);
+            if (completion) completion(NO, nil, [self authError:SPText(@"网易云验证码仅支持 11 位中国大陆手机号") code:-101]);
         });
         return;
     }
@@ -193,12 +193,12 @@ static NSErrorDomain const SPNeteaseAuthErrorDomain = @"com.dyyxs.spotify.auth.n
     NSString *trimmed = [account stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
     if (trimmed.length == 0 || code.length == 0 || password.length < 8) {
         SP_AUTH_MAIN(^{
-            if (completion) completion(nil, [self authError:NSLocalizedString(@"请填写完整手机号、验证码与至少 8 位密码", nil) code:-102]);
+            if (completion) completion(nil, [self authError:SPText(@"请填写完整手机号、验证码与至少 8 位密码") code:-102]);
         });
         return;
     }
     NSString *name = [nickname stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
-    if (name.length == 0) name = NSLocalizedString(@"听友", nil);
+    if (name.length == 0) name = SPText(@"听友");
 
     __weak typeof(self) weakSelf = self;
     [self.client POST:@"/register/cellphone"
@@ -207,7 +207,7 @@ static NSErrorDomain const SPNeteaseAuthErrorDomain = @"com.dyyxs.spotify.auth.n
            completion:^(NSDictionary *json, NSError *error) {
         SP_AUTH_MAIN(^{
             if (error || !json) {
-                if (completion) completion(nil, error ?: [weakSelf authError:NSLocalizedString(@"注册失败", nil) code:-103]);
+                if (completion) completion(nil, error ?: [weakSelf authError:SPText(@"注册失败") code:-103]);
                 return;
             }
             if (completion) completion([weakSelf parseUserFromAuthJSON:json account:trimmed fallbackCookie:nil], nil);
@@ -221,7 +221,7 @@ static NSErrorDomain const SPNeteaseAuthErrorDomain = @"com.dyyxs.spotify.auth.n
     NSString *trimmed = [account stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
     if (trimmed.length == 0 || password.length == 0) {
         SP_AUTH_MAIN(^{
-            if (completion) completion(nil, [self authError:NSLocalizedString(@"请输入账号与密码", nil) code:-104]);
+            if (completion) completion(nil, [self authError:SPText(@"请输入账号与密码") code:-104]);
         });
         return;
     }
@@ -236,7 +236,7 @@ static NSErrorDomain const SPNeteaseAuthErrorDomain = @"com.dyyxs.spotify.auth.n
     [self.client POST:path parameters:params cookie:nil completion:^(NSDictionary *json, NSError *error) {
         SP_AUTH_MAIN(^{
             if (error || !json) {
-                if (completion) completion(nil, error ?: [weakSelf authError:NSLocalizedString(@"登录失败", nil) code:-105]);
+                if (completion) completion(nil, error ?: [weakSelf authError:SPText(@"登录失败") code:-105]);
                 return;
             }
             if (completion) completion([weakSelf parseUserFromAuthJSON:json account:trimmed fallbackCookie:nil], nil);
@@ -250,7 +250,7 @@ static NSErrorDomain const SPNeteaseAuthErrorDomain = @"com.dyyxs.spotify.auth.n
     NSString *trimmed = [account stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
     if (trimmed.length == 0 || code.length == 0) {
         SP_AUTH_MAIN(^{
-            if (completion) completion(nil, [self authError:NSLocalizedString(@"请输入手机号与验证码", nil) code:-106]);
+            if (completion) completion(nil, [self authError:SPText(@"请输入手机号与验证码") code:-106]);
         });
         return;
     }
@@ -262,7 +262,7 @@ static NSErrorDomain const SPNeteaseAuthErrorDomain = @"com.dyyxs.spotify.auth.n
            completion:^(NSDictionary *json, NSError *error) {
         SP_AUTH_MAIN(^{
             if (error || !json) {
-                if (completion) completion(nil, error ?: [weakSelf authError:NSLocalizedString(@"验证码登录失败", nil) code:-107]);
+                if (completion) completion(nil, error ?: [weakSelf authError:SPText(@"验证码登录失败") code:-107]);
                 return;
             }
             if (completion) completion([weakSelf parseUserFromAuthJSON:json account:trimmed fallbackCookie:nil], nil);

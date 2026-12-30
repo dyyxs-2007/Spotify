@@ -17,6 +17,7 @@ NS_ASSUME_NONNULL_BEGIN
 + (BOOL)hasEnteredGuestMode;
 + (void)setHasEnteredGuestMode:(BOOL)entered;
 
+- (void)refreshInterfaceLanguage;
 - (void)transitionToMainAppAnimated:(BOOL)animated;
 - (void)transitionToOnboardingAnimated:(BOOL)animated;
 - (void)transitionToAuthWelcomeAnimated:(BOOL)animated;

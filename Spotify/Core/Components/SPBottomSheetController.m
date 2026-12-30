@@ -420,7 +420,7 @@ typedef NS_ENUM(NSInteger, SPBottomSheetMode) {
             [contentStack setCustomSpacing:14 afterView:optStack];
         }
 
-        SPScaleButton *cancelBtn = [self makePillTitle:NSLocalizedString(@"取消", nil) bg:SPTheme.highlightColor fg:SPTheme.textPrimaryColor height:46];
+        SPScaleButton *cancelBtn = [self makePillTitle:SPText(@"取消") bg:SPTheme.highlightColor fg:SPTheme.textPrimaryColor height:46];
         [cancelBtn addTarget:self action:@selector(dismissSheet) forControlEvents:UIControlEventTouchUpInside];
         [contentStack addArrangedSubview:cancelBtn];
     } else if (self.mode == SPBottomSheetModeForm) {
@@ -505,10 +505,10 @@ typedef NS_ENUM(NSInteger, SPBottomSheetMode) {
 
         [contentStack setCustomSpacing:16 afterView:contentStack.arrangedSubviews.lastObject];
 
-        SPScaleButton *cancelBtn = [self makePillTitle:NSLocalizedString(@"取消", nil) bg:SPTheme.highlightColor fg:SPTheme.textPrimaryColor height:46];
+        SPScaleButton *cancelBtn = [self makePillTitle:SPText(@"取消") bg:SPTheme.highlightColor fg:SPTheme.textPrimaryColor height:46];
         [cancelBtn addTarget:self action:@selector(dismissSheet) forControlEvents:UIControlEventTouchUpInside];
 
-        SPScaleButton *submitBtn = [self makePillTitle:(self.primaryTitle ?: NSLocalizedString(@"确定", nil)) bg:primaryBg fg:primaryFg height:46];
+        SPScaleButton *submitBtn = [self makePillTitle:(self.primaryTitle ?: SPText(@"确定")) bg:primaryBg fg:primaryFg height:46];
         [submitBtn addTarget:self action:@selector(handleFormSubmit) forControlEvents:UIControlEventTouchUpInside];
 
         UIStackView *btnRow = [[UIStackView alloc] initWithArrangedSubviews:@[cancelBtn, submitBtn]];
@@ -566,8 +566,8 @@ typedef NS_ENUM(NSInteger, SPBottomSheetMode) {
 
             UILabel *copyTip = [UILabel new];
             copyTip.text = (self.qrContentURL.length > 0)
-                ? NSLocalizedString(@"轻触复制 · 扫码或通过链接直达", nil)
-                : NSLocalizedString(@"轻触复制 · 请截图或保存到备忘录", nil);
+                ? SPText(@"轻触复制 · 扫码或通过链接直达")
+                : SPText(@"轻触复制 · 请截图或保存到备忘录");
             copyTip.font = [SPTheme fontOfSize:12 weight:UIFontWeightMedium];
             copyTip.textColor = SPTheme.textSecondaryColor;
             copyTip.textAlignment = NSTextAlignmentCenter;
@@ -587,13 +587,13 @@ typedef NS_ENUM(NSInteger, SPBottomSheetMode) {
 
         UIColor *bg = self.primaryDestructive ? SPTheme.dangerColor : primaryBg;
         UIColor *fg = self.primaryDestructive ? UIColor.whiteColor : primaryFg;
-        SPScaleButton *primaryBtn = [self makePillTitle:(self.primaryTitle ?: NSLocalizedString(@"确定", nil)) bg:bg fg:fg height:48];
+        SPScaleButton *primaryBtn = [self makePillTitle:(self.primaryTitle ?: SPText(@"确定")) bg:bg fg:fg height:48];
         [primaryBtn addTarget:self action:@selector(handleConfirm) forControlEvents:UIControlEventTouchUpInside];
         [contentStack addArrangedSubview:primaryBtn];
 
         if (self.highlightCode.length == 0) {
             [contentStack setCustomSpacing:10 afterView:primaryBtn];
-            SPScaleButton *cancelBtn = [self makePillTitle:NSLocalizedString(@"取消", nil) bg:SPTheme.highlightColor fg:SPTheme.textPrimaryColor height:46];
+            SPScaleButton *cancelBtn = [self makePillTitle:SPText(@"取消") bg:SPTheme.highlightColor fg:SPTheme.textPrimaryColor height:46];
             [cancelBtn addTarget:self action:@selector(dismissSheet) forControlEvents:UIControlEventTouchUpInside];
             [contentStack addArrangedSubview:cancelBtn];
         }
@@ -716,7 +716,7 @@ typedef NS_ENUM(NSInteger, SPBottomSheetMode) {
     if (self.highlightCode.length == 0) return;
     [SPHaptics light];
     UIPasteboard.generalPasteboard.string = self.highlightCode;
-    NSString *msg = (self.qrContentURL.length > 0) ? NSLocalizedString(@"已复制到剪贴板", nil) : NSLocalizedString(@"恢复码已复制到剪贴板", nil);
+    NSString *msg = (self.qrContentURL.length > 0) ? SPText(@"已复制到剪贴板") : SPText(@"恢复码已复制到剪贴板");
     [SPToast showMessage:msg];
 }
 

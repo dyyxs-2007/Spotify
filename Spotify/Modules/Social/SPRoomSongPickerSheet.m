@@ -67,6 +67,7 @@
         _queueBtn.layer.cornerCurve = kCACornerCurveContinuous;
         _queueBtn.layer.borderWidth = 1.0 / UIScreen.mainScreen.scale;
         _queueBtn.titleLabel.font = [SPTheme fontOfSize:12 weight:UIFontWeightSemibold];
+        [_queueBtn setContentCompressionResistancePriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisHorizontal];
         [_queueBtn addTarget:self action:@selector(addQueueTapped) forControlEvents:UIControlEventTouchUpInside];
         [self.contentView addSubview:_queueBtn];
 
@@ -79,7 +80,11 @@
             make.right.equalTo(self.contentView).offset(-SPMarginHorizontal);
             make.centerY.equalTo(self.contentView);
             make.height.mas_equalTo(30);
-            make.width.mas_equalTo(64);
+            // Reserve both titles so the track text stays put when queue state changes.
+            NSDictionary *font = @{NSFontAttributeName: self.queueBtn.titleLabel.font};
+            CGFloat width = MAX([SPText(@"+ 点歌") sizeWithAttributes:font].width,
+                                [SPText(@"已点 ✓") sizeWithAttributes:font].width);
+            make.width.mas_greaterThanOrEqualTo(MAX(64, ceil(width) + 20));
         }];
         [_playNowBtn mas_makeConstraints:^(MASConstraintMaker *make) {
             make.right.equalTo(self.queueBtn.mas_left).offset(-8);
@@ -112,12 +117,12 @@
     UIColor *blue = [SPTheme.socialBlueColor resolvedColorWithTraitCollection:tc];
     UIColor *accent = [SPTheme.accentColor resolvedColorWithTraitCollection:tc];
     if (self.isQueuedState) {
-        [self.queueBtn setTitle:NSLocalizedString(@"已点 ✓", nil) forState:UIControlStateNormal];
+        [self.queueBtn setTitle:SPText(@"已点 ✓") forState:UIControlStateNormal];
         [self.queueBtn setTitleColor:SPTheme.accentColor forState:UIControlStateNormal];
         self.queueBtn.backgroundColor = [accent colorWithAlphaComponent:(isLight ? 0.12 : 0.16)];
         self.queueBtn.layer.borderColor = [accent colorWithAlphaComponent:0.35].CGColor;
     } else {
-        [self.queueBtn setTitle:NSLocalizedString(@"+ 点歌", nil) forState:UIControlStateNormal];
+        [self.queueBtn setTitle:SPText(@"+ 点歌") forState:UIControlStateNormal];
         [self.queueBtn setTitleColor:blue forState:UIControlStateNormal];
         self.queueBtn.backgroundColor = [blue colorWithAlphaComponent:(isLight ? 0.10 : 0.14)];
         self.queueBtn.layer.borderColor = [blue colorWithAlphaComponent:0.32].CGColor;
@@ -126,7 +131,7 @@
 
 - (void)configureWithTrack:(SPTrack *)track canPlayNow:(BOOL)canPlayNow alreadyQueued:(BOOL)queued {
     [self.coverView sp_setImageWithURLString:track.coverURL placeholderColor:SPTheme.highlightColor];
-    self.titleLabel.text = track.name ?: NSLocalizedString(@"未知歌曲", nil);
+    self.titleLabel.text = track.name ?: SPText(@"未知歌曲");
     self.artistLabel.text = [track artistNames];
     self.playNowBtn.hidden = !canPlayNow;
     self.isQueuedState = queued;
@@ -219,7 +224,7 @@
 
 - (void)setupViews {
     UILabel *titleLabel = [UILabel new];
-    titleLabel.text = NSLocalizedString(@"点歌 / 切歌", nil);
+    titleLabel.text = SPText(@"点歌 / 切歌");
     titleLabel.font = [SPTheme fontOfSize:18 weight:UIFontWeightBold];
     titleLabel.textColor = SPTheme.textPrimaryColor;
     [self.view addSubview:titleLabel];
@@ -246,7 +251,7 @@
     [searchBox addSubview:searchIcon];
 
     _searchField = [UITextField new];
-    _searchField.placeholder = NSLocalizedString(@"输入歌名或歌手，实时搜索曲库...", nil);
+    _searchField.placeholder = SPText(@"输入歌名或歌手，实时搜索曲库...");
     _searchField.font = [SPTheme fontOfSize:15 weight:UIFontWeightRegular];
     _searchField.textColor = SPTheme.textPrimaryColor;
     _searchField.tintColor = SPTheme.socialBlueColor;
@@ -367,8 +372,8 @@
     }
 
     self.tracks = pool;
-    self.sectionCaption.text = pool.count > 0 ? NSLocalizedString(@"最近播放与我的喜欢", nil) : NSLocalizedString(@"搜索网易云曲库", nil);
-    self.emptyLabel.text = NSLocalizedString(@"输入歌名、歌手或专辑名即可实时点歌", nil);
+    self.sectionCaption.text = pool.count > 0 ? SPText(@"最近播放与我的喜欢") : SPText(@"搜索网易云曲库");
+    self.emptyLabel.text = SPText(@"输入歌名、歌手或专辑名即可实时点歌");
     self.emptyLabel.hidden = (pool.count > 0);
     [self.tableView reloadData];
 }
@@ -393,7 +398,7 @@
     self.searchTicket += 1;
     NSUInteger ticket = self.searchTicket;
     [self.spinner startAnimating];
-    self.sectionCaption.text = [NSString stringWithFormat:NSLocalizedString(@"搜索「%@」", nil), keyword];
+    self.sectionCaption.text = [NSString stringWithFormat:SPText(@"搜索「%@」"), keyword];
 
     __weak typeof(self) weakSelf = self;
     [[SPMusicRepository shared] searchWithKeyword:keyword completion:^(SPSearchResult *result, NSError *err) {
@@ -402,7 +407,7 @@
         [strongSelf.spinner stopAnimating];
         NSArray<SPTrack *> *hits = (!err && result.tracks.count > 0) ? result.tracks : @[];
         strongSelf.tracks = hits;
-        strongSelf.emptyLabel.text = NSLocalizedString(@"未找到匹配歌曲，换个关键词试试", nil);
+        strongSelf.emptyLabel.text = SPText(@"未找到匹配歌曲，换个关键词试试");
         strongSelf.emptyLabel.hidden = (hits.count > 0);
         [strongSelf.tableView reloadData];
     }];
@@ -447,9 +452,9 @@
         [SPHaptics medium];
         [[SPSocialManager shared] roomSwitchToTrack:track completion:^(NSError *err) {
             if (err) {
-                [SPToast showMessage:err.localizedDescription ?: NSLocalizedString(@"切歌失败", nil)];
+                [SPToast showMessage:err.localizedDescription ?: SPText(@"切歌失败")];
             } else {
-                [SPToast showMessage:[NSString stringWithFormat:NSLocalizedString(@"房间已切歌至「%@」", nil), track.name]];
+                [SPToast showMessage:[NSString stringWithFormat:SPText(@"房间已切歌至「%@」"), track.name]];
                 [weakSelf dismissViewControllerAnimated:YES completion:nil];
             }
         }];
@@ -460,9 +465,9 @@
         if (mgr.canControlActiveRoom && !mgr.activeRoom.currentTrack) {
             [mgr roomSwitchToTrack:track completion:^(NSError *err) {
                 if (err) {
-                    [SPToast showMessage:err.localizedDescription ?: NSLocalizedString(@"播放失败", nil)];
+                    [SPToast showMessage:err.localizedDescription ?: SPText(@"播放失败")];
                 } else {
-                    [SPToast showMessage:[NSString stringWithFormat:NSLocalizedString(@"开始同步播放「%@」", nil), track.name]];
+                    [SPToast showMessage:[NSString stringWithFormat:SPText(@"开始同步播放「%@」"), track.name]];
                     [weakSelf dismissViewControllerAnimated:YES completion:nil];
                 }
             }];
@@ -470,11 +475,11 @@
         }
         [mgr roomAddTrackToQueue:track completion:^(NSError *err) {
             if (err) {
-                [SPToast showMessage:err.localizedDescription ?: NSLocalizedString(@"点歌失败", nil)];
+                [SPToast showMessage:err.localizedDescription ?: SPText(@"点歌失败")];
             } else {
                 if (track.identifier.length > 0) [weakSelf.queuedTrackIds addObject:track.identifier];
                 [weakSelf.tableView reloadData];
-                [SPToast showMessage:[NSString stringWithFormat:NSLocalizedString(@"已将「%@」加入共享队列", nil), track.name]];
+                [SPToast showMessage:[NSString stringWithFormat:SPText(@"已将「%@」加入共享队列"), track.name]];
             }
         }];
     };
@@ -489,7 +494,7 @@
     if (mgr.canControlActiveRoom && !mgr.activeRoom.currentTrack) {
         [mgr roomSwitchToTrack:track completion:^(NSError *err) {
             if (!err) {
-                [SPToast showMessage:[NSString stringWithFormat:NSLocalizedString(@"开始同步播放「%@」", nil), track.name]];
+                [SPToast showMessage:[NSString stringWithFormat:SPText(@"开始同步播放「%@」"), track.name]];
                 [self dismissViewControllerAnimated:YES completion:nil];
             }
         }];
@@ -498,9 +503,9 @@
             if (!err) {
                 if (track.identifier.length > 0) [self.queuedTrackIds addObject:track.identifier];
                 [self.tableView reloadData];
-                [SPToast showMessage:[NSString stringWithFormat:NSLocalizedString(@"已将「%@」加入共享队列", nil), track.name]];
+                [SPToast showMessage:[NSString stringWithFormat:SPText(@"已将「%@」加入共享队列"), track.name]];
             } else {
-                [SPToast showMessage:err.localizedDescription ?: NSLocalizedString(@"点歌失败", nil)];
+                [SPToast showMessage:err.localizedDescription ?: SPText(@"点歌失败")];
             }
         }];
     }

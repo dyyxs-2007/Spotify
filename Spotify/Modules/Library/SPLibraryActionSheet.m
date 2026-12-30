@@ -15,24 +15,24 @@
                             completion:(void (^ _Nullable)(SPPlaylist *created))completion {
     if (!vc) return;
     [SPHaptics light];
-    SPBottomSheetField *nameField = [SPBottomSheetField fieldWithLabel:NSLocalizedString(@"歌单名称", nil)
+    SPBottomSheetField *nameField = [SPBottomSheetField fieldWithLabel:SPText(@"歌单名称")
                                                            initialText:nil
-                                                           placeholder:NSLocalizedString(@"例如：深夜微醺 / 通勤循环", nil)];
-    SPBottomSheetField *descField = [SPBottomSheetField fieldWithLabel:NSLocalizedString(@"歌单简介（可选）", nil)
+                                                           placeholder:SPText(@"例如：深夜微醺 / 通勤循环")];
+    SPBottomSheetField *descField = [SPBottomSheetField fieldWithLabel:SPText(@"歌单简介（可选）")
                                                            initialText:nil
-                                                           placeholder:NSLocalizedString(@"记录这份歌单的氛围或故事", nil)];
-    SPBottomSheetController *sheet = [SPBottomSheetController formSheetWithTitle:NSLocalizedString(@"新建个人歌单", nil)
-                                                                        subtitle:NSLocalizedString(@"为你的私人歌单取一个名字", nil)
+                                                           placeholder:SPText(@"记录这份歌单的氛围或故事")];
+    SPBottomSheetController *sheet = [SPBottomSheetController formSheetWithTitle:SPText(@"新建个人歌单")
+                                                                        subtitle:SPText(@"为你的私人歌单取一个名字")
                                                                       headerIcon:@"music.note.list"
                                                                  headerIconColor:SPTheme.accentColor
                                                                           fields:@[nameField, descField]
-                                                                    primaryTitle:NSLocalizedString(@"创建歌单", nil)
+                                                                    primaryTitle:SPText(@"创建歌单")
                                                                         onSubmit:^(NSArray<NSString *> *values, NSInteger segIdx) {
         NSString *name = values.count > 0 ? values[0] : @"";
         NSString *desc = values.count > 1 ? values[1] : nil;
         SPPlaylist *created = [[SPLibraryStore shared] createPlaylistWithName:name desc:desc];
         [SPHaptics medium];
-        [SPToast showMessage:[NSString stringWithFormat:NSLocalizedString(@"已创建歌单「%@」", nil), created.name]];
+        [SPToast showMessage:[NSString stringWithFormat:SPText(@"已创建歌单「%@」"), created.name]];
         if (completion) completion(created);
     }];
     [sheet presentFrom:vc];
@@ -48,15 +48,15 @@
 
     [options addObject:[SPBottomSheetOption optionWithIcon:(liked ? @"heart.fill" : @"heart")
                                                  iconColor:SPTheme.accentColor
-                                                     title:NSLocalizedString(@"已点赞的歌曲", nil)
-                                                  subtitle:[NSString stringWithFormat:NSLocalizedString(@"%lu 首歌曲", nil), (unsigned long)store.likedTracks.count]
+                                                     title:SPText(@"已点赞的歌曲")
+                                                  subtitle:[NSString stringWithFormat:SPText(@"%lu 首歌曲"), (unsigned long)store.likedTracks.count]
                                                   selected:liked
                                                     action:^{
         if ([store addTrack:track toPlaylistId:SPLikedSongsPlaylistId]) {
             [SPHaptics medium];
-            [SPToast showMessage:NSLocalizedString(@"已添加到「已点赞的歌曲」", nil)];
+            [SPToast showMessage:SPText(@"已添加到「已点赞的歌曲」")];
         } else {
-            [SPToast showMessage:NSLocalizedString(@"该歌曲已在「已点赞的歌曲」中", nil)];
+            [SPToast showMessage:SPText(@"该歌曲已在「已点赞的歌曲」中")];
         }
     }]];
 
@@ -67,15 +67,15 @@
         }
         [options addObject:[SPBottomSheetOption optionWithIcon:@"music.note.list"
                                                      iconColor:SPTheme.textPrimaryColor
-                                                         title:pl.name ?: NSLocalizedString(@"自建歌单", nil)
-                                                      subtitle:[NSString stringWithFormat:NSLocalizedString(@"%lu 首歌曲", nil), (unsigned long)pl.tracks.count]
+                                                         title:pl.name ?: SPText(@"自建歌单")
+                                                      subtitle:[NSString stringWithFormat:SPText(@"%lu 首歌曲"), (unsigned long)pl.tracks.count]
                                                       selected:contains
                                                         action:^{
             if ([store addTrack:track toPlaylistId:pl.identifier]) {
                 [SPHaptics medium];
-                [SPToast showMessage:[NSString stringWithFormat:NSLocalizedString(@"已添加到「%@」", nil), pl.name]];
+                [SPToast showMessage:[NSString stringWithFormat:SPText(@"已添加到「%@」"), pl.name]];
             } else {
-                [SPToast showMessage:[NSString stringWithFormat:NSLocalizedString(@"歌曲已在「%@」中", nil), pl.name]];
+                [SPToast showMessage:[NSString stringWithFormat:SPText(@"歌曲已在「%@」中"), pl.name]];
             }
         }]];
     }
@@ -83,19 +83,19 @@
     __weak UIViewController *weakVC = vc;
     [options addObject:[SPBottomSheetOption optionWithIcon:@"plus.circle"
                                                  iconColor:SPTheme.socialBlueColor
-                                                     title:NSLocalizedString(@"新建歌单并添加", nil)
-                                                  subtitle:NSLocalizedString(@"创建新歌单并立即收入此曲", nil)
+                                                     title:SPText(@"新建歌单并添加")
+                                                  subtitle:SPText(@"创建新歌单并立即收入此曲")
                                                   selected:NO
                                                     action:^{
         UIViewController *host = weakVC;
         if (!host) return;
         [self presentCreatePlaylistAlertFrom:host completion:^(SPPlaylist *created) {
             [[SPLibraryStore shared] addTrack:track toPlaylistId:created.identifier];
-            [SPToast showMessage:[NSString stringWithFormat:NSLocalizedString(@"已加入新歌单「%@」", nil), created.name]];
+            [SPToast showMessage:[NSString stringWithFormat:SPText(@"已加入新歌单「%@」"), created.name]];
         }];
     }]];
 
-    SPBottomSheetController *sheet = [SPBottomSheetController optionsSheetWithTitle:NSLocalizedString(@"添加到歌单", nil)
+    SPBottomSheetController *sheet = [SPBottomSheetController optionsSheetWithTitle:SPText(@"添加到歌单")
                                                                            subtitle:[NSString stringWithFormat:@"%@ · %@", track.name ?: @"", [track artistNames]]
                                                                          headerIcon:@"text.badge.plus"
                                                                     headerIconColor:SPTheme.accentColor

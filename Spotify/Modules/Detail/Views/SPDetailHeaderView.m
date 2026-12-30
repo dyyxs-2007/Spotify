@@ -93,7 +93,7 @@
     };
     _followButton = [SPScaleButton buttonWithType:UIButtonTypeCustom];
     _followButton.configuration = followConfig;
-    [_followButton setTitle:NSLocalizedString(@"关注", nil) forState:UIControlStateNormal];
+    [_followButton setTitle:SPText(@"关注") forState:UIControlStateNormal];
     _followButton.layer.cornerRadius = 16;
     _followButton.layer.cornerCurve = kCACornerCurveContinuous;
     _followButton.layer.borderWidth = 1.0;
@@ -101,7 +101,7 @@
     _followButton.hidden = YES;
 
     _likeButton = [self iconButton:@"plus.circle" size:22 action:@selector(likeTapped)];
-    _likeButton.accessibilityLabel = NSLocalizedString(@"收藏到音乐库", nil);
+    _likeButton.accessibilityLabel = SPText(@"收藏到音乐库");
     _shareButton = [self iconButton:@"square.and.arrow.up" size:20 action:@selector(shareTapped)];
     _moreButton = [self iconButton:@"ellipsis" size:20 action:@selector(moreTapped)];
     _shuffleButton = [self iconButton:@"shuffle" size:20 action:@selector(shuffleTapped)];
@@ -231,27 +231,27 @@
         isPodcast = pl.isPodcast;
         desc = pl.desc;
         if (pl.followerCount > 0) {
-            NSString *unit = isPodcast ? NSLocalizedString(@"人订阅", nil) : NSLocalizedString(@"人收藏", nil);
+            NSString *unit = isPodcast ? SPText(@"人订阅") : SPText(@"人收藏");
             owner = [NSString stringWithFormat:@"%@ · %@ %@", pl.creatorName ?: @"Spotify", [SPFormatter countString:pl.followerCount], unit];
         } else {
-            owner = pl.creatorName ?: NSLocalizedString(@"你", nil);
+            owner = pl.creatorName ?: SPText(@"你");
         }
     } else if ([item isKindOfClass:SPAlbum.class]) {
         SPAlbum *al = (SPAlbum *)item;
         if (al.releaseYear > 0) {
-            owner = [NSString stringWithFormat:@"%@ · %@ · %ld", [al artistNames], al.albumType ?: NSLocalizedString(@"专辑", nil), (long)al.releaseYear];
+            owner = [NSString stringWithFormat:@"%@ · %@ · %ld", [al artistNames], al.albumType ?: SPText(@"专辑"), (long)al.releaseYear];
         } else {
-            owner = [NSString stringWithFormat:@"%@ · %@", [al artistNames], al.albumType ?: NSLocalizedString(@"专辑", nil)];
+            owner = [NSString stringWithFormat:@"%@ · %@", [al artistNames], al.albumType ?: SPText(@"专辑")];
         }
     } else if ([item isKindOfClass:SPArtist.class]) {
         SPArtist *ar = (SPArtist *)item;
         if (ar.followerCount > 0) {
-            owner = [NSString stringWithFormat:NSLocalizedString(@"%@ 位粉丝", nil), [SPFormatter countString:ar.followerCount]];
+            owner = [NSString stringWithFormat:SPText(@"%@ 位粉丝"), [SPFormatter countString:ar.followerCount]];
         } else {
-            owner = NSLocalizedString(@"精选热门作品", nil);
+            owner = SPText(@"精选热门作品");
         }
     } else {
-        owner = NSLocalizedString(@"精选热门作品", nil);
+        owner = SPText(@"精选热门作品");
     }
 
     self.descLabel.text = desc;
@@ -261,7 +261,7 @@
     for (SPTrack *t in tracks) totalDuration += t.duration;
 
     if (tracks.count > 0) {
-        NSString *countUnit = isPodcast ? NSLocalizedString(@"期节目", nil) : NSLocalizedString(@"首歌曲", nil);
+        NSString *countUnit = isPodcast ? SPText(@"期节目") : SPText(@"首歌曲");
         self.metaLabel.text = [NSString stringWithFormat:@"%@ · %lu %@ · %@",
                                owner, (unsigned long)tracks.count, countUnit, [SPFormatter totalDurationString:totalDuration]];
     } else {
@@ -282,7 +282,7 @@
 - (void)updateFollowState:(BOOL)followed animated:(BOOL)animated {
     self.followed = followed;
     UIButtonConfiguration *cfg = [self.followButton.configuration copy];
-    cfg.title = followed ? NSLocalizedString(@"已关注", nil) : NSLocalizedString(@"关注", nil);
+    cfg.title = followed ? SPText(@"已关注") : SPText(@"关注");
     cfg.baseForegroundColor = followed ? SPTheme.accentColor : SPTheme.textPrimaryColor;
     self.followButton.configuration = cfg;
     void (^apply)(void) = ^{
@@ -335,18 +335,18 @@
         self.likeHandler();
     } else {
         [self updateLikeState:!self.liked animated:YES];
-        [SPToast showMessage:self.liked ? NSLocalizedString(@"已添加到你的音乐库", nil) : NSLocalizedString(@"已从音乐库移除", nil)];
+        [SPToast showMessage:self.liked ? SPText(@"已添加到你的音乐库") : SPText(@"已从音乐库移除")];
     }
 }
 
 - (void)shareTapped {
     [SPHaptics light];
-    NSString *title = self.titleLabel.text ?: NSLocalizedString(@"Spotify 音乐", nil);
+    NSString *title = self.titleLabel.text ?: SPText(@"Spotify 音乐");
     NSString *meta = self.metaLabel.text ?: @"";
     UIPasteboard.generalPasteboard.string = meta.length > 0
-        ? [NSString stringWithFormat:NSLocalizedString(@"正在 Spotify 收听「%@」(%@)", nil), title, meta]
-        : [NSString stringWithFormat:NSLocalizedString(@"正在 Spotify 收听「%@」", nil), title];
-    [SPToast showMessage:NSLocalizedString(@"已复制分享信息", nil)];
+        ? [NSString stringWithFormat:SPText(@"正在 Spotify 收听「%@」(%@)"), title, meta]
+        : [NSString stringWithFormat:SPText(@"正在 Spotify 收听「%@」"), title];
+    [SPToast showMessage:SPText(@"已复制分享信息")];
 }
 
 - (void)moreTapped {
@@ -354,7 +354,7 @@
     if (self.moreHandler) {
         self.moreHandler();
     } else {
-        [SPToast showMessage:NSLocalizedString(@"更多操作敬请期待", nil)];
+        [SPToast showMessage:SPText(@"更多操作敬请期待")];
     }
 }
 

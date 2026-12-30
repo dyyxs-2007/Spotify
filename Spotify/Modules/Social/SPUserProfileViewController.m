@@ -92,24 +92,24 @@ typedef NS_ENUM(NSInteger, SPProfilePickMode) {
     [_sheetView addSubview:grabber];
 
     UILabel *titleLbl = [UILabel new];
-    titleLbl.text = NSLocalizedString(@"主页展示与隐私", nil);
+    titleLbl.text = SPText(@"主页展示与隐私");
     titleLbl.font = [SPTheme fontOfSize:18 weight:UIFontWeightBold];
     titleLbl.textColor = SPTheme.textPrimaryColor;
 
     UILabel *subLbl = [UILabel new];
-    subLbl.text = NSLocalizedString(@"随时控制好友能否看到你的实时听歌动态与个人状态", nil);
+    subLbl.text = SPText(@"随时控制好友能否看到你的实时听歌动态与个人状态");
     subLbl.font = [SPTheme fontOfSize:12 weight:UIFontWeightRegular];
     subLbl.textColor = SPTheme.textSecondaryColor;
 
     UILabel *sec1Lbl = [UILabel new];
-    sec1Lbl.text = NSLocalizedString(@"正在播放可见范围", nil);
+    sec1Lbl.text = SPText(@"正在播放可见范围");
     sec1Lbl.font = [SPTheme fontOfSize:12 weight:UIFontWeightSemibold];
     sec1Lbl.textColor = SPTheme.textSecondaryColor;
 
     NSArray<NSDictionary *> *visOpts = @[
-        @{@"key": @"public", @"title": NSLocalizedString(@"所有人可见", nil), @"sub": NSLocalizedString(@"关注你的人及个人主页访客均可看到", nil)},
-        @{@"key": @"friends", @"title": NSLocalizedString(@"仅互关好友", nil), @"sub": NSLocalizedString(@"只对互相关注的好友展示当前播放", nil)},
-        @{@"key": @"private", @"title": NSLocalizedString(@"仅自己可见", nil), @"sub": NSLocalizedString(@"对其他人完全隐藏播放记录", nil)},
+        @{@"key": @"public", @"title": SPText(@"所有人可见"), @"sub": SPText(@"关注你的人及个人主页访客均可看到")},
+        @{@"key": @"friends", @"title": SPText(@"仅互关好友"), @"sub": SPText(@"只对互相关注的好友展示当前播放")},
+        @{@"key": @"private", @"title": SPText(@"仅自己可见"), @"sub": SPText(@"对其他人完全隐藏播放记录")},
     ];
     NSMutableArray<SPScaleButton *> *btns = [NSMutableArray array];
     NSMutableArray<UIImageView *> *checks = [NSMutableArray array];
@@ -170,7 +170,7 @@ typedef NS_ENUM(NSInteger, SPProfilePickMode) {
     _visChecks = checks;
 
     UILabel *sec2Lbl = [UILabel new];
-    sec2Lbl.text = NSLocalizedString(@"状态与隐身", nil);
+    sec2Lbl.text = SPText(@"状态与隐身");
     sec2Lbl.font = [SPTheme fontOfSize:12 weight:UIFontWeightSemibold];
     sec2Lbl.textColor = SPTheme.textSecondaryColor;
 
@@ -187,10 +187,10 @@ typedef NS_ENUM(NSInteger, SPProfilePickMode) {
     [_hideStatusSwitch setOn:self.statusHiddenOn animated:NO];
     [_hideStatusSwitch addTarget:self action:@selector(hideStatusSwitchChanged) forControlEvents:UIControlEventValueChanged];
 
-    UIView *rowIncog = [self toggleRowWithTitle:NSLocalizedString(@"隐身听歌", nil) subtitle:NSLocalizedString(@"暂时停止向好友共享当前播放歌曲", nil) toggle:_incogSwitch];
+    UIView *rowIncog = [self toggleRowWithTitle:SPText(@"隐身听歌") subtitle:SPText(@"暂时停止向好友共享当前播放歌曲") toggle:_incogSwitch];
     UIView *divider = [UIView new];
     divider.backgroundColor = SPTheme.separatorColor;
-    UIView *rowHideSt = [self toggleRowWithTitle:NSLocalizedString(@"隐藏个人状态", nil) subtitle:NSLocalizedString(@"开启后他人无法看到你的状态表情与文案", nil) toggle:_hideStatusSwitch];
+    UIView *rowHideSt = [self toggleRowWithTitle:SPText(@"隐藏个人状态") subtitle:SPText(@"开启后他人无法看到你的状态表情与文案") toggle:_hideStatusSwitch];
 
     [togglesCard addSubview:rowIncog];
     [togglesCard addSubview:divider];
@@ -213,7 +213,7 @@ typedef NS_ENUM(NSInteger, SPProfilePickMode) {
     doneBtn.backgroundColor = SPTheme.selectedChipBackgroundColor;
     doneBtn.layer.cornerRadius = 22.0;
     doneBtn.layer.cornerCurve = kCACornerCurveContinuous;
-    [doneBtn setTitle:NSLocalizedString(@"完成", nil) forState:UIControlStateNormal];
+    [doneBtn setTitle:SPText(@"完成") forState:UIControlStateNormal];
     [doneBtn setTitleColor:SPTheme.selectedChipTextColor forState:UIControlStateNormal];
     doneBtn.titleLabel.font = [SPTheme fontOfSize:15 weight:UIFontWeightBold];
     [doneBtn addTarget:self action:@selector(dismissSheet) forControlEvents:UIControlEventTouchUpInside];
@@ -780,7 +780,7 @@ typedef NS_ENUM(NSInteger, SPProfilePickMode) {
                 weakSelf.user = user;
                 [weakSelf renderUser];
             } else if (error && !weakSelf.user) {
-                [SPToast showMessage:error.localizedDescription ?: NSLocalizedString(@"无法访问该用户主页", nil)];
+                [SPToast showMessage:error.localizedDescription ?: SPText(@"无法访问该用户主页")];
             }
         }];
     }
@@ -870,7 +870,7 @@ typedef NS_ENUM(NSInteger, SPProfilePickMode) {
     [_navBar addSubview:_backNavButton];
 
     _navTitleLabel = [UILabel new];
-    _navTitleLabel.text = self.isSelfProfile ? NSLocalizedString(@"我的主页", nil) : NSLocalizedString(@"个人主页", nil);
+    _navTitleLabel.text = self.isSelfProfile ? SPText(@"我的主页") : SPText(@"个人主页");
     _navTitleLabel.font = [SPTheme fontOfSize:16 weight:UIFontWeightBold];
     _navTitleLabel.textColor = SPTheme.textPrimaryColor;
     [_navBar addSubview:_navTitleLabel];
@@ -887,7 +887,7 @@ typedef NS_ENUM(NSInteger, SPProfilePickMode) {
     _statusNavButton.tintColor = SPTheme.textPrimaryColor;
     _statusNavButton.layer.cornerRadius = 18.0;
     _statusNavButton.hidden = YES;
-    _statusNavButton.accessibilityLabel = NSLocalizedString(@"设置个人状态", nil);
+    _statusNavButton.accessibilityLabel = SPText(@"设置个人状态");
     [_statusNavButton addTarget:self action:@selector(statusBadgeTapped) forControlEvents:UIControlEventTouchUpInside];
     [_navBar addSubview:_statusNavButton];
 
@@ -1103,7 +1103,7 @@ typedef NS_ENUM(NSInteger, SPProfilePickMode) {
     _compatibilityCard.hidden = YES;
 
     UILabel *compatTitle = [UILabel new];
-    compatTitle.text = NSLocalizedString(@"音乐品味契合度", nil);
+    compatTitle.text = SPText(@"音乐品味契合度");
     compatTitle.font = [SPTheme fontOfSize:13 weight:UIFontWeightSemibold];
     compatTitle.textColor = SPTheme.textSecondaryColor;
     [_compatibilityCard addSubview:compatTitle];
@@ -1132,7 +1132,7 @@ typedef NS_ENUM(NSInteger, SPProfilePickMode) {
     [_compatibilityCard addSubview:_compatSummaryLabel];
 
     UIButtonConfiguration *blendCfg = [UIButtonConfiguration filledButtonConfiguration];
-    blendCfg.title = NSLocalizedString(@"打开今日 Blend 共享歌单", nil);
+    blendCfg.title = SPText(@"打开今日 Blend 共享歌单");
     blendCfg.image = [SPTheme symbol:@"sparkles" size:13 weight:UIImageSymbolWeightSemibold];
     blendCfg.imagePadding = 6;
     blendCfg.cornerStyle = UIButtonConfigurationCornerStyleCapsule;
@@ -1192,7 +1192,7 @@ typedef NS_ENUM(NSInteger, SPProfilePickMode) {
     [_privacyEntryRow addSubview:privIcon];
 
     UILabel *privTitle = [UILabel new];
-    privTitle.text = NSLocalizedString(@"展示与隐私", nil);
+    privTitle.text = SPText(@"展示与隐私");
     privTitle.font = [SPTheme fontOfSize:15 weight:UIFontWeightSemibold];
     privTitle.textColor = SPTheme.textPrimaryColor;
     privTitle.userInteractionEnabled = NO;
@@ -1234,7 +1234,7 @@ typedef NS_ENUM(NSInteger, SPProfilePickMode) {
     _tasteSectionWrap = [UIView new];
     _tasteSectionWrap.hidden = !self.isSelfProfile;
     UILabel *tasteTitle = [UILabel new];
-    tasteTitle.text = NSLocalizedString(@"歌单与最近常听", nil);
+    tasteTitle.text = SPText(@"歌单与最近常听");
     tasteTitle.font = SPTheme.title2Font;
     tasteTitle.textColor = SPTheme.textPrimaryColor;
     [_tasteSectionWrap addSubview:tasteTitle];
@@ -1392,14 +1392,14 @@ typedef NS_ENUM(NSInteger, SPProfilePickMode) {
     NSInteger plLimit = MIN((NSInteger)playlists.count, 3);
     for (NSInteger i = 0; i < plLimit; i++) {
         SPPlaylist *pl = playlists[i];
-        UIView *row = [self tasteRowWithItem:pl subtitle:[NSString stringWithFormat:NSLocalizedString(@"自建歌单 · %lu 首", nil), (unsigned long)pl.tracks.count] isTrack:NO index:i];
+        UIView *row = [self tasteRowWithItem:pl subtitle:[NSString stringWithFormat:SPText(@"自建歌单 · %lu 首"), (unsigned long)pl.tracks.count] isTrack:NO index:i];
         [rows addObject:row];
     }
     NSArray<SPTrack *> *recent = [SPHistoryStore shared].recentTracks;
     NSInteger recLimit = MIN((NSInteger)recent.count, 3);
     for (NSInteger i = 0; i < recLimit; i++) {
         SPTrack *t = recent[i];
-        UIView *row = [self tasteRowWithItem:t subtitle:[NSString stringWithFormat:NSLocalizedString(@"最近常听 · %@", nil), t.artistNames] isTrack:YES index:i];
+        UIView *row = [self tasteRowWithItem:t subtitle:[NSString stringWithFormat:SPText(@"最近常听 · %@"), t.artistNames] isTrack:YES index:i];
         [rows addObject:row];
     }
     self.tasteSectionWrap.hidden = (rows.count == 0);
@@ -1482,7 +1482,7 @@ typedef NS_ENUM(NSInteger, SPProfilePickMode) {
         NSInteger idx = sender.tag - 1000;
         NSArray<SPTrack *> *recent = [SPHistoryStore shared].recentTracks;
         if (idx >= 0 && idx < (NSInteger)recent.count) {
-            [[SPPlayerService shared] playTracks:recent startIndex:(NSUInteger)idx contextTitle:NSLocalizedString(@"最近常听", nil)];
+            [[SPPlayerService shared] playTracks:recent startIndex:(NSUInteger)idx contextTitle:SPText(@"最近常听")];
         }
     }
 }
@@ -1490,7 +1490,7 @@ typedef NS_ENUM(NSInteger, SPProfilePickMode) {
 - (void)renderUser {
     SPSocialUser *u = self.user;
     SPUser *authUser = [SPAuthService shared].currentUser;
-    NSString *nick = u.nickname.length > 0 ? u.nickname : (self.isSelfProfile ? authUser.nickname : NSLocalizedString(@"用户", nil));
+    NSString *nick = u.nickname.length > 0 ? u.nickname : (self.isSelfProfile ? authUser.nickname : SPText(@"用户"));
     NSString *handle = u.username.length > 0 ? u.username : (self.isSelfProfile ? authUser.account : @"");
     NSString *seed = u.userId.length > 0 ? u.userId : (handle.length > 0 ? handle : nick);
     self.avatarButton.backgroundColor = [SPTheme avatarColorForSeed:seed];
@@ -1503,7 +1503,7 @@ typedef NS_ENUM(NSInteger, SPProfilePickMode) {
         self.bioLabel.textColor = SPTheme.textSecondaryColor;
         self.bioLabel.hidden = NO;
     } else if (self.isSelfProfile) {
-        self.bioLabel.text = NSLocalizedString(@"添加简介", nil);
+        self.bioLabel.text = SPText(@"添加简介");
         self.bioLabel.textColor = SPTheme.textTertiaryColor;
         self.bioLabel.hidden = NO;
     } else {
@@ -1571,7 +1571,7 @@ typedef NS_ENUM(NSInteger, SPProfilePickMode) {
             // 状态已隐藏时不再占整行，仅保留头像右下角半透明角标提示自己
             self.statusCaptionLabel.hidden = YES;
         } else {
-            NSString *busySuffix = st.isBusy ? NSLocalizedString(@" · 忙碌", nil) : @"";
+            NSString *busySuffix = st.isBusy ? SPText(@" · 忙碌") : @"";
             self.statusCaptionLabel.text = [NSString stringWithFormat:@"%@%@", st.displayText, busySuffix];
             self.statusCaptionLabel.textColor = st.isBusy ? SPTheme.socialAmberColor : SPTheme.textSecondaryColor;
             self.statusCaptionLabel.hidden = NO;
@@ -1593,11 +1593,11 @@ typedef NS_ENUM(NSInteger, SPProfilePickMode) {
     };
     NSMutableAttributedString *statsAttr = [NSMutableAttributedString new];
     [statsAttr appendAttributedString:[[NSAttributedString alloc] initWithString:[NSString stringWithFormat:@"%ld", (long)u.friendsCount] attributes:numAttrs]];
-    [statsAttr appendAttributedString:[[NSAttributedString alloc] initWithString:NSLocalizedString(@" 好友 · ", nil) attributes:lblAttrs]];
+    [statsAttr appendAttributedString:[[NSAttributedString alloc] initWithString:SPText(@" 好友 · ") attributes:lblAttrs]];
     [statsAttr appendAttributedString:[[NSAttributedString alloc] initWithString:[NSString stringWithFormat:@"%ld", (long)u.followingCount] attributes:numAttrs]];
-    [statsAttr appendAttributedString:[[NSAttributedString alloc] initWithString:NSLocalizedString(@" 关注 · ", nil) attributes:lblAttrs]];
+    [statsAttr appendAttributedString:[[NSAttributedString alloc] initWithString:SPText(@" 关注 · ") attributes:lblAttrs]];
     [statsAttr appendAttributedString:[[NSAttributedString alloc] initWithString:[NSString stringWithFormat:@"%ld", (long)u.followersCount] attributes:numAttrs]];
-    [statsAttr appendAttributedString:[[NSAttributedString alloc] initWithString:NSLocalizedString(@" 粉丝", nil) attributes:lblAttrs]];
+    [statsAttr appendAttributedString:[[NSAttributedString alloc] initWithString:SPText(@" 粉丝") attributes:lblAttrs]];
     [self.inlineStatsButton setAttributedTitle:statsAttr forState:UIControlStateNormal];
 
     [self rebuildTasteShowcase];
@@ -1606,26 +1606,26 @@ typedef NS_ENUM(NSInteger, SPProfilePickMode) {
         self.actionRow.hidden = YES;
         NSString *vis = [SPSocialManager shared].nowPlayingVisibility ?: u.nowPlayingVisibility ?: @"friends";
         BOOL incog = [SPSocialManager shared].incognitoListening;
-        NSString *visText = [vis isEqualToString:@"public"] ? NSLocalizedString(@"所有人", nil) : ([vis isEqualToString:@"private"] ? NSLocalizedString(@"仅自己", nil) : NSLocalizedString(@"仅互关好友", nil));
-        NSString *playPart = incog ? NSLocalizedString(@"隐身听歌中", nil) : [NSString stringWithFormat:NSLocalizedString(@"播放：%@", nil), visText];
-        NSString *stPart = isHiddenStatus ? NSLocalizedString(@"个人状态：已隐藏", nil) : NSLocalizedString(@"个人状态：展示中", nil);
+        NSString *visText = [vis isEqualToString:@"public"] ? SPText(@"所有人") : ([vis isEqualToString:@"private"] ? SPText(@"仅自己") : SPText(@"仅互关好友"));
+        NSString *playPart = incog ? SPText(@"隐身听歌中") : [NSString stringWithFormat:SPText(@"播放：%@"), visText];
+        NSString *stPart = isHiddenStatus ? SPText(@"个人状态：已隐藏") : SPText(@"个人状态：展示中");
         self.privacySummaryLabel.text = [NSString stringWithFormat:@"%@ · %@", playPart, stPart];
     } else {
         self.actionRow.hidden = NO;
         if (u.isFriend) {
             self.primaryActionBtn.backgroundColor = SPTheme.socialVioletFillColor;
-            [self.primaryActionBtn setTitle:NSLocalizedString(@"发私聊", nil) forState:UIControlStateNormal];
+            [self.primaryActionBtn setTitle:SPText(@"发私聊") forState:UIControlStateNormal];
             [self.primaryActionBtn setTitleColor:UIColor.whiteColor forState:UIControlStateNormal];
-            [self.secondaryActionBtn setTitle:NSLocalizedString(@"✓ 互关好友", nil) forState:UIControlStateNormal];
+            [self.secondaryActionBtn setTitle:SPText(@"✓ 互关好友") forState:UIControlStateNormal];
             self.secondaryActionBtn.hidden = NO;
         } else if (u.isFollowing) {
             self.primaryActionBtn.backgroundColor = SPTheme.highlightColor;
-            [self.primaryActionBtn setTitle:NSLocalizedString(@"已关注", nil) forState:UIControlStateNormal];
+            [self.primaryActionBtn setTitle:SPText(@"已关注") forState:UIControlStateNormal];
             [self.primaryActionBtn setTitleColor:SPTheme.textPrimaryColor forState:UIControlStateNormal];
             self.secondaryActionBtn.hidden = YES;
         } else {
             self.primaryActionBtn.backgroundColor = SPTheme.selectedChipBackgroundColor;
-            [self.primaryActionBtn setTitle:(u.isFollowedBy ? NSLocalizedString(@"回关成为好友", nil) : NSLocalizedString(@"关注", nil)) forState:UIControlStateNormal];
+            [self.primaryActionBtn setTitle:(u.isFollowedBy ? SPText(@"回关成为好友") : SPText(@"关注")) forState:UIControlStateNormal];
             [self.primaryActionBtn setTitleColor:SPTheme.selectedChipTextColor forState:UIControlStateNormal];
             self.secondaryActionBtn.hidden = YES;
         }
@@ -1634,7 +1634,7 @@ typedef NS_ENUM(NSInteger, SPProfilePickMode) {
     if (u.nowPlaying && u.nowPlaying.track) {
         self.nowPlayingCard.hidden = NO;
         [self.npCoverView sp_setImageWithURLString:u.nowPlaying.track.coverURL placeholderColor:SPTheme.highlightColor];
-        self.npBadgeLabel.text = u.nowPlaying.isPlaying ? NSLocalizedString(@"♪ 正在播放", nil) : NSLocalizedString(@"⏸ 最近暂停", nil);
+        self.npBadgeLabel.text = u.nowPlaying.isPlaying ? SPText(@"♪ 正在播放") : SPText(@"⏸ 最近暂停");
         self.npTrackLabel.text = u.nowPlaying.track.name;
         self.npArtistLabel.text = [u.nowPlaying.track artistNames];
     } else {
@@ -1643,7 +1643,7 @@ typedef NS_ENUM(NSInteger, SPProfilePickMode) {
 
     if (!self.isSelfProfile && u.activeRoomId.length > 0) {
         self.roomBannerCard.hidden = NO;
-        self.roomBannerLabel.text = [NSString stringWithFormat:NSLocalizedString(@"🎧 正在一起听房间「%@」· 点击加入", nil), u.activeRoomName ?: NSLocalizedString(@"一起听", nil)];
+        self.roomBannerLabel.text = [NSString stringWithFormat:SPText(@"🎧 正在一起听房间「%@」· 点击加入"), u.activeRoomName ?: SPText(@"一起听")];
     } else {
         self.roomBannerCard.hidden = YES;
     }
@@ -1659,7 +1659,7 @@ typedef NS_ENUM(NSInteger, SPProfilePickMode) {
     [[SPSocialAPIClient shared] fetchCompatibilityWithUserId:uid completion:^(NSDictionary *compat, NSError *error) {
         if (!weakSelf || error || !compat) return;
         NSInteger score = [compat[@"score"] respondsToSelector:@selector(integerValue)] ? [compat[@"score"] integerValue] : 60;
-        NSString *summary = [compat[@"summary"] isKindOfClass:NSString.class] ? compat[@"summary"] : NSLocalizedString(@"品味各有千秋，适合一起探索新歌", nil);
+        NSString *summary = [compat[@"summary"] isKindOfClass:NSString.class] ? compat[@"summary"] : SPText(@"品味各有千秋，适合一起探索新歌");
         weakSelf.compatibilityCard.hidden = NO;
         weakSelf.compatScoreLabel.text = [NSString stringWithFormat:@"%ld%%", (long)score];
         weakSelf.compatSummaryLabel.text = summary;
@@ -1678,7 +1678,7 @@ typedef NS_ENUM(NSInteger, SPProfilePickMode) {
     __weak typeof(self) weakSelf = self;
     [[SPSocialAPIClient shared] fetchBlendPlaylistWithUserId:self.user.userId completion:^(NSDictionary *blend, NSError *error) {
         if (error || !blend) {
-            [SPToast showMessage:error.localizedDescription ?: NSLocalizedString(@"生成 Blend 歌单失败", nil)];
+            [SPToast showMessage:error.localizedDescription ?: SPText(@"生成 Blend 歌单失败")];
             return;
         }
         NSArray *rawTracks = [blend[@"tracks"] isKindOfClass:NSArray.class] ? blend[@"tracks"] : @[];
@@ -1688,14 +1688,14 @@ typedef NS_ENUM(NSInteger, SPProfilePickMode) {
             if (t) [tracks addObject:t];
         }
         if (tracks.count == 0) {
-            [SPToast showMessage:NSLocalizedString(@"你们各自多收藏几首歌即可生成每日 Blend", nil)];
+            [SPToast showMessage:SPText(@"你们各自多收藏几首歌即可生成每日 Blend")];
             return;
         }
         SPPlaylist *pl = [SPPlaylist new];
         pl.identifier = [blend[@"id"] isKindOfClass:NSString.class] ? blend[@"id"] : @"blend_daily";
-        pl.name = [blend[@"title"] isKindOfClass:NSString.class] ? blend[@"title"] : NSLocalizedString(@"每日 Blend", nil);
-        pl.desc = [blend[@"subtitle"] isKindOfClass:NSString.class] ? blend[@"subtitle"] : NSLocalizedString(@"每日自动融合两人口味", nil);
-        pl.creatorName = NSLocalizedString(@"Blend · 每日更新", nil);
+        pl.name = [blend[@"title"] isKindOfClass:NSString.class] ? blend[@"title"] : SPText(@"每日 Blend");
+        pl.desc = [blend[@"subtitle"] isKindOfClass:NSString.class] ? blend[@"subtitle"] : SPText(@"每日自动融合两人口味");
+        pl.creatorName = SPText(@"Blend · 每日更新");
         pl.coverURL = tracks.firstObject.coverURL;
         pl.tracks = tracks;
         SPDetailViewController *detail = [[SPDetailViewController alloc] initWithMediaItem:pl];
@@ -1709,16 +1709,16 @@ typedef NS_ENUM(NSInteger, SPProfilePickMode) {
     NSString *inviteURL = [SPSocialAPIClient inviteURLForUsername:u.username];
     UIPasteboard.generalPasteboard.string = inviteURL;
     __weak typeof(self) weakSelf = self;
-    SPBottomSheetController *sheet = [SPBottomSheetController confirmSheetWithTitle:[NSString stringWithFormat:NSLocalizedString(@"分享 %@ 的主页", nil), u.nickname ?: u.username]
-                                                                           subtitle:NSLocalizedString(@"好友扫码或打开链接即可直达你的音乐主页并互相关注", nil)
+    SPBottomSheetController *sheet = [SPBottomSheetController confirmSheetWithTitle:[NSString stringWithFormat:SPText(@"分享 %@ 的主页"), u.nickname ?: u.username]
+                                                                           subtitle:SPText(@"好友扫码或打开链接即可直达你的音乐主页并互相关注")
                                                                          headerIcon:@"qrcode"
                                                                     headerIconColor:SPTheme.socialBlueColor
                                                                       highlightCode:[NSString stringWithFormat:@"@%@", u.username]
-                                                                       primaryTitle:NSLocalizedString(@"系统分享链接", nil)
+                                                                       primaryTitle:SPText(@"系统分享链接")
                                                                         destructive:NO
                                                                              action:^{
         UIActivityViewController *act = [[UIActivityViewController alloc] initWithActivityItems:@[
-            [NSString stringWithFormat:NSLocalizedString(@"来和我一起听歌吧！%@ 的主页：%@", nil), u.nickname ?: u.username, inviteURL]
+            [NSString stringWithFormat:SPText(@"来和我一起听歌吧！%@ 的主页：%@"), u.nickname ?: u.username, inviteURL]
         ] applicationActivities:nil];
         [SPTheme configurePopoverForViewController:act sourceView:weakSelf.moreButton presentingVC:weakSelf];
         [weakSelf presentViewController:act animated:YES completion:nil];
@@ -1745,7 +1745,7 @@ typedef NS_ENUM(NSInteger, SPProfilePickMode) {
     __weak typeof(self) weakSelf = self;
     SPBottomSheetOption *pickOpt = [SPBottomSheetOption optionWithIcon:@"photo.on.rectangle.angled"
                                                              iconColor:SPTheme.socialBlueColor
-                                                                 title:NSLocalizedString(@"从相册选择并裁剪头像", nil)
+                                                                 title:SPText(@"从相册选择并裁剪头像")
                                                               subtitle:nil
                                                               selected:NO
                                                                 action:^{
@@ -1753,7 +1753,7 @@ typedef NS_ENUM(NSInteger, SPProfilePickMode) {
     }];
     SPBottomSheetOption *resetOpt = [SPBottomSheetOption optionWithIcon:@"arrow.counterclockwise"
                                                               iconColor:SPTheme.dangerColor
-                                                                  title:NSLocalizedString(@"恢复默认首字母头像", nil)
+                                                                  title:SPText(@"恢复默认首字母头像")
                                                                subtitle:nil
                                                                selected:NO
                                                                  action:^{
@@ -1762,11 +1762,11 @@ typedef NS_ENUM(NSInteger, SPProfilePickMode) {
             weakSelf.user = updated;
             [weakSelf renderUser];
             [[SPSocialManager shared] applyUpdatedSelfProfile:updated];
-            [SPToast showMessage:NSLocalizedString(@"已恢复默认头像", nil)];
+            [SPToast showMessage:SPText(@"已恢复默认头像")];
         }];
     }];
     resetOpt.destructive = YES;
-    SPBottomSheetController *sheet = [SPBottomSheetController optionsSheetWithTitle:NSLocalizedString(@"更换头像", nil)
+    SPBottomSheetController *sheet = [SPBottomSheetController optionsSheetWithTitle:SPText(@"更换头像")
                                                                            subtitle:nil
                                                                          headerIcon:@"person.crop.circle"
                                                                     headerIconColor:SPTheme.socialBlueColor
@@ -1784,15 +1784,15 @@ typedef NS_ENUM(NSInteger, SPProfilePickMode) {
     __weak typeof(self) weakSelf = self;
     SPBottomSheetOption *pickOpt = [SPBottomSheetOption optionWithIcon:@"photo.on.rectangle.angled"
                                                              iconColor:SPTheme.socialBlueColor
-                                                                 title:NSLocalizedString(@"从相册选择并裁剪背景", nil)
-                                                              subtitle:NSLocalizedString(@"覆盖头像后方的主页顶部区域", nil)
+                                                                 title:SPText(@"从相册选择并裁剪背景")
+                                                              subtitle:SPText(@"覆盖头像后方的主页顶部区域")
                                                               selected:NO
                                                                 action:^{
         [weakSelf openPhotoPickerForMode:SPProfilePickModeBanner];
     }];
     SPBottomSheetOption *resetOpt = [SPBottomSheetOption optionWithIcon:@"arrow.counterclockwise"
                                                               iconColor:SPTheme.dangerColor
-                                                                  title:NSLocalizedString(@"恢复默认渐变背景", nil)
+                                                                  title:SPText(@"恢复默认渐变背景")
                                                                subtitle:nil
                                                                selected:NO
                                                                  action:^{
@@ -1801,11 +1801,11 @@ typedef NS_ENUM(NSInteger, SPProfilePickMode) {
             weakSelf.user = updated;
             [weakSelf renderUser];
             [[SPSocialManager shared] applyUpdatedSelfProfile:updated];
-            [SPToast showMessage:NSLocalizedString(@"已恢复默认背景", nil)];
+            [SPToast showMessage:SPText(@"已恢复默认背景")];
         }];
     }];
     resetOpt.destructive = YES;
-    SPBottomSheetController *sheet = [SPBottomSheetController optionsSheetWithTitle:NSLocalizedString(@"主页顶部背景", nil)
+    SPBottomSheetController *sheet = [SPBottomSheetController optionsSheetWithTitle:SPText(@"主页顶部背景")
                                                                            subtitle:nil
                                                                          headerIcon:@"photo"
                                                                     headerIconColor:SPTheme.socialBlueColor
@@ -1839,28 +1839,28 @@ typedef NS_ENUM(NSInteger, SPProfilePickMode) {
                 SPImageCropViewController *cropVC = [[SPImageCropViewController alloc] initWithImage:img shape:shape completion:^(UIImage *cropped, NSData *jpegData) {
                     if (!jpegData) return;
                     if (pickMode == SPProfilePickModeBanner) {
-                        [SPToast showMessage:NSLocalizedString(@"正在上传主页背景...", nil)];
+                        [SPToast showMessage:SPText(@"正在上传主页背景...")];
                         [[SPSocialAPIClient shared] uploadBannerImageData:jpegData mimeType:@"image/jpeg" completion:^(SPSocialUser *updated, NSError *upErr) {
                             if (upErr || !updated) {
-                                [SPToast showMessage:upErr.localizedDescription ?: NSLocalizedString(@"背景上传失败", nil)];
+                                [SPToast showMessage:upErr.localizedDescription ?: SPText(@"背景上传失败")];
                                 return;
                             }
                             strongSelf.user = updated;
                             [strongSelf renderUser];
                             [[SPSocialManager shared] applyUpdatedSelfProfile:updated];
-                            [SPToast showMessage:NSLocalizedString(@"主页背景已更新", nil)];
+                            [SPToast showMessage:SPText(@"主页背景已更新")];
                         }];
                     } else {
-                        [SPToast showMessage:NSLocalizedString(@"正在上传头像...", nil)];
+                        [SPToast showMessage:SPText(@"正在上传头像...")];
                         [[SPSocialAPIClient shared] uploadAvatarImageData:jpegData mimeType:@"image/jpeg" completion:^(SPSocialUser *updated, NSError *upErr) {
                             if (upErr || !updated) {
-                                [SPToast showMessage:upErr.localizedDescription ?: NSLocalizedString(@"头像上传失败", nil)];
+                                [SPToast showMessage:upErr.localizedDescription ?: SPText(@"头像上传失败")];
                                 return;
                             }
                             strongSelf.user = updated;
                             [strongSelf renderUser];
                             [[SPSocialManager shared] applyUpdatedSelfProfile:updated];
-                            [SPToast showMessage:NSLocalizedString(@"头像已更新", nil)];
+                            [SPToast showMessage:SPText(@"头像已更新")];
                         }];
                     }
                 }];
@@ -1887,7 +1887,7 @@ typedef NS_ENUM(NSInteger, SPProfilePickMode) {
     if (self.user.isFriend) {
         [[SPSocialAPIClient shared] openConversationWithPeerId:self.user.userId completion:^(SPSocialConversation *conv, NSError *error) {
             if (error || !conv) {
-                [SPToast showMessage:error.localizedDescription ?: NSLocalizedString(@"无法打开私聊", nil)];
+                [SPToast showMessage:error.localizedDescription ?: SPText(@"无法打开私聊")];
                 return;
             }
             SPChatViewController *chatVC = [[SPChatViewController alloc] initWithConversation:conv];
@@ -1898,7 +1898,7 @@ typedef NS_ENUM(NSInteger, SPProfilePickMode) {
     } else {
         [[SPSocialAPIClient shared] followUserId:self.user.userId completion:^(BOOL isFollowing, BOOL isFriend, NSString *msg, NSError *error) {
             if (error) { [SPToast showMessage:error.localizedDescription]; return; }
-            [SPToast showMessage:msg ?: (isFriend ? NSLocalizedString(@"已互关成为好友", nil) : NSLocalizedString(@"关注成功", nil))];
+            [SPToast showMessage:msg ?: (isFriend ? SPText(@"已互关成为好友") : SPText(@"关注成功"))];
             [weakSelf fetchLatestProfile];
             [[SPSocialManager shared] refreshFriendsAndActivity:nil];
             [[SPSocialManager shared] refreshProfileAndCounts:nil];
@@ -1913,19 +1913,19 @@ typedef NS_ENUM(NSInteger, SPProfilePickMode) {
         __weak typeof(self) weakSelf = self;
         SPBottomSheetOption *removeFriendOpt = [SPBottomSheetOption optionWithIcon:@"person.badge.minus"
                                                                          iconColor:SPTheme.dangerColor
-                                                                             title:NSLocalizedString(@"删除好友", nil)
-                                                                          subtitle:NSLocalizedString(@"双向解除好友关系，不拉黑，之后仍可重新关注", nil)
+                                                                             title:SPText(@"删除好友")
+                                                                          subtitle:SPText(@"双向解除好友关系，不拉黑，之后仍可重新关注")
                                                                           selected:NO
                                                                             action:^{ [weakSelf confirmRemoveFriend]; }];
         removeFriendOpt.destructive = YES;
         SPBottomSheetOption *unfollowOpt = [SPBottomSheetOption optionWithIcon:@"person.crop.circle.badge.minus"
                                                                      iconColor:SPTheme.textSecondaryColor
-                                                                         title:NSLocalizedString(@"仅取消关注", nil)
-                                                                      subtitle:NSLocalizedString(@"仅取消我对 TA 的关注", nil)
+                                                                         title:SPText(@"仅取消关注")
+                                                                      subtitle:SPText(@"仅取消我对 TA 的关注")
                                                                       selected:NO
                                                                         action:^{ [weakSelf confirmUnfollow]; }];
-        SPBottomSheetController *sheet = [SPBottomSheetController optionsSheetWithTitle:self.user.nickname ?: NSLocalizedString(@"好友关系", nil)
-                                                                               subtitle:NSLocalizedString(@"选择要调整的好友关系", nil)
+        SPBottomSheetController *sheet = [SPBottomSheetController optionsSheetWithTitle:self.user.nickname ?: SPText(@"好友关系")
+                                                                               subtitle:SPText(@"选择要调整的好友关系")
                                                                              headerIcon:@"person.2"
                                                                         headerIconColor:SPTheme.socialBlueColor
                                                                                 options:@[removeFriendOpt, unfollowOpt]];
@@ -1937,17 +1937,17 @@ typedef NS_ENUM(NSInteger, SPProfilePickMode) {
 
 - (void)confirmRemoveFriend {
     __weak typeof(self) weakSelf = self;
-    SPBottomSheetController *sheet = [SPBottomSheetController confirmSheetWithTitle:NSLocalizedString(@"删除好友", nil)
-                                                                           subtitle:[NSString stringWithFormat:NSLocalizedString(@"删除 %@ 后将解除双方互关好友关系，但不会拉黑对方，后续仍可随时重新关注。", nil), self.user.nickname ?: NSLocalizedString(@"该用户", nil)]
+    SPBottomSheetController *sheet = [SPBottomSheetController confirmSheetWithTitle:SPText(@"删除好友")
+                                                                           subtitle:[NSString stringWithFormat:SPText(@"删除 %@ 后将解除双方互关好友关系，但不会拉黑对方，后续仍可随时重新关注。"), self.user.nickname ?: SPText(@"该用户")]
                                                                          headerIcon:@"person.badge.minus"
                                                                     headerIconColor:SPTheme.dangerColor
                                                                       highlightCode:nil
-                                                                       primaryTitle:NSLocalizedString(@"确认删除好友", nil)
+                                                                       primaryTitle:SPText(@"确认删除好友")
                                                                         destructive:YES
                                                                              action:^{
         [[SPSocialAPIClient shared] removeFriendUserId:weakSelf.user.userId completion:^(BOOL success, NSError *error) {
             if (error) { [SPToast showMessage:error.localizedDescription]; return; }
-            [SPToast showMessage:NSLocalizedString(@"已删除好友", nil)];
+            [SPToast showMessage:SPText(@"已删除好友")];
             [weakSelf fetchLatestProfile];
             [[SPSocialManager shared] refreshFriendsAndActivity:nil];
             [[SPSocialManager shared] refreshProfileAndCounts:nil];
@@ -1958,17 +1958,17 @@ typedef NS_ENUM(NSInteger, SPProfilePickMode) {
 
 - (void)confirmUnfollow {
     __weak typeof(self) weakSelf = self;
-    SPBottomSheetController *sheet = [SPBottomSheetController confirmSheetWithTitle:NSLocalizedString(@"取消关注", nil)
-                                                                           subtitle:[NSString stringWithFormat:NSLocalizedString(@"取消关注 %@ 后，将同时解除互关好友关系。", nil), self.user.nickname ?: NSLocalizedString(@"该用户", nil)]
+    SPBottomSheetController *sheet = [SPBottomSheetController confirmSheetWithTitle:SPText(@"取消关注")
+                                                                           subtitle:[NSString stringWithFormat:SPText(@"取消关注 %@ 后，将同时解除互关好友关系。"), self.user.nickname ?: SPText(@"该用户")]
                                                                          headerIcon:@"person.badge.minus"
                                                                     headerIconColor:SPTheme.dangerColor
                                                                       highlightCode:nil
-                                                                       primaryTitle:NSLocalizedString(@"取消关注", nil)
+                                                                       primaryTitle:SPText(@"取消关注")
                                                                         destructive:YES
                                                                              action:^{
         [[SPSocialAPIClient shared] unfollowUserId:weakSelf.user.userId completion:^(BOOL success, NSError *error) {
             if (error) { [SPToast showMessage:error.localizedDescription]; return; }
-            [SPToast showMessage:NSLocalizedString(@"已取消关注", nil)];
+            [SPToast showMessage:SPText(@"已取消关注")];
             [weakSelf fetchLatestProfile];
             [[SPSocialManager shared] refreshFriendsAndActivity:nil];
             [[SPSocialManager shared] refreshProfileAndCounts:nil];
@@ -1983,41 +1983,41 @@ typedef NS_ENUM(NSInteger, SPProfilePickMode) {
         __weak typeof(self) weakSelf = self;
         SPBottomSheetOption *editOpt = [SPBottomSheetOption optionWithIcon:@"pencil"
                                                                  iconColor:SPTheme.textPrimaryColor
-                                                                     title:NSLocalizedString(@"编辑资料", nil)
+                                                                     title:SPText(@"编辑资料")
                                                                   subtitle:nil
                                                                   selected:NO
                                                                     action:^{ [weakSelf promptEditProfile]; }];
         SPBottomSheetOption *avatarOpt = [SPBottomSheetOption optionWithIcon:@"person.crop.circle"
                                                                    iconColor:SPTheme.textPrimaryColor
-                                                                       title:NSLocalizedString(@"更换头像", nil)
+                                                                       title:SPText(@"更换头像")
                                                                     subtitle:nil
                                                                     selected:NO
                                                                       action:^{ [weakSelf avatarTapped]; }];
         SPBottomSheetOption *bannerOpt = [SPBottomSheetOption optionWithIcon:@"photo"
                                                                    iconColor:SPTheme.textPrimaryColor
-                                                                       title:NSLocalizedString(@"更换背景", nil)
+                                                                       title:SPText(@"更换背景")
                                                                     subtitle:nil
                                                                     selected:NO
                                                                       action:^{ [weakSelf bannerEditTapped]; }];
         SPBottomSheetOption *statusOpt = [SPBottomSheetOption optionWithIcon:@"face.smiling"
                                                                    iconColor:SPTheme.socialBlueColor
-                                                                       title:NSLocalizedString(@"个人状态", nil)
+                                                                       title:SPText(@"个人状态")
                                                                     subtitle:nil
                                                                     selected:NO
                                                                       action:^{ [weakSelf statusBadgeTapped]; }];
         SPBottomSheetOption *privacyOpt = [SPBottomSheetOption optionWithIcon:@"eye.slash"
                                                                     iconColor:SPTheme.textPrimaryColor
-                                                                        title:NSLocalizedString(@"展示与隐私", nil)
+                                                                        title:SPText(@"展示与隐私")
                                                                      subtitle:self.privacySummaryLabel.text
                                                                      selected:NO
                                                                        action:^{ [weakSelf openPrivacySheet]; }];
         SPBottomSheetOption *qrOpt = [SPBottomSheetOption optionWithIcon:@"qrcode"
                                                                iconColor:SPTheme.socialBlueColor
-                                                                   title:NSLocalizedString(@"分享主页二维码", nil)
-                                                                subtitle:NSLocalizedString(@"生成好友直达链接与二维码名片", nil)
+                                                                   title:SPText(@"分享主页二维码")
+                                                                subtitle:SPText(@"生成好友直达链接与二维码名片")
                                                                 selected:NO
                                                                   action:^{ [weakSelf presentShareProfileQR]; }];
-        SPBottomSheetController *sheet = [SPBottomSheetController optionsSheetWithTitle:NSLocalizedString(@"编辑主页", nil)
+        SPBottomSheetController *sheet = [SPBottomSheetController optionsSheetWithTitle:SPText(@"编辑主页")
                                                                                subtitle:nil
                                                                              headerIcon:@"slider.horizontal.3"
                                                                         headerIconColor:SPTheme.textPrimaryColor
@@ -2030,7 +2030,7 @@ typedef NS_ENUM(NSInteger, SPProfilePickMode) {
     NSMutableArray<SPBottomSheetOption *> *peerOpts = [NSMutableArray array];
     SPBottomSheetOption *sharePeerQR = [SPBottomSheetOption optionWithIcon:@"qrcode"
                                                                  iconColor:SPTheme.socialBlueColor
-                                                                     title:NSLocalizedString(@"分享 TA 的主页链接", nil)
+                                                                     title:SPText(@"分享 TA 的主页链接")
                                                                   subtitle:nil
                                                                   selected:NO
                                                                     action:^{ [weakSelf presentShareProfileQR]; }];
@@ -2038,8 +2038,8 @@ typedef NS_ENUM(NSInteger, SPProfilePickMode) {
     if (self.user.isFriend) {
         SPBottomSheetOption *removeFriendOpt = [SPBottomSheetOption optionWithIcon:@"person.badge.minus"
                                                                          iconColor:SPTheme.dangerColor
-                                                                             title:NSLocalizedString(@"删除好友", nil)
-                                                                          subtitle:NSLocalizedString(@"解除双向好友关系，不会拉黑对方", nil)
+                                                                             title:SPText(@"删除好友")
+                                                                          subtitle:SPText(@"解除双向好友关系，不会拉黑对方")
                                                                           selected:NO
                                                                             action:^{ [weakSelf confirmRemoveFriend]; }];
         removeFriendOpt.destructive = YES;
@@ -2047,13 +2047,13 @@ typedef NS_ENUM(NSInteger, SPProfilePickMode) {
     }
     SPBottomSheetOption *blockOpt = [SPBottomSheetOption optionWithIcon:@"hand.raised.fill"
                                                               iconColor:SPTheme.dangerColor
-                                                                  title:NSLocalizedString(@"拉黑该用户", nil)
-                                                               subtitle:NSLocalizedString(@"解除好友且彼此不可见", nil)
+                                                                  title:SPText(@"拉黑该用户")
+                                                               subtitle:SPText(@"解除好友且彼此不可见")
                                                                selected:NO
                                                                  action:^{
         [[SPSocialAPIClient shared] blockUserId:weakSelf.user.userId completion:^(BOOL ok, NSError *err) {
             if (!err) {
-                [SPToast showMessage:NSLocalizedString(@"已拉黑该用户", nil)];
+                [SPToast showMessage:SPText(@"已拉黑该用户")];
                 [[SPSocialManager shared] refreshFriendsAndActivity:nil];
                 [[SPSocialManager shared] refreshConversations:nil];
                 [[SPSocialManager shared] refreshProfileAndCounts:nil];
@@ -2072,16 +2072,16 @@ typedef NS_ENUM(NSInteger, SPProfilePickMode) {
 }
 
 - (void)promptEditProfile {
-    SPBottomSheetField *nickField = [SPBottomSheetField fieldWithLabel:NSLocalizedString(@"昵称", nil) initialText:self.user.nickname placeholder:NSLocalizedString(@"输入你的展示昵称", nil)];
-    SPBottomSheetField *bioField = [SPBottomSheetField fieldWithLabel:NSLocalizedString(@"个人简介", nil) initialText:self.user.bio placeholder:NSLocalizedString(@"介绍一下你的音乐品味（最多 200 字）", nil)];
+    SPBottomSheetField *nickField = [SPBottomSheetField fieldWithLabel:SPText(@"昵称") initialText:self.user.nickname placeholder:SPText(@"输入你的展示昵称")];
+    SPBottomSheetField *bioField = [SPBottomSheetField fieldWithLabel:SPText(@"个人简介") initialText:self.user.bio placeholder:SPText(@"介绍一下你的音乐品味（最多 200 字）")];
 
     __weak typeof(self) weakSelf = self;
-    SPBottomSheetController *sheet = [SPBottomSheetController formSheetWithTitle:NSLocalizedString(@"编辑个人资料", nil)
-                                                                        subtitle:NSLocalizedString(@"修改后的昵称与简介将实时同步给所有好友", nil)
+    SPBottomSheetController *sheet = [SPBottomSheetController formSheetWithTitle:SPText(@"编辑个人资料")
+                                                                        subtitle:SPText(@"修改后的昵称与简介将实时同步给所有好友")
                                                                       headerIcon:@"pencil"
                                                                  headerIconColor:SPTheme.socialBlueColor
                                                                           fields:@[nickField, bioField]
-                                                                    primaryTitle:NSLocalizedString(@"保存资料", nil)
+                                                                    primaryTitle:SPText(@"保存资料")
                                                                         onSubmit:^(NSArray<NSString *> *values, NSInteger segIdx) {
         NSString *nick = values.count > 0 ? values[0] : @"";
         NSString *bio = values.count > 1 ? values[1] : @"";
@@ -2090,7 +2090,7 @@ typedef NS_ENUM(NSInteger, SPProfilePickMode) {
             weakSelf.user = updated;
             [weakSelf renderUser];
             [[SPSocialManager shared] applyUpdatedSelfProfile:updated];
-            [SPToast showMessage:NSLocalizedString(@"资料已更新", nil)];
+            [SPToast showMessage:SPText(@"资料已更新")];
         }];
     }];
     [sheet presentFrom:self];
@@ -2108,7 +2108,7 @@ typedef NS_ENUM(NSInteger, SPProfilePickMode) {
     sheet.onVisibilityChanged = ^(NSString *visibility, BOOL incognito) {
         [[SPSocialManager shared] setNowPlayingVisibility:visibility incognito:incognito completion:^(NSError *err) {
             if (err) {
-                [SPToast showMessage:err.localizedDescription ?: NSLocalizedString(@"保存失败", nil)];
+                [SPToast showMessage:err.localizedDescription ?: SPText(@"保存失败")];
             } else {
                 [weakSelf renderUser];
             }
@@ -2117,11 +2117,11 @@ typedef NS_ENUM(NSInteger, SPProfilePickMode) {
     sheet.onStatusHiddenChanged = ^(BOOL hidden) {
         [[SPSocialManager shared] setStatusHidden:hidden completion:^(NSError *err) {
             if (err) {
-                [SPToast showMessage:err.localizedDescription ?: NSLocalizedString(@"保存失败", nil)];
+                [SPToast showMessage:err.localizedDescription ?: SPText(@"保存失败")];
             } else {
                 weakSelf.user.statusHidden = hidden;
                 [weakSelf renderUser];
-                [SPToast showMessage:hidden ? NSLocalizedString(@"个人状态已对他人隐藏", nil) : NSLocalizedString(@"个人状态已恢复展示", nil)];
+                [SPToast showMessage:hidden ? SPText(@"个人状态已对他人隐藏") : SPText(@"个人状态已恢复展示")];
             }
         }];
     };
@@ -2132,8 +2132,8 @@ typedef NS_ENUM(NSInteger, SPProfilePickMode) {
     SPTrack *t = self.user.nowPlaying.track;
     if (!t) return;
     [SPHaptics medium];
-    [[SPPlayerService shared] playTracks:@[t] startIndex:0 contextTitle:[NSString stringWithFormat:NSLocalizedString(@"%@ 正在听", nil), self.user.nickname]];
-    [SPToast showMessage:[NSString stringWithFormat:NSLocalizedString(@"正在播放「%@」", nil), t.name]];
+    [[SPPlayerService shared] playTracks:@[t] startIndex:0 contextTitle:[NSString stringWithFormat:SPText(@"%@ 正在听"), self.user.nickname]];
+    [SPToast showMessage:[NSString stringWithFormat:SPText(@"正在播放「%@」"), t.name]];
 }
 
 - (void)joinUserRoomTapped {
@@ -2142,7 +2142,7 @@ typedef NS_ENUM(NSInteger, SPProfilePickMode) {
     __weak typeof(self) weakSelf = self;
     [[SPSocialManager shared] joinRoomWithId:self.user.activeRoomId inviteCode:nil completion:^(SPSocialRoom *room, NSError *error) {
         if (error || !room) {
-            [SPToast showMessage:error.localizedDescription ?: NSLocalizedString(@"加入房间失败", nil)];
+            [SPToast showMessage:error.localizedDescription ?: SPText(@"加入房间失败")];
             return;
         }
         [weakSelf.navigationController pushViewController:[SPListenRoomViewController new] animated:YES];

@@ -121,7 +121,7 @@
         self.subtitleLabel.alpha = track.isUnplayable ? 0.65 : 1.0;
         if (track.isUnplayable) {
             self.rightsBadgeLabel.hidden = NO;
-            self.rightsBadgeLabel.text = NSLocalizedString(@" 无版权 ", nil);
+            self.rightsBadgeLabel.text = SPText(@" 无版权 ");
             self.rightsBadgeLabel.textColor = SPTheme.textTertiaryColor;
             self.rightsBadgeLabel.backgroundColor = SPTheme.highlightColor;
         } else if (track.isVIPOnly) {

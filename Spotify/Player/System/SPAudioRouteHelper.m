@@ -28,38 +28,38 @@
 
 + (NSString *)currentOutputName {
     AVAudioSessionPortDescription *port = [self primaryOutputPort];
-    if (!port) return NSLocalizedString(@"本机扬声器", nil);
+    if (!port) return SPText(@"本机扬声器");
 
     AVAudioSessionPort type = port.portType;
     if ([type isEqualToString:AVAudioSessionPortBuiltInSpeaker]) {
-        return NSLocalizedString(@"本机扬声器", nil);
+        return SPText(@"本机扬声器");
     }
     if ([type isEqualToString:AVAudioSessionPortBuiltInReceiver]) {
-        return NSLocalizedString(@"听筒", nil);
+        return SPText(@"听筒");
     }
     if ([type isEqualToString:AVAudioSessionPortHeadphones]) {
         return port.portName.length > 0 && ![port.portName.lowercaseString isEqualToString:@"headphones"]
             ? port.portName
-            : NSLocalizedString(@"有线耳机", nil);
+            : SPText(@"有线耳机");
     }
     if ([type isEqualToString:AVAudioSessionPortBluetoothA2DP] ||
         [type isEqualToString:AVAudioSessionPortBluetoothHFP] ||
         [type isEqualToString:AVAudioSessionPortBluetoothLE]) {
-        return port.portName.length > 0 ? port.portName : NSLocalizedString(@"蓝牙耳机", nil);
+        return port.portName.length > 0 ? port.portName : SPText(@"蓝牙耳机");
     }
     if ([type isEqualToString:AVAudioSessionPortAirPlay]) {
         return port.portName.length > 0 ? port.portName : @"AirPlay";
     }
     if ([type isEqualToString:AVAudioSessionPortCarAudio]) {
-        return port.portName.length > 0 ? port.portName : NSLocalizedString(@"车载音频", nil);
+        return port.portName.length > 0 ? port.portName : SPText(@"车载音频");
     }
     if ([type isEqualToString:AVAudioSessionPortUSBAudio]) {
-        return port.portName.length > 0 ? port.portName : NSLocalizedString(@"USB 音频", nil);
+        return port.portName.length > 0 ? port.portName : SPText(@"USB 音频");
     }
     if ([type isEqualToString:AVAudioSessionPortHDMI]) {
-        return port.portName.length > 0 ? port.portName : NSLocalizedString(@"HDMI 输出", nil);
+        return port.portName.length > 0 ? port.portName : SPText(@"HDMI 输出");
     }
-    return port.portName.length > 0 ? port.portName : NSLocalizedString(@"本机扬声器", nil);
+    return port.portName.length > 0 ? port.portName : SPText(@"本机扬声器");
 }
 
 + (NSString *)currentOutputSymbolName {
@@ -104,7 +104,7 @@
 + (void)presentSystemRoutePickerFromView:(UIView *)anchorView {
     NSString *currentName = [self currentOutputName];
     if (!anchorView || !anchorView.window) {
-        [SPToast showMessage:[NSString stringWithFormat:NSLocalizedString(@"当前输出：%@", nil), currentName]];
+        [SPToast showMessage:[NSString stringWithFormat:SPText(@"当前输出：%@"), currentName]];
         return;
     }
 
@@ -128,11 +128,11 @@
             [picker removeFromSuperview];
         });
 #if TARGET_OS_SIMULATOR
-        [SPToast showMessage:[NSString stringWithFormat:NSLocalizedString(@"当前输出：%@", nil), currentName]];
+        [SPToast showMessage:[NSString stringWithFormat:SPText(@"当前输出：%@"), currentName]];
 #endif
     } else {
         [picker removeFromSuperview];
-        [SPToast showMessage:[NSString stringWithFormat:NSLocalizedString(@"当前输出：%@", nil), currentName]];
+        [SPToast showMessage:[NSString stringWithFormat:SPText(@"当前输出：%@"), currentName]];
     }
 }
 

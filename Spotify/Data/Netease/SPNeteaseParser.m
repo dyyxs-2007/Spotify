@@ -55,8 +55,8 @@
 + (NSString *)mappedAlbumType:(nullable NSString *)rawType {
     NSString *lower = [self stringValue:rawType].lowercaseString;
     if ([lower containsString:@"ep"]) return @"EP";
-    if ([lower containsString:@"single"] || [lower containsString:@"单曲"]) return NSLocalizedString(@"单曲", nil);
-    return NSLocalizedString(@"专辑", nil);
+    if ([lower containsString:@"single"] || [lower containsString:@"单曲"]) return SPText(@"单曲");
+    return SPText(@"专辑");
 }
 
 + (NSString *)paletteHexForSeed:(NSString *)seed {
@@ -188,7 +188,7 @@
     pl.colorHex = [self paletteHexForSeed:ident];
 
     NSDictionary *creator = [self dictValue:dict[@"creator"]];
-    pl.creatorName = [self stringValue:creator[@"nickname"]] ?: NSLocalizedString(@"网易云音乐", nil);
+    pl.creatorName = [self stringValue:creator[@"nickname"]] ?: SPText(@"网易云音乐");
     pl.creatorUserId = [self stringValue:creator[@"userId"]] ?: [self stringValue:dict[@"userId"]];
 
     long long count = [self longLongValue:dict[@"subscribedCount"]];
@@ -220,7 +220,7 @@
     pl.colorHex = [self paletteHexForSeed:pl.identifier];
 
     NSDictionary *dj = [self dictValue:dict[@"dj"]];
-    pl.creatorName = [self stringValue:dj[@"nickname"]] ?: [self stringValue:dict[@"category"]] ?: NSLocalizedString(@"播客电台", nil);
+    pl.creatorName = [self stringValue:dj[@"nickname"]] ?: [self stringValue:dict[@"category"]] ?: SPText(@"播客电台");
 
     long long count = [self longLongValue:dict[@"subCount"]];
     if (count <= 0) count = [self longLongValue:dict[@"playCount"]];
@@ -244,7 +244,7 @@
     track.duration = dtMs > 0 ? (dtMs / 1000.0) : 0.0;
 
     NSDictionary *dj = [self dictValue:dict[@"dj"]];
-    NSString *hostName = [self stringValue:dj[@"nickname"]] ?: radio.creatorName ?: NSLocalizedString(@"播客主播", nil);
+    NSString *hostName = [self stringValue:dj[@"nickname"]] ?: radio.creatorName ?: SPText(@"播客主播");
     SPArtist *hostArtist = [SPArtist new];
     hostArtist.identifier = [self stringValue:dj[@"userId"]] ?: radio.identifier ?: songId;
     hostArtist.name = hostName;
@@ -257,7 +257,7 @@
     SPAlbum *syntheticAlbum = [SPAlbum new];
     NSDictionary *radioDict = [self dictValue:dict[@"radio"]];
     syntheticAlbum.identifier = [self stringValue:radioDict[@"id"]] ?: radio.identifier ?: songId;
-    syntheticAlbum.name = [self stringValue:radioDict[@"name"]] ?: radio.name ?: NSLocalizedString(@"播客电台", nil);
+    syntheticAlbum.name = [self stringValue:radioDict[@"name"]] ?: radio.name ?: SPText(@"播客电台");
     syntheticAlbum.coverURL = epCover;
     syntheticAlbum.colorHex = radio.colorHex;
     syntheticAlbum.artists = @[hostArtist];

@@ -256,7 +256,7 @@
     SPSocialRoom *activeRoom = [SPSocialManager shared].activeRoom;
     if (activeRoom) {
         NSUInteger count = MAX((NSUInteger)1, activeRoom.members.count);
-        info[MPMediaItemPropertyArtist] = [NSString stringWithFormat:NSLocalizedString(@"🎧 一起听 · %@ (%lu人)", nil), activeRoom.name ?: NSLocalizedString(@"房间", nil), (unsigned long)count];
+        info[MPMediaItemPropertyArtist] = [NSString stringWithFormat:SPText(@"🎧 一起听 · %@ (%lu人)"), activeRoom.name ?: SPText(@"房间"), (unsigned long)count];
         info[MPMediaItemPropertyAlbumTitle] = [track artistNames] ?: track.album.name ?: @"";
     } else {
         info[MPMediaItemPropertyArtist] = [track artistNames];

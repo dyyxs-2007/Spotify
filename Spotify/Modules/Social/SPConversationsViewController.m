@@ -159,20 +159,20 @@
     self.onlineDot.layer.borderColor = [SPTheme.backgroundColor resolvedColorWithTraitCollection:[SPTheme resolvedTraitCollectionForView:self]].CGColor;
 
     NSString *busyTag = peer.status.isBusy ? @" 🌙" : @"";
-    self.nameLabel.text = [NSString stringWithFormat:@"%@%@", peer.nickname ?: NSLocalizedString(@"好友", nil), busyTag];
+    self.nameLabel.text = [NSString stringWithFormat:@"%@%@", peer.nickname ?: SPText(@"好友"), busyTag];
 
     if (conv.lastMessage) {
         if (conv.lastMessage.recalled || [conv.lastMessage.type isEqualToString:@"recalled"]) {
-            self.previewLabel.text = NSLocalizedString(@"撤回了一条消息", nil);
+            self.previewLabel.text = SPText(@"撤回了一条消息");
         } else if ([conv.lastMessage.type isEqualToString:@"track"]) {
-            self.previewLabel.text = [NSString stringWithFormat:NSLocalizedString(@"[歌曲] %@", nil), conv.lastMessage.sharedTrack.name ?: conv.lastMessage.body];
+            self.previewLabel.text = [NSString stringWithFormat:SPText(@"[歌曲] %@"), conv.lastMessage.sharedTrack.name ?: conv.lastMessage.body];
         } else if ([conv.lastMessage.type isEqualToString:@"room_invite"]) {
-            self.previewLabel.text = [NSString stringWithFormat:NSLocalizedString(@"[一起听邀请] %@", nil), conv.lastMessage.body];
+            self.previewLabel.text = [NSString stringWithFormat:SPText(@"[一起听邀请] %@"), conv.lastMessage.body];
         } else {
             self.previewLabel.text = conv.lastMessage.body;
         }
     } else {
-        self.previewLabel.text = NSLocalizedString(@"暂无消息，打个招呼吧", nil);
+        self.previewLabel.text = SPText(@"暂无消息，打个招呼吧");
     }
 
     if (conv.unreadCount > 0) {
@@ -240,7 +240,7 @@
     [navBar addSubview:backBtn];
 
     UILabel *titleLabel = [UILabel new];
-    titleLabel.text = NSLocalizedString(@"私聊消息", nil);
+    titleLabel.text = SPText(@"私聊消息");
     titleLabel.font = SPTheme.title1Font;
     titleLabel.textColor = SPTheme.textPrimaryColor;
     [navBar addSubview:titleLabel];
@@ -332,8 +332,8 @@
     NSArray *convs = [SPSocialManager shared].conversations;
     self.emptyLabel.hidden = (convs.count > 0);
     self.emptyLabel.text = [SPSocialManager shared].isCloudSessionActive
-        ? NSLocalizedString(@"还没有私聊记录\n点击右上角选择互关好友开始聊天", nil)
-        : NSLocalizedString(@"请先登录云端社交账号使用私聊功能", nil);
+        ? SPText(@"还没有私聊记录\n点击右上角选择互关好友开始聊天")
+        : SPText(@"请先登录云端社交账号使用私聊功能");
     [self.tableView reloadData];
 }
 
@@ -346,7 +346,7 @@
     [SPHaptics light];
     NSArray<SPSocialUser *> *friends = [SPSocialManager shared].friends;
     if (friends.count == 0) {
-        [SPToast showMessage:NSLocalizedString(@"暂无互关好友，先去「好友与动态」互相关注吧", nil)];
+        [SPToast showMessage:SPText(@"暂无互关好友，先去「好友与动态」互相关注吧")];
         return;
     }
     __weak typeof(self) weakSelf = self;
@@ -362,13 +362,13 @@
                 if (conv && !err) {
                     [weakSelf.navigationController pushViewController:[[SPChatViewController alloc] initWithConversation:conv] animated:YES];
                 } else {
-                    [SPToast showMessage:err.localizedDescription ?: NSLocalizedString(@"打开私聊失败", nil)];
+                    [SPToast showMessage:err.localizedDescription ?: SPText(@"打开私聊失败")];
                 }
             }];
         }]];
     }
-    SPBottomSheetController *sheet = [SPBottomSheetController optionsSheetWithTitle:NSLocalizedString(@"发起私聊", nil)
-                                                                           subtitle:NSLocalizedString(@"选择一位互关好友开始聊天", nil)
+    SPBottomSheetController *sheet = [SPBottomSheetController optionsSheetWithTitle:SPText(@"发起私聊")
+                                                                           subtitle:SPText(@"选择一位互关好友开始聊天")
                                                                          headerIcon:@"square.and.pencil"
                                                                     headerIconColor:SPTheme.socialBlueColor
                                                                             options:opts];

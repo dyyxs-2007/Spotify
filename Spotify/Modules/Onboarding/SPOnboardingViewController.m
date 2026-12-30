@@ -286,8 +286,8 @@
 - (void)buildSlides {
     SPOnboardingSlide *s1 = [SPOnboardingSlide new];
     s1.eyebrow = @"IMMERSIVE SOUND";
-    s1.title = NSLocalizedString(@"每一首歌，\n都有专属氛围", nil);
-    s1.subtitle = NSLocalizedString(@"封面实时取色与流体渐变背景，让每次播放都拥有细腻高级的沉浸质感。", nil);
+    s1.title = SPText(@"每一首歌，\n都有专属氛围");
+    s1.subtitle = SPText(@"封面实时取色与流体渐变背景，让每次播放都拥有细腻高级的沉浸质感。");
     s1.imageURL = @"https://picsum.photos/seed/sp-onboard-1/900/1600";
     s1.topColor = SPTheme.onboardingForestTopColor;
     s1.accentColor = SPTheme.brandGreenColor;
@@ -295,8 +295,8 @@
 
     SPOnboardingSlide *s2 = [SPOnboardingSlide new];
     s2.eyebrow = @"ZERO LATENCY";
-    s2.title = NSLocalizedString(@"极速缓存，\n切歌零等待", nil);
-    s2.subtitle = NSLocalizedString(@"三级 LRU 缓存与上下首自动预加载，切换上一首、下一首瞬间响应不卡顿。", nil);
+    s2.title = SPText(@"极速缓存，\n切歌零等待");
+    s2.subtitle = SPText(@"三级 LRU 缓存与上下首自动预加载，切换上一首、下一首瞬间响应不卡顿。");
     s2.imageURL = @"https://picsum.photos/seed/sp-onboard-2/900/1600";
     s2.topColor = SPTheme.twilightTopColor;
     s2.accentColor = SPTheme.socialVioletColor;
@@ -304,8 +304,8 @@
 
     SPOnboardingSlide *s3 = [SPOnboardingSlide new];
     s3.eyebrow = @"ALWAYS WITH YOU";
-    s3.title = NSLocalizedString(@"后台随行，\n灵动岛常伴", nil);
-    s3.subtitle = NSLocalizedString(@"完整适配后台连续播放、锁屏控制中心进度拖动与灵动岛实时状态。", nil);
+    s3.title = SPText(@"后台随行，\n灵动岛常伴");
+    s3.subtitle = SPText(@"完整适配后台连续播放、锁屏控制中心进度拖动与灵动岛实时状态。");
     s3.imageURL = @"https://picsum.photos/seed/sp-onboard-3/900/1600";
     s3.topColor = SPTheme.oceanTopColor;
     s3.accentColor = SPTheme.socialBlueColor;
@@ -313,8 +313,8 @@
 
     SPOnboardingSlide *s4 = [SPOnboardingSlide new];
     s4.eyebrow = @"YOUR SOUNDTRACK";
-    s4.title = NSLocalizedString(@"开启你的\n私人音乐空间", nil);
-    s4.subtitle = NSLocalizedString(@"登录或免费注册，同步你的喜爱歌单与收听足迹。继续滑动即可进入。", nil);
+    s4.title = SPText(@"开启你的\n私人音乐空间");
+    s4.subtitle = SPText(@"登录或免费注册，同步你的喜爱歌单与收听足迹。继续滑动即可进入。");
     s4.imageURL = @"https://picsum.photos/seed/sp-onboard-4/900/1600";
     s4.topColor = SPTheme.onboardingWarmTopColor;
     s4.accentColor = SPTheme.brandGreenColor;
@@ -356,7 +356,7 @@
     [_topChromeBar addSubview:brandTitle];
 
     _skipButton = [SPScaleButton buttonWithType:UIButtonTypeCustom];
-    [_skipButton setTitle:self.replayMode ? NSLocalizedString(@"完成", nil) : NSLocalizedString(@"跳过", nil) forState:UIControlStateNormal];
+    [_skipButton setTitle:self.replayMode ? SPText(@"完成") : SPText(@"跳过") forState:UIControlStateNormal];
     [_skipButton setTitleColor:[UIColor colorWithWhite:1.0 alpha:0.9] forState:UIControlStateNormal];
     _skipButton.titleLabel.font = [SPTheme fontOfSize:13 weight:UIFontWeightSemibold];
     _skipButton.backgroundColor = [UIColor colorWithWhite:1.0 alpha:0.12];
@@ -394,7 +394,7 @@
     [bottomBar addSubview:_dotsStack];
 
     _swipeHintLabel = [UILabel new];
-    _swipeHintLabel.text = NSLocalizedString(@"左右滑动浏览", nil);
+    _swipeHintLabel.text = SPText(@"左右滑动浏览");
     _swipeHintLabel.font = [SPTheme fontOfSize:12 weight:UIFontWeightMedium];
     _swipeHintLabel.textColor = [UIColor colorWithWhite:1.0 alpha:0.48];
     [bottomBar addSubview:_swipeHintLabel];
@@ -412,7 +412,7 @@
     _finalCTAButton.backgroundColor = SPTheme.brandGreenColor;
     _finalCTAButton.layer.cornerRadius = 25;
     _finalCTAButton.layer.cornerCurve = kCACornerCurveContinuous;
-    [_finalCTAButton setTitle:self.replayMode ? NSLocalizedString(@"回到设置", nil) : NSLocalizedString(@"进入登录 / 注册", nil) forState:UIControlStateNormal];
+    [_finalCTAButton setTitle:self.replayMode ? SPText(@"回到设置") : SPText(@"进入登录 / 注册") forState:UIControlStateNormal];
     [_finalCTAButton setTitleColor:SPTheme.onAccentColor forState:UIControlStateNormal];
     _finalCTAButton.titleLabel.font = [SPTheme fontOfSize:16 weight:UIFontWeightBold];
     _finalCTAButton.alpha = 0;
@@ -437,6 +437,15 @@
         make.left.equalTo(self.brandMark.mas_right).offset(8);
         make.centerY.equalTo(self.brandMark);
     }];
+    if (!self.replayMode) {
+        UIButton *language = SPLanguageButton(self);
+        [self.topChromeBar addSubview:language];
+        [language mas_makeConstraints:^(MASConstraintMaker *make) {
+            make.right.equalTo(self.skipButton.mas_left).offset(-8);
+            make.centerY.equalTo(self.topChromeBar);
+            make.height.mas_equalTo(32);
+        }];
+    }
     [_skipButton mas_makeConstraints:^(MASConstraintMaker *make) {
         make.right.equalTo(self.topChromeBar).offset(-20);
         make.centerY.equalTo(self.topChromeBar);
@@ -490,7 +499,7 @@
         self.dotWidthConstraints[i].mas_equalTo(active ? 24.0 : 6.0);
     }
 
-    self.swipeHintLabel.text = isLast ? NSLocalizedString(@"继续向右滑动或点击按钮", nil) : NSLocalizedString(@"左右滑动浏览", nil);
+    self.swipeHintLabel.text = isLast ? SPText(@"继续向右滑动或点击按钮") : SPText(@"左右滑动浏览");
     self.swipeHintLabel.hidden = isLast;
     self.finalCTAButton.hidden = NO;
     self.nextRoundButton.hidden = NO;
