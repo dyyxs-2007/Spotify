@@ -35,25 +35,43 @@
 
 #pragma mark - Precision Analog Frequency Scale View
 
-@interface SPFrequencyDialView : UIView <UIGestureRecognizerDelegate>
+@interface SPFrequencyDialView : UIView <UIScrollViewDelegate>
 @property (nonatomic, copy) NSArray<SPMoodStation *> *stations;
 @property (nonatomic, assign) CGFloat currentFrequency;
 @property (nonatomic, strong) UIColor *needleColor;
+/// 拨盘自由滑动 / 惯性滑行期间实时回调（用于 120fps 更新频率读数与氛围色，不触发网络请求）
+@property (nonatomic, copy, nullable) void (^frequencyDidChangeHandler)(CGFloat liveFrequency, NSInteger nearestStationIndex);
+/// 拨盘减速吸附并停靠到某一频段后回调（触发曲目切换）
 @property (nonatomic, copy, nullable) void (^stationScrubbedHandler)(NSInteger stationIndex);
 
-@property (nonatomic, strong) UIView *scaleStripView;
+@property (nonatomic, strong) UIView *maskContainer;
+@property (nonatomic, strong) UIScrollView *scrollView;
+@property (nonatomic, strong) UIView *scaleContainer;
 @property (nonatomic, strong) CAShapeLayer *ticksLayer;
 @property (nonatomic, strong) UIView *centerNeedle;
 @property (nonatomic, strong) UIView *needleGlowDot;
 @property (nonatomic, strong) CAGradientLayer *edgeMaskLayer;
-@property (nonatomic, assign) CGFloat panStartFrequency;
+@property (nonatomic, strong) NSMutableArray<UIView *> *stationBeacons;
+
+@property (nonatomic, assign) CGFloat lastLaidOutWidth;
+@property (nonatomic, assign) BOOL isApplyingLayout;
+@property (nonatomic, assign) BOOL isProgrammaticScroll;
+@property (nonatomic, assign) BOOL isUserInteractiveScroll;
+@property (nonatomic, assign) BOOL didTriggerBoundaryBump;
+@property (nonatomic, assign) NSInteger dragStartStationIndex;
+@property (nonatomic, assign) NSInteger pendingSnapIndex;
+@property (nonatomic, assign) NSInteger lastTickStep;
+@property (nonatomic, assign) CGFloat lastScrollFrequency;
+@property (nonatomic, assign) CGFloat lastScrollOffsetX;
+@property (nonatomic, assign) CFAbsoluteTime lastScrollTimestamp;
 @end
 
 @implementation SPFrequencyDialView
 
 static const CGFloat SPDialMinFreq = 88.0;
 static const CGFloat SPDialMaxFreq = 112.0;
-static const CGFloat SPDialPixelsPerMHz = 36.0;
+static const CGFloat SPDialPixelsPerMHz = 38.0;
+static const CGFloat SPDialTickStepMHz = 0.2;
 
 - (instancetype)initWithFrame:(CGRect)frame {
     if (self = [super initWithFrame:frame]) {
@@ -64,16 +82,38 @@ static const CGFloat SPDialPixelsPerMHz = 36.0;
 
         _needleColor = SPTheme.accentColor;
         _currentFrequency = 92.4;
+        _lastScrollFrequency = 92.4;
+        _pendingSnapIndex = -1;
+        _lastTickStep = NSIntegerMin;
+        _stationBeacons = [NSMutableArray array];
 
-        _scaleStripView = [UIView new];
-        _scaleStripView.userInteractionEnabled = NO;
-        [self addSubview:_scaleStripView];
+        // 静态边缘羽化容器包裹 UIScrollView，避免滚动期间每帧重设 mask 位置
+        _maskContainer = [UIView new];
+        _maskContainer.backgroundColor = UIColor.clearColor;
+        [self addSubview:_maskContainer];
+
+        _scrollView = [UIScrollView new];
+        _scrollView.backgroundColor = UIColor.clearColor;
+        _scrollView.showsHorizontalScrollIndicator = NO;
+        _scrollView.showsVerticalScrollIndicator = NO;
+        _scrollView.alwaysBounceHorizontal = YES;
+        _scrollView.alwaysBounceVertical = NO;
+        _scrollView.directionalLockEnabled = YES;
+        _scrollView.contentInsetAdjustmentBehavior = UIScrollViewContentInsetAdjustmentNever;
+        // 0.9945 接近物理铜质飞轮的自由滑行阻尼：轻拨可越过相邻频段，快甩可丝滑扫过全场再磁性吸附
+        _scrollView.decelerationRate = 0.9945;
+        _scrollView.delegate = self;
+        [_maskContainer addSubview:_scrollView];
+
+        _scaleContainer = [UIView new];
+        _scaleContainer.userInteractionEnabled = NO;
+        [_scrollView addSubview:_scaleContainer];
 
         _ticksLayer = [CAShapeLayer layer];
         _ticksLayer.fillColor = UIColor.clearColor.CGColor;
-        _ticksLayer.lineWidth = 1.2;
+        _ticksLayer.lineWidth = 1.25;
         _ticksLayer.lineCap = kCALineCapRound;
-        [_scaleStripView.layer addSublayer:_ticksLayer];
+        [_scaleContainer.layer addSublayer:_ticksLayer];
 
         _centerNeedle = [UIView new];
         _centerNeedle.layer.cornerRadius = 1.25;
@@ -95,27 +135,21 @@ static const CGFloat SPDialPixelsPerMHz = 36.0;
             (__bridge id)[UIColor colorWithWhite:1.0 alpha:0.0].CGColor,
         ];
         _edgeMaskLayer.locations = @[@0.0, @0.10, @0.90, @1.0];
-        _scaleStripView.layer.mask = _edgeMaskLayer;
-
-        UIPanGestureRecognizer *pan = [[UIPanGestureRecognizer alloc] initWithTarget:self action:@selector(handlePan:)];
-        pan.delegate = self;
-        [self addGestureRecognizer:pan];
+        _maskContainer.layer.mask = _edgeMaskLayer;
 
         UITapGestureRecognizer *tap = [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(handleTap:)];
         [self addGestureRecognizer:tap];
 
-        [self rebuildScaleTicks];
         [self updateColors];
     }
     return self;
 }
 
-- (BOOL)gestureRecognizerShouldBegin:(UIGestureRecognizer *)gestureRecognizer {
-    if ([gestureRecognizer isKindOfClass:UIPanGestureRecognizer.class]) {
-        CGPoint v = [(UIPanGestureRecognizer *)gestureRecognizer velocityInView:self];
-        return fabs(v.x) >= fabs(v.y) * 0.7;
+- (void)setStations:(NSArray<SPMoodStation *> *)stations {
+    _stations = [stations copy];
+    if (CGRectGetWidth(self.bounds) > 0) {
+        [self rebuildScaleForWidth:CGRectGetWidth(self.bounds) height:CGRectGetHeight(self.bounds)];
     }
-    return YES;
 }
 
 - (void)traitCollectionDidChange:(UITraitCollection *)previousTraitCollection {
@@ -128,7 +162,7 @@ static const CGFloat SPDialPixelsPerMHz = 36.0;
 - (void)updateColors {
     UITraitCollection *tc = [SPTheme resolvedTraitCollectionForView:self];
     BOOL isLight = (tc.userInterfaceStyle == UIUserInterfaceStyleLight);
-    UIColor *tickColor = isLight ? [UIColor colorWithWhite:0.0 alpha:0.26] : [UIColor colorWithWhite:1.0 alpha:0.32];
+    UIColor *tickColor = isLight ? [UIColor colorWithWhite:0.0 alpha:0.24] : [UIColor colorWithWhite:1.0 alpha:0.30];
     [CATransaction begin];
     [CATransaction setDisableActions:YES];
     self.ticksLayer.strokeColor = tickColor.CGColor;
@@ -138,27 +172,50 @@ static const CGFloat SPDialPixelsPerMHz = 36.0;
     self.centerNeedle.backgroundColor = resolvedNeedle;
     self.needleGlowDot.backgroundColor = resolvedNeedle;
     self.centerNeedle.layer.shadowColor = resolvedNeedle.CGColor;
-    self.centerNeedle.layer.shadowOpacity = isLight ? 0.35 : 0.55;
+    self.centerNeedle.layer.shadowOpacity = isLight ? 0.35 : 0.58;
     self.centerNeedle.layer.shadowRadius = 6.0;
     self.centerNeedle.layer.shadowOffset = CGSizeZero;
+
+    for (NSInteger i = 0; i < (NSInteger)self.stationBeacons.count && i < (NSInteger)self.stations.count; i++) {
+        SPMoodStation *st = self.stations[i];
+        UIColor *c = isLight ? (st.lightTextAccentColor ?: st.accentColor) : st.accentColor;
+        UIColor *resolved = [c resolvedColorWithTraitCollection:tc];
+        UIView *marker = self.stationBeacons[i];
+        if (marker.subviews.count >= 2) {
+            marker.subviews[0].backgroundColor = resolved;
+            marker.subviews[1].backgroundColor = [resolved colorWithAlphaComponent:0.82];
+        }
+    }
 }
 
-- (void)rebuildScaleTicks {
-    for (UIView *sub in self.scaleStripView.subviews) [sub removeFromSuperview];
+- (CGFloat)offsetXForFrequency:(CGFloat)freq {
+    return (freq - SPDialMinFreq) * SPDialPixelsPerMHz;
+}
 
-    CGFloat stripWidth = (SPDialMaxFreq - SPDialMinFreq) * SPDialPixelsPerMHz + 400.0;
-    CGFloat stripHeight = 56.0;
-    self.scaleStripView.bounds = CGRectMake(0, 0, stripWidth, stripHeight);
+- (CGFloat)frequencyForOffsetX:(CGFloat)offsetX {
+    return SPDialMinFreq + offsetX / SPDialPixelsPerMHz;
+}
+
+- (void)rebuildScaleForWidth:(CGFloat)w height:(CGFloat)h {
+    if (w <= 0 || h <= 0) return;
+    for (UIView *sub in self.scaleContainer.subviews) [sub removeFromSuperview];
+    [self.stationBeacons removeAllObjects];
+
+    CGFloat halfW = w * 0.5;
+    CGFloat spanW = (SPDialMaxFreq - SPDialMinFreq) * SPDialPixelsPerMHz;
+    CGFloat contentW = spanW + w;
+    self.scaleContainer.frame = CGRectMake(0, 0, contentW, h);
+    self.scrollView.contentSize = CGSizeMake(contentW, h);
 
     UIBezierPath *path = [UIBezierPath bezierPath];
-    NSInteger totalSteps = (NSInteger)llround((SPDialMaxFreq - SPDialMinFreq) * 5.0); // 每 0.2 MHz 一格
+    NSInteger totalSteps = (NSInteger)llround((SPDialMaxFreq - SPDialMinFreq) / SPDialTickStepMHz);
     for (NSInteger step = 0; step <= totalSteps; step++) {
-        CGFloat freq = SPDialMinFreq + step * 0.2;
-        CGFloat x = 200.0 + (freq - SPDialMinFreq) * SPDialPixelsPerMHz;
+        CGFloat freq = SPDialMinFreq + step * SPDialTickStepMHz;
+        CGFloat x = halfW + (freq - SPDialMinFreq) * SPDialPixelsPerMHz;
         BOOL isMajor = (step % 10 == 0); // 每 2.0 MHz 主刻度
         BOOL isMid = (step % 5 == 0);    // 每 1.0 MHz 中刻度
-        CGFloat tickH = isMajor ? 18.0 : (isMid ? 12.0 : 7.0);
-        CGFloat yTop = (stripHeight - tickH) * 0.5 - 5.0;
+        CGFloat tickH = isMajor ? 18.0 : (isMid ? 12.0 : 6.5);
+        CGFloat yTop = (h - tickH) * 0.5 - 4.0;
         [path moveToPoint:CGPointMake(x, yTop)];
         [path addLineToPoint:CGPointMake(x, yTop + tickH)];
 
@@ -168,11 +225,49 @@ static const CGFloat SPDialPixelsPerMHz = 36.0;
             lbl.font = [SPTheme monospacedDigitFontOfSize:9.5 weight:UIFontWeightSemibold];
             lbl.textColor = SPTheme.textTertiaryColor;
             [lbl sizeToFit];
-            lbl.center = CGPointMake(x, stripHeight - 10.0);
-            [self.scaleStripView addSubview:lbl];
+            lbl.center = CGPointMake(x, h - 10.0);
+            [self.scaleContainer addSubview:lbl];
         }
     }
     self.ticksLayer.path = path.CGPath;
+
+    // 在每个电台对应频点绘制彩色信号刻度条 + 顶部信标点，滑行时直观看到下一频段靠拢指针
+    UITraitCollection *tc = [SPTheme resolvedTraitCollectionForView:self];
+    BOOL isLight = (tc.userInterfaceStyle == UIUserInterfaceStyleLight);
+    for (SPMoodStation *st in self.stations) {
+        CGFloat sx = halfW + (st.frequencyMHz - SPDialMinFreq) * SPDialPixelsPerMHz;
+        UIColor *c = isLight ? (st.lightTextAccentColor ?: st.accentColor) : st.accentColor;
+        UIColor *resolved = [c resolvedColorWithTraitCollection:tc];
+
+        UIView *marker = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 8.0, 26.0)];
+        marker.center = CGPointMake(sx, 20.0);
+
+        UIView *dot = [[UIView alloc] initWithFrame:CGRectMake(1.5, 0.0, 5.0, 5.0)];
+        dot.layer.cornerRadius = 2.5;
+        dot.backgroundColor = resolved;
+        [marker addSubview:dot];
+
+        UIView *bar = [[UIView alloc] initWithFrame:CGRectMake(3.0, 7.0, 2.0, 17.0)];
+        bar.layer.cornerRadius = 1.0;
+        bar.backgroundColor = [resolved colorWithAlphaComponent:0.82];
+        [marker addSubview:bar];
+
+        [self.scaleContainer addSubview:marker];
+        [self.stationBeacons addObject:marker];
+    }
+
+    [self updateBeaconHighlightsForFrequency:self.currentFrequency];
+}
+
+- (void)updateBeaconHighlightsForFrequency:(CGFloat)freq {
+    for (NSInteger i = 0; i < (NSInteger)self.stationBeacons.count && i < (NSInteger)self.stations.count; i++) {
+        CGFloat dist = fabs(self.stations[i].frequencyMHz - freq);
+        CGFloat proximity = MAX(0.0, 1.0 - dist / 1.5);
+        CGFloat scale = 0.92 + 0.20 * proximity;
+        UIView *marker = self.stationBeacons[i];
+        marker.transform = CGAffineTransformMakeScale(scale, scale);
+        marker.alpha = 0.55 + 0.45 * proximity;
+    }
 }
 
 - (void)layoutSubviews {
@@ -181,41 +276,48 @@ static const CGFloat SPDialPixelsPerMHz = 36.0;
     CGFloat h = CGRectGetHeight(self.bounds);
     if (w <= 0 || h <= 0) return;
 
-    self.centerNeedle.frame = CGRectMake((w - 2.5) * 0.5, 6.0, 2.5, h - 12.0);
+    self.maskContainer.frame = self.bounds;
+    self.scrollView.frame = self.bounds;
+    self.centerNeedle.frame = CGRectMake((w - 2.5) * 0.5, 7.0, 2.5, h - 14.0);
     self.needleGlowDot.frame = CGRectMake((w - 7.0) * 0.5, 4.0, 7.0, 7.0);
-    [self positionStripForFrequency:self.currentFrequency];
-}
-
-- (void)positionStripForFrequency:(CGFloat)freq {
-    CGFloat w = CGRectGetWidth(self.bounds);
-    CGFloat h = CGRectGetHeight(self.bounds);
-    if (w <= 0) return;
-    CGFloat targetTickX = 200.0 + (freq - SPDialMinFreq) * SPDialPixelsPerMHz;
-    CGFloat originX = w * 0.5 - targetTickX;
-    self.scaleStripView.frame = CGRectMake(originX, 0, CGRectGetWidth(self.scaleStripView.bounds), h);
 
     [CATransaction begin];
     [CATransaction setDisableActions:YES];
-    self.edgeMaskLayer.frame = CGRectMake(-originX, 0, w, h);
+    self.edgeMaskLayer.frame = self.bounds;
     [CATransaction commit];
+
+    if (fabs(self.lastLaidOutWidth - w) > 0.5) {
+        self.lastLaidOutWidth = w;
+        self.isApplyingLayout = YES;
+        [self rebuildScaleForWidth:w height:h];
+        CGFloat targetX = [self offsetXForFrequency:self.currentFrequency];
+        self.scrollView.contentOffset = CGPointMake(targetX, 0);
+        self.lastScrollOffsetX = targetX;
+        self.lastScrollFrequency = self.currentFrequency;
+        self.lastTickStep = (NSInteger)llround((self.currentFrequency - SPDialMinFreq) / SPDialTickStepMHz);
+        self.isApplyingLayout = NO;
+    }
 }
 
 - (void)setFrequency:(CGFloat)frequency accentColor:(UIColor *)accent animated:(BOOL)animated {
     self.currentFrequency = frequency;
     self.needleColor = accent ?: SPTheme.brandGreenColor;
     [self updateColors];
-    if (animated && !UIAccessibilityIsReduceMotionEnabled() && CGRectGetWidth(self.bounds) > 0) {
-        [UIView animateWithDuration:0.36
-                              delay:0
-             usingSpringWithDamping:0.86
-              initialSpringVelocity:0.2
-                            options:UIViewAnimationOptionBeginFromCurrentState | UIViewAnimationOptionAllowUserInteraction
-                         animations:^{
-            [self positionStripForFrequency:frequency];
-        } completion:nil];
-    } else {
-        [self positionStripForFrequency:frequency];
+    [self updateBeaconHighlightsForFrequency:frequency];
+
+    if (CGRectGetWidth(self.bounds) <= 0) return;
+    CGFloat targetX = [self offsetXForFrequency:frequency];
+    BOOL needsMove = fabs(self.scrollView.contentOffset.x - targetX) > 0.5;
+    BOOL shouldAnim = animated && needsMove && !UIAccessibilityIsReduceMotionEnabled();
+    self.isProgrammaticScroll = shouldAnim;
+    self.isUserInteractiveScroll = NO;
+    self.pendingSnapIndex = -1;
+    if (needsMove) {
+        [self.scrollView setContentOffset:CGPointMake(targetX, 0) animated:shouldAnim];
     }
+    self.lastScrollOffsetX = targetX;
+    self.lastScrollFrequency = frequency;
+    self.lastTickStep = (NSInteger)llround((frequency - SPDialMinFreq) / SPDialTickStepMHz);
 }
 
 - (NSInteger)nearestStationIndexForFrequency:(CGFloat)freq {
@@ -231,23 +333,177 @@ static const CGFloat SPDialPixelsPerMHz = 36.0;
     return best;
 }
 
-- (void)handlePan:(UIPanGestureRecognizer *)pan {
-    if (self.stations.count == 0) return;
-    if (pan.state == UIGestureRecognizerStateBegan) {
-        self.panStartFrequency = self.currentFrequency;
-    } else if (pan.state == UIGestureRecognizerStateChanged) {
-        CGFloat dx = [pan translationInView:self].x;
-        CGFloat rawFreq = self.panStartFrequency - dx / SPDialPixelsPerMHz;
-        rawFreq = MIN(MAX(rawFreq, 90.0), 110.0);
-        self.currentFrequency = rawFreq;
-        [self positionStripForFrequency:rawFreq];
-    } else if (pan.state == UIGestureRecognizerStateEnded || pan.state == UIGestureRecognizerStateCancelled) {
-        NSInteger snapped = [self nearestStationIndexForFrequency:self.currentFrequency];
-        [SPHaptics selection];
-        SPMoodStation *st = self.stations[snapped];
-        [self setFrequency:st.frequencyMHz accentColor:st.accentColor animated:YES];
-        if (self.stationScrubbedHandler) self.stationScrubbedHandler(snapped);
+- (void)finishDockingAtIndex:(NSInteger)snappedIndex fireLockHaptic:(BOOL)fireLock {
+    if (snappedIndex < 0 || snappedIndex >= (NSInteger)self.stations.count) return;
+    BOOL wasInteractive = self.isUserInteractiveScroll;
+    self.isUserInteractiveScroll = NO;
+    self.isProgrammaticScroll = NO;
+    self.pendingSnapIndex = -1;
+
+    SPMoodStation *st = self.stations[snappedIndex];
+    self.currentFrequency = st.frequencyMHz;
+    self.lastScrollFrequency = st.frequencyMHz;
+    self.lastTickStep = (NSInteger)llround((st.frequencyMHz - SPDialMinFreq) / SPDialTickStepMHz);
+    [self updateBeaconHighlightsForFrequency:st.frequencyMHz];
+
+    if (!wasInteractive) return;
+    if (fireLock) {
+        [SPHaptics dialStationLock];
     }
+    if (self.stationScrubbedHandler) {
+        self.stationScrubbedHandler(snappedIndex);
+    }
+}
+
+#pragma mark - UIScrollViewDelegate (Free Spin + Live Haptics + Magnetic Auto-Dock)
+
+- (void)scrollViewWillBeginDragging:(UIScrollView *)scrollView {
+    if (self.stations.count == 0) return;
+    [SPHaptics prepareDialHaptics];
+    self.isProgrammaticScroll = NO;
+    self.isUserInteractiveScroll = YES;
+    self.didTriggerBoundaryBump = NO;
+    self.pendingSnapIndex = -1;
+    self.dragStartStationIndex = [self nearestStationIndexForFrequency:self.currentFrequency];
+    self.lastScrollOffsetX = scrollView.contentOffset.x;
+    self.lastScrollFrequency = [self frequencyForOffsetX:scrollView.contentOffset.x];
+    self.lastScrollTimestamp = CFAbsoluteTimeGetCurrent();
+    self.lastTickStep = (NSInteger)llround((MIN(MAX(self.lastScrollFrequency, SPDialMinFreq), SPDialMaxFreq) - SPDialMinFreq) / SPDialTickStepMHz);
+}
+
+- (void)scrollViewDidScroll:(UIScrollView *)scrollView {
+    if (self.isApplyingLayout || self.stations.count == 0) return;
+
+    CGFloat offsetX = scrollView.contentOffset.x;
+    CGFloat rawFreq = [self frequencyForOffsetX:offsetX];
+    CGFloat clampedFreq = MIN(MAX(rawFreq, SPDialMinFreq), SPDialMaxFreq);
+    CFAbsoluteTime now = CFAbsoluteTimeGetCurrent();
+    CFAbsoluteTime dt = MAX(now - self.lastScrollTimestamp, 0.004);
+    CGFloat ptsPerSec = fabs(offsetX - self.lastScrollOffsetX) / (CGFloat)dt;
+
+    CGFloat prevClamped = MIN(MAX(self.lastScrollFrequency, SPDialMinFreq), SPDialMaxFreq);
+    self.currentFrequency = clampedFreq;
+    self.lastScrollOffsetX = offsetX;
+    self.lastScrollFrequency = rawFreq;
+    self.lastScrollTimestamp = now;
+
+    [self updateBeaconHighlightsForFrequency:clampedFreq];
+
+    if (!self.isUserInteractiveScroll || self.isProgrammaticScroll) return;
+
+    // 1. 到达 88.0 / 112.0 MHz 边界时触发柔缓冲碰壁反馈
+    if (rawFreq < SPDialMinFreq - 0.18 || rawFreq > SPDialMaxFreq + 0.18) {
+        if (!self.didTriggerBoundaryBump && (scrollView.isDragging || scrollView.isDecelerating)) {
+            self.didTriggerBoundaryBump = YES;
+            [SPHaptics dialBoundaryBump];
+        }
+    } else if (rawFreq > SPDialMinFreq + 0.30 && rawFreq < SPDialMaxFreq - 0.30) {
+        self.didTriggerBoundaryBump = NO;
+    }
+
+    // 2. 检查是否刚滑过某个电台的精确频点（给出温润磁性卡槽触感，离开起点时不误触发）
+    BOOL crossedStation = NO;
+    if (clampedFreq > prevClamped + 0.001) {
+        for (SPMoodStation *st in self.stations) {
+            if (st.frequencyMHz > prevClamped && st.frequencyMHz <= clampedFreq) {
+                crossedStation = YES;
+                break;
+            }
+        }
+    } else if (clampedFreq < prevClamped - 0.001) {
+        for (SPMoodStation *st in self.stations) {
+            if (st.frequencyMHz < prevClamped && st.frequencyMHz >= clampedFreq) {
+                crossedStation = YES;
+                break;
+            }
+        }
+    }
+
+    NSInteger step = (NSInteger)llround((clampedFreq - SPDialMinFreq) / SPDialTickStepMHz);
+    if (crossedStation) {
+        self.lastTickStep = step;
+        [SPHaptics dialStationPass];
+    } else if (step != self.lastTickStep) {
+        self.lastTickStep = step;
+        // 按滑动速度动态调制马达强度与锐度：慢调细腻、快甩清脆
+        CGFloat speedNorm = MIN(MAX(ptsPerSec / 1300.0, 0.0), 1.0);
+        if (step % 5 == 0) {
+            // 每 1.0 MHz 主/中刻度：更清晰干脆的机械棘轮感
+            [SPHaptics dialTickWithIntensity:(0.42 + 0.18 * speedNorm) sharpness:0.88];
+        } else {
+            // 每 0.2 MHz 细分刻度：极轻清脆微振
+            [SPHaptics dialTickWithIntensity:(0.22 + 0.16 * speedNorm) sharpness:(0.76 + 0.12 * speedNorm)];
+        }
+    }
+
+    if (self.frequencyDidChangeHandler) {
+        NSInteger nearest = [self nearestStationIndexForFrequency:clampedFreq];
+        self.frequencyDidChangeHandler(clampedFreq, nearest);
+    }
+}
+
+- (void)scrollViewWillEndDragging:(UIScrollView *)scrollView
+                     withVelocity:(CGPoint)velocity
+              targetContentOffset:(inout CGPoint *)targetContentOffset {
+    if (self.stations.count == 0) return;
+
+    // 读取 UIKit 原生惯性落点，吸附到最近电台频段
+    CGFloat projectedFreq = [self frequencyForOffsetX:targetContentOffset->x];
+    NSInteger targetIdx = [self nearestStationIndexForFrequency:projectedFreq];
+
+    // 轻甩辅助：若有明确横向初速度但自然落点仍停在起始电台，自动推进一档，手感更跟手
+    if (fabs(velocity.x) > 0.22 && targetIdx == self.dragStartStationIndex) {
+        CGFloat startFreq = self.stations[self.dragStartStationIndex].frequencyMHz;
+        if (fabs(self.currentFrequency - startFreq) < 1.4) {
+            if (velocity.x > 0 && targetIdx + 1 < (NSInteger)self.stations.count) {
+                targetIdx += 1;
+            } else if (velocity.x < 0 && targetIdx - 1 >= 0) {
+                targetIdx -= 1;
+            }
+        }
+    }
+
+    self.pendingSnapIndex = targetIdx;
+    targetContentOffset->x = [self offsetXForFrequency:self.stations[targetIdx].frequencyMHz];
+}
+
+- (void)scrollViewDidEndDragging:(UIScrollView *)scrollView willDecelerate:(BOOL)decelerate {
+    if (decelerate || self.stations.count == 0) return;
+    NSInteger targetIdx = (self.pendingSnapIndex >= 0 && self.pendingSnapIndex < (NSInteger)self.stations.count)
+        ? self.pendingSnapIndex
+        : [self nearestStationIndexForFrequency:self.currentFrequency];
+    CGFloat snapX = [self offsetXForFrequency:self.stations[targetIdx].frequencyMHz];
+    if (fabs(scrollView.contentOffset.x - snapX) > 0.5) {
+        self.pendingSnapIndex = targetIdx;
+        [scrollView setContentOffset:CGPointMake(snapX, 0) animated:YES];
+    } else {
+        [self finishDockingAtIndex:targetIdx fireLockHaptic:YES];
+    }
+}
+
+- (void)scrollViewDidEndDecelerating:(UIScrollView *)scrollView {
+    if (self.stations.count == 0) return;
+    NSInteger targetIdx = (self.pendingSnapIndex >= 0 && self.pendingSnapIndex < (NSInteger)self.stations.count)
+        ? self.pendingSnapIndex
+        : [self nearestStationIndexForFrequency:[self frequencyForOffsetX:scrollView.contentOffset.x]];
+    CGFloat snapX = [self offsetXForFrequency:self.stations[targetIdx].frequencyMHz];
+    if (fabs(scrollView.contentOffset.x - snapX) > 0.8) {
+        [scrollView setContentOffset:CGPointMake(snapX, 0) animated:YES];
+        return;
+    }
+    [self finishDockingAtIndex:targetIdx fireLockHaptic:YES];
+}
+
+- (void)scrollViewDidEndScrollingAnimation:(UIScrollView *)scrollView {
+    if (self.isProgrammaticScroll) {
+        self.isProgrammaticScroll = NO;
+        return;
+    }
+    if (!self.isUserInteractiveScroll || self.stations.count == 0) return;
+    NSInteger targetIdx = (self.pendingSnapIndex >= 0 && self.pendingSnapIndex < (NSInteger)self.stations.count)
+        ? self.pendingSnapIndex
+        : [self nearestStationIndexForFrequency:[self frequencyForOffsetX:scrollView.contentOffset.x]];
+    [self finishDockingAtIndex:targetIdx fireLockHaptic:YES];
 }
 
 - (void)handleTap:(UITapGestureRecognizer *)tap {
@@ -256,10 +512,17 @@ static const CGFloat SPDialPixelsPerMHz = 36.0;
     CGFloat deltaX = locX - CGRectGetWidth(self.bounds) * 0.5;
     CGFloat tappedFreq = self.currentFrequency + deltaX / SPDialPixelsPerMHz;
     NSInteger snapped = [self nearestStationIndexForFrequency:tappedFreq];
-    [SPHaptics selection];
-    SPMoodStation *st = self.stations[snapped];
-    [self setFrequency:st.frequencyMHz accentColor:st.accentColor animated:YES];
-    if (self.stationScrubbedHandler) self.stationScrubbedHandler(snapped);
+    CGFloat snapX = [self offsetXForFrequency:self.stations[snapped].frequencyMHz];
+
+    [SPHaptics prepareDialHaptics];
+    self.isProgrammaticScroll = NO;
+    self.isUserInteractiveScroll = YES;
+    self.pendingSnapIndex = snapped;
+    if (fabs(self.scrollView.contentOffset.x - snapX) > 0.8) {
+        [self.scrollView setContentOffset:CGPointMake(snapX, 0) animated:YES];
+    } else {
+        [self finishDockingAtIndex:snapped fireLockHaptic:YES];
+    }
 }
 
 @end
@@ -287,8 +550,10 @@ static const CGFloat SPDialPixelsPerMHz = 36.0;
 @property (nonatomic, strong) UILabel *stationTaglineLabel;
 @property (nonatomic, strong) SPFrequencyDialView *dialView;
 @property (nonatomic, strong) UIView *chipClipHost;
+@property (nonatomic, strong) UIScrollView *chipScrollView;
 @property (nonatomic, strong) CAGradientLayer *chipEdgeMaskLayer;
 @property (nonatomic, copy) NSArray<SPScaleButton *> *stationChipButtons;
+@property (nonatomic, assign) NSInteger livePreviewStationIndex;
 
 @property (nonatomic, strong) UIView *showcaseBox;
 @property (nonatomic, strong) UIImageView *showcaseCover;
@@ -517,6 +782,9 @@ static const CGFloat SPDialPixelsPerMHz = 36.0;
     __weak typeof(self) weakSelf = self;
     _dialView = [SPFrequencyDialView new];
     _dialView.stations = self.stations;
+    _dialView.frequencyDidChangeHandler = ^(CGFloat liveFreq, NSInteger nearestIdx) {
+        [weakSelf handleDialLiveFrequency:liveFreq nearestStationIndex:nearestIdx];
+    };
     _dialView.stationScrubbedHandler = ^(NSInteger stationIndex) {
         [weakSelf selectStationAtIndex:stationIndex autoPlay:NO];
     };
@@ -541,7 +809,9 @@ static const CGFloat SPDialPixelsPerMHz = 36.0;
 
     UIScrollView *chipScroll = [UIScrollView new];
     chipScroll.showsHorizontalScrollIndicator = NO;
+    chipScroll.contentInsetAdjustmentBehavior = UIScrollViewContentInsetAdjustmentNever;
     chipScroll.clipsToBounds = NO;
+    _chipScrollView = chipScroll;
     [_chipClipHost addSubview:chipScroll];
 
     NSMutableArray<SPScaleButton *> *chips = [NSMutableArray arrayWithCapacity:self.stations.count];
@@ -599,9 +869,10 @@ static const CGFloat SPDialPixelsPerMHz = 36.0;
     [_showcaseBox addSubview:_loadingSpinner];
 
     _roamPlayButton = [SPScaleButton buttonWithType:UIButtonTypeCustom];
-    _roamPlayButton.layer.cornerRadius = 21;
+    _roamPlayButton.layer.cornerRadius = 22;
     _roamPlayButton.layer.cornerCurve = kCACornerCurveContinuous;
     _roamPlayButton.titleLabel.font = [SPTheme fontOfSize:15 weight:UIFontWeightBold];
+    [_roamPlayButton setContentHuggingPriority:UILayoutPriorityDefaultLow forAxis:UILayoutConstraintAxisHorizontal];
     [_roamPlayButton addTarget:self action:@selector(roamPlayTapped) forControlEvents:UIControlEventTouchUpInside];
     [_tunerCard addSubview:_roamPlayButton];
 
@@ -619,8 +890,10 @@ static const CGFloat SPDialPixelsPerMHz = 36.0;
     _shuffleBatchButton = [SPScaleButton buttonWithType:UIButtonTypeCustom];
     _shuffleBatchButton.configuration = shufCfg;
     _shuffleBatchButton.backgroundColor = SPTheme.highlightColor;
-    _shuffleBatchButton.layer.cornerRadius = 21;
+    _shuffleBatchButton.layer.cornerRadius = 22;
     _shuffleBatchButton.layer.cornerCurve = kCACornerCurveContinuous;
+    [_shuffleBatchButton setContentHuggingPriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisHorizontal];
+    [_shuffleBatchButton setContentCompressionResistancePriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisHorizontal];
     [_shuffleBatchButton addTarget:self action:@selector(shuffleBatchTapped) forControlEvents:UIControlEventTouchUpInside];
     [_tunerCard addSubview:_shuffleBatchButton];
 
@@ -668,12 +941,14 @@ static const CGFloat SPDialPixelsPerMHz = 36.0;
     [chipScroll mas_makeConstraints:^(MASConstraintMaker *make) {
         make.edges.equalTo(self.chipClipHost);
     }];
-    [chipStack mas_makeConstraints:^(MASConstraintMaker *make) {
-        make.centerY.equalTo(chipScroll);
-        make.left.equalTo(chipScroll);
-        make.right.equalTo(chipScroll).offset(-16);
-        make.height.mas_equalTo(30);
-    }];
+    chipStack.translatesAutoresizingMaskIntoConstraints = NO;
+    [NSLayoutConstraint activateConstraints:@[
+        [chipStack.leadingAnchor constraintEqualToAnchor:chipScroll.contentLayoutGuide.leadingAnchor],
+        [chipStack.trailingAnchor constraintEqualToAnchor:chipScroll.contentLayoutGuide.trailingAnchor constant:-16.0],
+        [chipStack.topAnchor constraintEqualToAnchor:chipScroll.contentLayoutGuide.topAnchor constant:5.0],
+        [chipStack.bottomAnchor constraintEqualToAnchor:chipScroll.contentLayoutGuide.bottomAnchor constant:-5.0],
+        [chipStack.heightAnchor constraintEqualToConstant:30.0],
+    ]];
     [_showcaseBox mas_makeConstraints:^(MASConstraintMaker *make) {
         make.top.equalTo(self.chipClipHost.mas_bottom).offset(7);
         make.left.equalTo(self.tunerCard).offset(14);
@@ -698,13 +973,13 @@ static const CGFloat SPDialPixelsPerMHz = 36.0;
         make.top.equalTo(self.showcaseBox.mas_bottom).offset(12);
         make.left.equalTo(self.tunerCard).offset(14);
         make.right.equalTo(self.shuffleBatchButton.mas_left).offset(-10);
-        make.height.mas_equalTo(42);
+        make.height.mas_equalTo(44);
         make.bottom.equalTo(self.tunerCard).offset(-14);
     }];
     [_shuffleBatchButton mas_makeConstraints:^(MASConstraintMaker *make) {
         make.centerY.equalTo(self.roamPlayButton);
         make.right.equalTo(self.tunerCard).offset(-14);
-        make.height.mas_equalTo(42);
+        make.height.mas_equalTo(44);
         make.width.mas_greaterThanOrEqualTo(98);
     }];
     [sectionHeader mas_makeConstraints:^(MASConstraintMaker *make) {
@@ -754,9 +1029,32 @@ static const CGFloat SPDialPixelsPerMHz = 36.0;
     return player.isPlaying && player.currentTrack && [player.contextTitle isEqualToString:[self contextTitleForStation:st]];
 }
 
+- (void)handleDialLiveFrequency:(CGFloat)liveFreq nearestStationIndex:(NSInteger)nearestIdx {
+    self.freqNumberLabel.text = [NSString stringWithFormat:@"%.1f", liveFreq];
+    self.onAirLabel.text = [NSString stringWithFormat:@"TUNING · %.1f", liveFreq];
+    if (nearestIdx < 0 || nearestIdx >= (NSInteger)self.stations.count) return;
+    if (nearestIdx != self.livePreviewStationIndex) {
+        self.livePreviewStationIndex = nearestIdx;
+        SPMoodStation *st = self.stations[nearestIdx];
+        UITraitCollection *tc = [SPTheme resolvedTraitCollectionForView:self.view];
+        UIColor *accent = [self displayAccentForStation:st traitCollection:tc];
+        self.stationTitleLabel.text = st.name;
+        self.stationTitleLabel.textColor = accent;
+        self.stationTaglineLabel.text = st.tagline;
+        self.dialView.needleColor = accent;
+        [self.dialView updateColors];
+        self.onAirDot.backgroundColor = accent;
+        self.onAirLabel.textColor = accent;
+        BOOL isLight = (tc.userInterfaceStyle == UIUserInterfaceStyleLight);
+        UIColor *topGlow = [st.accentColor colorWithAlphaComponent:(isLight ? 0.12 : 0.24)];
+        [self.ambientGradient setColors:@[topGlow, SPTheme.backgroundColor] animated:YES];
+    }
+}
+
 - (void)selectStationAtIndex:(NSInteger)index autoPlay:(BOOL)autoPlay {
     if (index < 0 || index >= (NSInteger)self.stations.count) return;
     self.selectedStationIndex = index;
+    self.livePreviewStationIndex = index;
     SPMoodStation *station = self.stations[index];
     UITraitCollection *tc = [SPTheme resolvedTraitCollectionForView:self.view];
     UIColor *displayAccent = [self displayAccentForStation:station traitCollection:tc];
@@ -767,6 +1065,12 @@ static const CGFloat SPDialPixelsPerMHz = 36.0;
     self.stationTaglineLabel.text = station.tagline;
     [self.dialView setFrequency:station.frequencyMHz accentColor:displayAccent animated:YES];
     [self updateStationVisualsAnimated:YES];
+
+    if (index < (NSInteger)self.stationChipButtons.count && self.chipScrollView) {
+        UIButton *chip = self.stationChipButtons[index];
+        CGRect rect = [chip convertRect:chip.bounds toView:self.chipScrollView];
+        [self.chipScrollView scrollRectToVisible:CGRectInset(rect, -14, 0) animated:!UIAccessibilityIsReduceMotionEnabled()];
+    }
 
     NSArray<SPTrack *> *cached = self.stationTracksCache[@(index)];
     if (cached.count > 0) {
@@ -970,7 +1274,7 @@ static const CGFloat SPDialPixelsPerMHz = 36.0;
 
 - (void)stationChipTapped:(SPScaleButton *)sender {
     if (sender.tag == self.selectedStationIndex) return;
-    [SPHaptics selection];
+    [SPHaptics dialStationLock];
     [self selectStationAtIndex:sender.tag autoPlay:NO];
 }
 

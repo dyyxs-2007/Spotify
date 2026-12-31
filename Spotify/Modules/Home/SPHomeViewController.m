@@ -367,7 +367,7 @@ static const CGFloat SPHomeRefreshTriggerHeight = 56.0;
     SPScaleButton *statsBtn = [self topIconButton:@"chart.line.uptrend.xyaxis" action:@selector(statsTapped)];
     statsBtn.accessibilityLabel = SPText(@"听歌统计");
     UIStackView *actionStack = [[UIStackView alloc] initWithArrangedSubviews:@[roamBtn, statsBtn]];
-    actionStack.spacing = 2;
+    actionStack.spacing = 0;
     [_topBar addSubview:actionStack];
 
     NSArray *chips = @[SPText(@"全部"), SPText(@"音乐"), SPText(@"播客")];
@@ -377,6 +377,7 @@ static const CGFloat SPHomeRefreshTriggerHeight = 56.0;
         config.title = chips[i];
         config.cornerStyle = UIButtonConfigurationCornerStyleCapsule;
         config.contentInsets = NSDirectionalEdgeInsetsMake(7, 16, 7, 16);
+        config.background.backgroundInsets = NSDirectionalEdgeInsetsMake(6, 0, 6, 0);
         config.titleTextAttributesTransformer = ^NSDictionary<NSAttributedStringKey, id> *(NSDictionary<NSAttributedStringKey, id> *incoming) {
             NSMutableDictionary *attrs = [incoming mutableCopy];
             attrs[NSFontAttributeName] = [SPTheme fontOfSize:13 weight:UIFontWeightMedium];
@@ -385,6 +386,9 @@ static const CGFloat SPHomeRefreshTriggerHeight = 56.0;
         SPScaleButton *chip = [SPScaleButton buttonWithConfiguration:config primaryAction:nil];
         chip.tag = i;
         [chip addTarget:self action:@selector(chipTapped:) forControlEvents:UIControlEventTouchUpInside];
+        [chip mas_makeConstraints:^(MASConstraintMaker *make) {
+            make.height.mas_equalTo(44);
+        }];
         [buttons addObject:chip];
     }
     _chipButtons = buttons;
@@ -478,13 +482,13 @@ static const CGFloat SPHomeRefreshTriggerHeight = 56.0;
         make.centerY.equalTo(avatarButton);
     }];
     [actionStack mas_makeConstraints:^(MASConstraintMaker *make) {
-        make.right.equalTo(self.topBar).offset(-6);
+        make.right.equalTo(self.topBar).offset(-4);
         make.centerY.equalTo(avatarButton);
     }];
     [chipStack mas_makeConstraints:^(MASConstraintMaker *make) {
-        make.top.equalTo(avatarButton.mas_bottom).offset(14);
+        make.top.equalTo(avatarButton.mas_bottom).offset(8);
         make.left.equalTo(self.topBar).offset(SPMarginHorizontal);
-        make.bottom.equalTo(self.topBar).offset(-8);
+        make.bottom.equalTo(self.topBar).offset(-2);
     }];
     [_topBarHairline mas_makeConstraints:^(MASConstraintMaker *make) {
         make.left.right.bottom.equalTo(self.topBar);
@@ -506,7 +510,7 @@ static const CGFloat SPHomeRefreshTriggerHeight = 56.0;
     btn.tintColor = SPTheme.textSecondaryColor;
     [btn addTarget:self action:action forControlEvents:UIControlEventTouchUpInside];
     [btn mas_makeConstraints:^(MASConstraintMaker *make) {
-        make.size.mas_equalTo(CGSizeMake(40, 40));
+        make.size.mas_equalTo(CGSizeMake(44, 44));
     }];
     return btn;
 }
